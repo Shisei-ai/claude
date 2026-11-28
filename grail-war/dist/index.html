@@ -24271,8 +24271,10 @@ function doSummon(catalystId, opt = {}) {
       if (o === a[0]) w += 2;
       if (m === a[1]) w += 2;
       if (o === a[0] && m === a[1]) w += 3;
+      if (m === '狂') w += 1;   // 「狂」の英霊：マスターの性格が「狂」になることはないので、どの性格とも半分だけ似ているものとして扱う
       // 条件を満たした特殊クラスは、クラス全体でおよそ3回に1回応えるくらいの重み
-      if (!BASE_CLASSES.includes(s.cls)) w *= 60 / SERVANTS.filter(x => x.cls === s.cls && summonable(x)).length;
+      // （アヴェンジャーは条件を満たしやすいので、およそ5回に1回）
+      if (!BASE_CLASSES.includes(s.cls)) w *= (s.cls === 'アヴェンジャー' ? 32 : 60) / SERVANTS.filter(x => x.cls === s.cls && summonable(x)).length;
       if (G.flags.vision === s.id) w *= G.flags.visionStrong ? 12 : 6;
       return w;
     });
