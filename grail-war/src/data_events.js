@@ -201,7 +201,7 @@ const EVENTS = [
 
   // ===================== 聖杯戦争中 =====================
   {
-    id: 'traces', phase: 'war', time: 'night', once: false, weight: 2,
+    id: 'traces', phase: 'war', time: 'night', once: false, weight: 2, cond: () => engageable().length > 0 && aliveRivals().length >= 2,   // 街で戦う陣営が残っている時だけ
     title: '戦闘の痕跡',
     text: () => '倉庫街の一角が、まるで巨大な獣に抉られたように破壊されている。サーヴァント同士の戦闘の痕跡だ。',
     choices: [
@@ -218,7 +218,7 @@ const EVENTS = [
     ],
   },
   {
-    id: 'civilian_danger', phase: 'war', time: 'night', once: false, weight: 2,
+    id: 'civilian_danger', phase: 'war', time: 'night', once: false, weight: 2, cond: () => engageable().length > 0,
     title: '巻き込まれた一般人',
     text: () => '悲鳴が聞こえた。路地裏で、会社帰りの女性が使い魔らしき異形に襲われている！',
     choices: [
@@ -237,10 +237,10 @@ const EVENTS = [
     ],
   },
   {
-    id: 'alliance', phase: 'war', time: 'day', once: true, weight: 2, cond: () => aliveRivals().length >= 3,
+    id: 'alliance', phase: 'war', time: 'day', once: true, weight: 2, cond: () => aliveRivals().length >= 3 && townRivals().length > 0 && !aliveRivals().some(r => r.ally) && !(G.soul && G.soul.exposed),   // 同盟は一つまで・討伐令を受けている間は結べない
     title: '同盟の申し出',
     text: () => {
-      const r = G.tmpRival = randomAliveRival();
+      const r = G.tmpRival = pick(townRivals());
       return `喫茶店で一人の人物があなたの向かいに座った。${r.master}――${r.type}だ。<br>「休戦しないか？ 残りが減るまで、互いに手を出さない。悪い話じゃないだろう」`;
     },
     choices: [
@@ -257,10 +257,10 @@ const EVENTS = [
     ],
   },
   {
-    id: 'bounty', phase: 'war', time: 'any', once: true, weight: 2, cond: () => hostileRivals().length >= 2 && !G.flags.bounty,
+    id: 'bounty', phase: 'war', time: 'any', once: true, weight: 2, cond: () => hostileRivals().length >= 2 && townRivals().length > 0 && !G.flags.bounty,
     title: '討伐令',
     text: () => {
-      const r = G.tmpRival = randomHostile();
+      const r = G.tmpRival = pick(townRivals());
       return `教会から全マスターへ通達が届いた。「${r.cls}陣営が神秘の秘匿に関する規約に違反した。討伐した者に、報酬として令呪一画を与える」`;
     },
     choices: [
@@ -284,7 +284,7 @@ const EVENTS = [
     ],
   },
   {
-    id: 'assassin_attack', phase: 'war', time: 'day', once: true, weight: 2,
+    id: 'assassin_attack', phase: 'war', time: 'day', once: true, weight: 2, cond: () => engageable().length > 0,   // 襲ってくる敵が街にいる時だけ
     title: '白昼の暗殺者',
     text: () => '人混みの中、首筋に冷たい気配。――毒の刃が、あなたの喉元に迫っていた！',
     choices: [
@@ -375,10 +375,10 @@ const EVENTS = [
     ],
   },
   {
-    id: 'master_meeting', phase: 'war', time: 'day', once: true, weight: 2,
+    id: 'master_meeting', phase: 'war', time: 'day', once: true, weight: 2, cond: () => townRivals().length > 0,
     title: 'マスター同士の邂逅',
     text: () => {
-      const r = G.tmpRival = randomAliveRival();
+      const r = G.tmpRival = pick(townRivals());
       return `昼間の公園。ベンチに座る人物の手の甲に、令呪の輝きが見えた。${r.type}――${r.master}だ。向こうもこちらに気付いた。<br>「${r.quote}」`;
     },
     choices: [
@@ -391,7 +391,7 @@ const EVENTS = [
     ],
   },
   {
-    id: 'servant_argue', phase: 'war', time: 'night', once: true, weight: 2,
+    id: 'servant_argue', phase: 'war', time: 'night', once: true, weight: 2, cond: () => engageable().length > 0,
     title: '単独行動の申し出',
     text: () => `${say('soloRequest')}<br>${SV()}は譲らない様子だ。`,
     choices: [
@@ -409,7 +409,7 @@ const EVENTS = [
     ],
   },
   {
-    id: 'injured_master', phase: 'war', time: 'night', once: true, weight: 2, cond: () => G.rivals.some(r => !r.alive && !r.masterDead),
+    id: 'injured_master', phase: 'war', time: 'night', once: true, weight: 2, cond: () => G.rivals.some(r => !r.alive && !r.masterDead && !r.churched && r.seals >= 1),   // 教会へ送ったマスター・令呪の残っていないマスターは除く
     title: '敗れたマスター',
     text: () => '雨の降る夜道で、うずくまる人影を見つけた。サーヴァントを失ったマスターだ。令呪の輝きはまだ一画、残っている。',
     choices: [

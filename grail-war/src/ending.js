@@ -10,12 +10,12 @@ function breakAlliance() {
 function siegeScene(r) {
   r.siege = true; r.ally = false; r.intel = Math.max(r.intel, 2);
   next('籠城', paras([`残る敵は、${rivalLabel(r)}陣営ただ一つ。`,
-    `その夜、${esc(r.master)}から使い魔が届いた。「聖杯の降臨は${FINAL_DAY}日目の夜。天降山の頂で待つ。……それまで、せいぜい足掻くといい」`,
+    `その夜、${esc(r.master)}から使い魔が届いた。「聖杯の降臨は${finalWhen()}。天降山の頂で待つ。……それまで、せいぜい足掻くといい」`,
     `${rivalLabel(r)}陣営は天降山の古社に陣を敷き、結界の内に籠もった。手出しはできない。`,
-    `<span class="note">決戦は${FINAL_DAY}日目の夜。それまでの日々で、絆を深め、真名を暴き、道具を揃えよう。</span>`]), startSlot, '次へ', 'SIEGE');
+    `<span class="note">決戦は${finalWhen()}。それまでの日々で、絆を深め、真名を暴き、道具を揃えよう。</span>`]), startSlot, '次へ', 'SIEGE');
 }
 function finalBattleIntro() {
-  const r = aliveRivals()[0];
+  const r = finalFoes()[0];
   r.ally = false;
   if (r.friend && frNormal() && !G.flags.frShowdown && typeof friendShowdown === 'function') return friendShowdown(r, finalBattleIntro);   // 幼馴染と言葉を交わしてから（data_dialog.js）
   const choices = [{ label: '最後の戦いへ', cls: 'primary', fn: () => startBattle(r, { final: true }) }];
@@ -26,7 +26,7 @@ function finalBattleIntro() {
     startBattle(r, { final: true });
   } });
   scene({ title: '天降山', sub: '第三幕　降臨', body: [
-    '<p>残る陣営は、あと一つ。天降山の頂、霊脈の集う古社の境内に、聖杯の器が姿を現しつつある。</p>',
+    `<p>${typeof skOn === 'function' && skOn() && frRival() && frRival().alive ? '敵として残る陣営は、あと一つ' : '残る陣営は、あと一つ'}。天降山の頂、霊脈の集う古社の境内に、聖杯の器が姿を現しつつある。</p>`,
     `<p>雪の舞う石段を登りきると、最後の敵が待っていた。${rivalLabel(r)}陣営――マスター、${esc(r.master)}。</p>`,
     r.friend && G.flags.frShowdown ? `<p>言葉は、もう尽きた。${friendName()}が、令呪の刻まれた右手を掲げる。</p>` : `<p class="quote">「${r.quote}」</p>`,
     `<p class="quote">${highLine()}</p>`,
@@ -36,7 +36,7 @@ function finalBattleIntro() {
 function deadlineScene() {
   // 期限切れ：残った陣営のうち最強の一つが最後の敵になる
   G.day = WAR_DAYS; G.slot = 1;
-  const alive = aliveRivals();
+  const alive = finalFoes();   // 幼馴染ルートの幼馴染の陣営は、混戦には加わらない
   const strongest = alive.reduce((a, b) => (a.power + a.hp) >= (b.power + b.hp) ? a : b);
   for (const r of alive) if (r !== strongest) { r.alive = false; addLog(`${rivalLabel(r)}陣営、混戦の中で脱落。`); }
   next('最終局面', ['<p>聖杯の器が満ちようとしている。監督役から全陣営へ通達が届いた。「聖杯の降臨は今宵。残る者は天降山へ」</p>',
@@ -45,7 +45,7 @@ function deadlineScene() {
 
 function victoryScene() {
   if (typeof counterOn === 'function' && counterOn()) return guardianIntro();   // 雫ルート：抑止の守護者（data_counter.js）
-  if (typeof skOn === 'function' && skOn() && !sk().outcome) return skFinale();   // 幼馴染ルート：聖杯は大桜に降りる（data_sakura.js）
+  if (typeof skOn === 'function' && skOn() && !sk().outcome) { const fr = frRival(); if (fr && fr.alive) skDevour(); return skFinale(); }   // 幼馴染ルート：聖杯は大桜に降りる（data_sakura.js）
   if (isBeast()) return beastReveal();   // 第三の真相：聖杯に寄生していた人類悪が姿を現す
   G.phase = 'end';
   if (G.servant && !G.flags.grailTalkDone && typeof grailTalk === 'function') return grailTalk(victoryScene);   // 願う前に、英霊と言葉を交わす（data_dialog.js）

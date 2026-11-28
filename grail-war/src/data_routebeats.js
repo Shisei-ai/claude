@@ -110,7 +110,7 @@ function rbTrace(ev, after) {
 function rbAmbush(ev, after) {
   G.used[ev.id] = true; const mud = !(typeof culprit === 'function' && culprit());
   dialog({ title: ev.title, sub: ev.chapter || 'STORY', then: after, steps: [
-    { text: () => [`帰り道の高架下。街灯が、一斉に消えた。<br>闇の中から、${mud ? '黒い泥でできた、獣のような影' : '術で操られた使い魔の群れ'}が、四方から湧き出してくる。数が多い。`,
+    { text: () => [`帰り道の高架下。街灯が、一斉に消えた。<br>闇の中から、${mud ? '黒い泥でできた、獣のような影' : culpritAlive() ? '術で操られた使い魔の群れ' : 'どこかの陣営が放った、使い魔の群れ'}が、四方から湧き出してくる。数が多い。`,
       `${SV()}が、あなたの前に立った。――いや、違う。今夜は、前だけではない。後ろからも来る。`],
       choices: [
         { label: () => `${SVN()}に前を任せ、自分は退路を守る`, hint: '知力判定', run: () => { const c = chk('int', 50); if (c.ok) bond(4); else hp(-8); G.rbTmp = [c.text, c.ok ? '退路の結界を張り直し、背後から来る影を足止めした。前では、${s}が一体ずつ確実に仕留めていく。（絆+4）' : '背後からの一撃を、避けきれなかった。（HP-8）']; },
@@ -210,10 +210,10 @@ function rbLastNoon(ev, after) {
 
 STORY.push(
   { id: 'sv_legend', phase: 'war', day: 5, slot: 0, after: 'hub', cond: () => isSvRoute(), title: '伝承の向こう側', dialog: null },
-  { id: 'sv_trace', phase: 'war', day: 6, slot: 0, after: 'hub', cond: () => isSvRoute() && !solved(), title: '英霊の勘', dialog: null },
+  { id: 'sv_trace', phase: 'war', day: 6, slot: 0, after: 'hub', cond: () => isSvRoute() && !solved() && comaActive(), title: '英霊の勘', dialog: null },
   { id: 'sv_ambush', phase: 'war', day: 7, slot: 1, after: 'advance', cond: () => isSvRoute() && hostileRivals().length > 0, title: '背中を預ける夜', dialog: null },
   { id: 'sv_wish', phase: 'war', day: 8, slot: 1, after: 'advance', cond: () => isSvRoute(), title: '願いの在処', dialog: null },
-  { id: 'sv_lastday', phase: 'war', day: 10, slot: 0, after: 'hub', cond: () => isSvRoute() && hostileRivals().length > 0, title: '最後の昼', dialog: null },
+  { id: 'sv_lastday', phase: 'war', day: null, when: () => lastDayDue(), after: 'hub', cond: () => isSvRoute() && hostileRivals().length > 0, title: '最後の昼', dialog: null },
   { id: 'k_watch', phase: 'war', day: 4, slot: 0, after: 'hub', cond: () => G.route3 === 'miko' && kamiNormal() && mkMet(), title: '社務所の古文書', dialog: null },
   { id: 'k_vigil', phase: 'war', day: 9, slot: 0, after: 'hub', cond: () => G.route3 === 'miko' && kamiOn() && !!G.flags.kamiMikoTaken && !kamiResolved() && !G.flags.mkBack, title: '迎えの前日', dialog: null },
   { id: 'k_lastnoon', phase: 'war', day: 12, slot: 0, after: 'hub', cond: () => typeof counterOn === 'function' && counterOn() && mikoHere(), title: '最後の昼', chapter: '終章　抑止', dialog: null },

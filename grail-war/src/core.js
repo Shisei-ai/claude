@@ -72,6 +72,14 @@ function randomAliveRival() { return pick(aliveRivals()); }
 function randomHostile() { return pick(hostileRivals()); }
 // 今戦える敵（天降山に籠城した最後の陣営は除く）
 function engageable() { return hostileRivals().filter(r => !r.siege); }
+// 街中で出くわしうる、見知らぬ敵のマスター（籠城中の陣営・同盟相手・幼馴染は除く）
+// 決戦で戦う相手（幼馴染ルートでは、同盟を結んだ幼馴染の陣営は数えない：最後の敵が倒れた後、桜に呑まれる）
+// その出来事から、何コマ経ったか（{day, slot} が無ければ大きな数）
+function slotsSince(o) { return o ? (G.day * 2 + G.slot) - (o.day * 2 + o.slot) : 99; }
+// 直前の戦いを、今の時刻から見てどう呼ぶか（昨夜 / 昼間 / 昨日）
+function recentBattleWord() { const o = G.lastBattle; if (!o) return '先日'; return o.slot === 1 ? '昨夜' : o.day === G.day ? '昼間' : '昨日'; }
+function finalFoes() { return aliveRivals().filter(r => !(r.friend && typeof skOn === 'function' && skOn())); }
+function townRivals() { return engageable().filter(r => !r.friend); }
 // 敵の真名を知っているか（情報③、または藤丸が対面して看破した）
 function knowsName(r) { return r.intel >= 3 || !!r.named; }
 // 敵サーヴァントと対面した：藤丸なら一目で真名を看破する。看破した時は説明文を返す
@@ -296,11 +304,24 @@ function startSlot() {
   if (!SLOT.mkrel && G.phase === 'war') { SLOT.mkrel = true; const k = mkRelPending(); if (k) return mkRelScene(k, startSlot); }   // 雫との関係の変化（data_miko.js）
   if (!SLOT.enf) { SLOT.enf = true; const f = enforcerCheck(); if (f) return f(); }   // 封印指定執行者（data_enforcer.js）
   if (!SLOT.soul) { SLOT.soul = true; const f = soulCheck() || soulDayRaid(); if (f) return f(); }   // 魂喰いの発覚・討伐対象への襲撃（data_soul.js）
-  if (G.phase === 'war' && aliveRivals().length === 1) {
-    const last = aliveRivals()[0];
-    if (isNight() && G.day >= FINAL_DAY) return finalBattleIntro();
+  if (G.phase === 'war' && finalFoes().length === 1) {
+    const last = finalFoes()[0];
+    if (finalReady()) return finalBattleIntro();
     if (!last.siege) return siegeScene(last);
   }
+  // 日取りで起きる物語（決戦前夜・最後の昼）：籠城の知らせの後に
+  if (!SLOT.float) {
+    SLOT.float = true;
+    const fb = STORY.find(s => s.when && s.phase === G.phase && !G.used[s.id] && s.when() && (!s.cond || s.cond()));
+    if (fb) {
+      if (fb.id === 's_eveFinal') G.flags.eveDay = G.day;
+      const go = () => showEvent(fb, fb.after === 'advance' && G.phase === 'war' ? advance : startSlot);
+      if (fb.chapter && fb.chapter !== G.lastChapter) { G.lastChapter = fb.chapter; return chapterCard(fb.chapter, go); }
+      return go();
+    }
+  }
+  // 期限：敵が複数残ったまま WAR_DAYS の夜を迎えたら、残る陣営すべてが天降山へ
+  if (G.phase === 'war' && isNight() && G.day >= WAR_DAYS && finalFoes().length >= 2 && eveDay() && !G.flags.counter) return deadlineScene();
   if (!SLOT.spell && pendingSpellTier()) { SLOT.spell = true; return spellLearnScene(startSlot); }
   if (!SLOT.event) {
     SLOT.event = true;
@@ -308,6 +329,28 @@ function startSlot() {
   }
   hub();
 }
+// ---- 決戦の日取り ----
+//  決戦前夜（data_story.js の s_eveFinal）は、決戦の前の晩に一度だけ起きる。決戦は、その翌日の夜。
+//   ・残りが一陣営になった（籠城した）後：早ければ FINAL_DAY の前の晩。遅く一陣営になった時は、その晩
+//   ・敵が複数残ったまま期限が近づいた時：WAR_DAYS の前の晩（WAR_DAYS の夜に、残る陣営すべてが天降山へ向かう）
+function eveDay() { return G.flags.eveDay || (G.used.s_eveFinal ? FINAL_DAY - 1 : 0); }
+function finalDayOf() {
+  if (G.flags.counter) return FINAL_DAY;   // 雫ルートの終章は、別の日取り（data_counter.js）
+  const e = eveDay(); return e ? Math.max(FINAL_DAY, e + 1) : Math.max(FINAL_DAY, G.day + 1);
+}
+function finalWhen() { const d = finalDayOf(); return d <= G.day ? '今夜' : d === G.day + 1 ? '明日の夜' : `${d}日目の夜`; }
+function eveDue() {
+  if (G.phase !== 'war' || !isNight() || eveDay() || G.flags.counter) return false;
+  const n = finalFoes().length;
+  return (n === 1 && G.day >= FINAL_DAY - 1) || (n >= 2 && G.day >= WAR_DAYS - 1);
+}
+// 英霊ルートの「最後の昼」：決戦の前日の昼
+function lastDayDue() {
+  if (G.phase !== 'war' || isNight() || eveDay()) return false;
+  const n = finalFoes().length;
+  return (n === 1 && finalDayOf() === G.day + 1) || (n >= 2 && G.day === WAR_DAYS - 1);
+}
+function finalReady() { return isNight() && G.day >= finalDayOf() && (G.flags.counter || eveDay() > 0); }
 function advance() {
   if (checkGameOver()) return;
   // 準備期間は、どのコマでも必ず行動を選べる。

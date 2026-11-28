@@ -163,7 +163,8 @@ b { color: var(--gold); font-weight: 700; }
 .battle-field { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 14px; }
 .fighter { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg-2); }
 .fighter.enemy { border-color: #d43c4c55; }
-.fighter-top { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.fighter-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 8px; font-size: 13px; }
+.fighter-top > span:last-child { margin-left: auto; text-align: right; }   /* 名前が長い時は、能力の表示が次の行に回る */
 .fighter-name { font-family: var(--font-display); font-weight: 700; font-size: 15px; }
 .fighter .bar { margin-top: 6px; height: 8px; }
 .vs { text-align: center; font-family: var(--font-rank); color: var(--seal); letter-spacing: .4em; font-size: 12px; }
@@ -325,7 +326,7 @@ body:not(.fx-on) #snow { display: none; }
 
 /* ---------- 戦闘 ---------- */
 .fighter { position: relative; border-left: 3px solid var(--cc, var(--line)); }
-.fighter-name { display: flex; align-items: center; }
+.fighter-name { display: flex; align-items: center; white-space: nowrap; max-width: 100%; }   /* 名前の途中で改行しない */
 .bar { position: relative; }
 .bar i { position: relative; transition: width .55s cubic-bezier(.3, .7, .3, 1); }
 .bar i.lag { position: absolute; left: 0; top: 0; height: 100%; background: #ffffff55 !important; transition: width .8s ease-in; }

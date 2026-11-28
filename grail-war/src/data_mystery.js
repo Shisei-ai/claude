@@ -49,6 +49,13 @@ function culprit() {
   }
   return G.rivals.find(r => r.id === m.culprit) || null;
 }
+// 昏睡事件が、いまも続いているか
+//  呪われた聖杯・人類悪：聖杯から漏れるものの仕業なので、戦いが終わるまで続く
+//  正規の聖杯：犯人の陣営が脱落すれば、ぴたりと止む
+function comaActive() {
+  if (!G || G.phase !== 'war' || !G.used.s_coma) return false;
+  return isPure() ? culpritAlive() : true;
+}
 function culpritAlive() { const r = culprit(); return !!(r && r.alive); }
 function culpritLabel() { const r = culprit(); return r ? `${r.cls}陣営` : '某陣営'; }
 

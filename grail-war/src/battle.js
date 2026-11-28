@@ -43,7 +43,7 @@ function startBattle(rival, opt = {}) {
     return encounterTalkScene(rival, () => startBattle(rival, opt));
   if (!opt.boss && !opt.beast && !opt.enforcer && typeof pairTalkFor === 'function' && pairTalkFor(rival))   // 縁ある英霊どうしの会話（data_pairtalk.js）
     return pairTalkScene(rival, () => startBattle(rival, opt));
-  G.battles++;
+  G.battles++; G.lastBattle = { day: G.day, slot: G.slot };   // 「昨夜の戦い」などの出来事の条件に使う
   B = { r: rival, round: 0, opt, final: !!(opt.final || opt.boss), boss: !!opt.boss, beast: !!opt.beast, enforcer: !!opt.enforcer, miracle: false,
     enemyNext: null, tell: null, sure: false, charge: 0, echarge: 0, mact: 'command', extra: null, enemySeal: false };
   skillInit();
@@ -443,7 +443,7 @@ function battleWin(extra) {
   if (!boss) showCard({ kicker: 'VICTORY', title: '勝利', sub: `${rivalLabel(r)}陣営を撃破`, cls: 'victory', ms: 1300 });
   if (beast) return ending('beastSlain');
   if (boss) return ending(G.servant.special ? 'destroySpecial' : 'destroy');
-  r.alive = false; r.hp = 0; G.kills++;
+  r.alive = false; r.hp = 0; G.kills++; G.lastKill = { day: G.day, slot: G.slot };
   NOTES = []; bond(5);
   const body = [...extra, typeof varWin === 'function' ? varWin(r) : `<p>${rivalLabel(r)}の霊基が砕け、光の粒となって夜空に溶けていく。<b>勝利だ。</b></p>`];
   if (r.friend) { G.flags.friendDefeated = true; body.push(`<p class="quote">「${fg('……負けたよ。強くなったな', '……負けちゃった。強くなったね')}」</p><p>${friendName()}は泣きながら笑っていた。</p>`); }
@@ -455,7 +455,7 @@ function battleWin(extra) {
   const finish = () => (wasFinal || aliveRivals().length === 0) ? victoryScene() : advance();
   if (r.masterDead) return next('勝利', body, finish);
   const choices = [
-    { label: 'マスターを教会へ送る', hint: '秩序・善', fn: () => { NOTES = []; tone('law'); tone('good');
+    { label: 'マスターを教会へ送る', hint: '秩序・善', fn: () => { NOTES = []; tone('law'); tone('good'); r.churched = true;
       next('戦いの後', paras([pickFresh('church', VAR_CHURCH)(r), ...takeNotes()]), finish); } },
     { label: '残った令呪を奪う', hint: '悪 / 令呪+1', disabled: r.seals < 1, fn: () => { NOTES = []; tone('evil'); G.master.seals++; r.masterDead = true;
       next('戦いの後', paras([pickFresh('sealtake', VAR_SEAL)(r), ...takeNotes()]), finish); } },

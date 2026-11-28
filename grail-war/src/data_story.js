@@ -233,7 +233,7 @@ const STORY = [
       { label: '調査を引き受ける', hint: '善', run: () => { tone('good'); G.flags.investigate = true;
           return `「感謝します。何か分かれば、教会にも知らせてください」<br><span class="note">夜の巡回で敵の情報が見つかりやすくなった。昼の「真相を調べる」に事件現場と病院が加わり、夜には現場に張り込めるようになった。</span>`; } },
       { label: '他陣営の仕業として利用する', hint: '悪 / 敵の情報を得る', run: () => {
-          tone('evil'); const r = randomHostile();
+          tone('evil'); const r = pick(townRivals());
           if (r) { r.intel = Math.max(r.intel, 1); r.bounty = true;
             return `あなたは「${r.cls}陣営が怪しい」と監督役に吹き込んだ。教会は${r.cls}陣営に討伐令を出した。<br><span class="note">討伐すれば令呪が一画もらえる。</span>`; }
           return '利用できそうな陣営は見当たらなかった。';
@@ -242,7 +242,7 @@ const STORY = [
     ],
   },
   {
-    id: 's_shadow', phase: 'war', day: 6, slot: 1, after: 'advance', cond: () => !(typeof altRoute === 'function' && altRoute()),
+    id: 's_shadow', phase: 'war', day: 6, slot: 1, after: 'advance', cond: () => !(typeof altRoute === 'function' && altRoute()) && comaActive(),   // 犯人の陣営が倒れた後には、影は出ない
     title: '黒い影', chapter: '第二幕　侵蝕',
     // 見た目はどちらの真相でも同じ。何を見抜けるかは、選んだ行動と判定次第
     text: () => `${G.flags.investigate ? '昏睡事件を追って' : '偶然通りかかった'}港の倉庫街で、あなたは見た。<br>路地に倒れた男の上に、<b>黒い泥のような影</b>が覆いかぶさっている。影は男から何かを吸い上げ、脈打つように膨らんでいく。<br>${say('warnShadow')}${SV()}の声が、かすかに張り詰めていた。`,
@@ -310,7 +310,7 @@ const STORY = [
     ],
   },
   {
-    id: 's_devoured', phase: 'war', day: 9, slot: 1, after: 'advance', cond: () => !(typeof altRoute === 'function' && altRoute()) && hostileRivals().length >= 3 && (!isPure() || culpritAlive()),
+    id: 's_devoured', phase: 'war', day: 9, slot: 1, after: 'advance', cond: () => !(typeof altRoute === 'function' && altRoute()) && hostileRivals().length >= 3 && comaActive(),
     title: '呑まれた陣営', chapter: '第二幕　侵蝕',
     text: () => {
       const cu = culprit();
@@ -349,7 +349,7 @@ const STORY = [
 
   // ===================== 第三幕「降臨」 =====================
   {
-    id: 's_eveFinal', phase: 'war', day: 10, slot: 1, after: 'hub', cond: () => !G.flags.counter,
+    id: 's_eveFinal', phase: 'war', day: null, when: () => eveDue(), after: 'hub', cond: () => !G.flags.counter,   // 決戦の前の晩（日取りは core.js の eveDue）
     title: '決戦前夜', chapter: '第三幕　降臨',
     text: () => `天降山の頂が、夜空にうっすらと光っている。聖杯の降臨が近い。<br>拠点の屋根の上で、${SV()}が月を見上げていた。隣に座ると、${SV()}はぽつりと言った。<br><p class="quote">${tierLine()}</p>${say('askResolve')}`,
     choices: [

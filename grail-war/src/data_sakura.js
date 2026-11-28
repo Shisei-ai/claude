@@ -136,7 +136,7 @@ STORY.push(
       { label: '手紙を、胸のポケットにしまう', hint: '精神↑', run: () => { gain('spi', 3); return ['手紙は、少しだけ温かかった。（精神+3）']; } },
     ] },
   // ---- 10日目の昼：花の夢（会話で進む） ----
-  { id: 'f_dream', phase: 'war', day: 10, slot: 0, after: 'hub', cond: () => skOn() && !!G.used.f_letter, title: '花の夢' },
+  { id: 'f_dream', phase: 'war', day: null, when: () => lastDayDue(), after: 'hub', cond: () => skOn() && !!G.used.f_letter, title: '花の夢' },   // 決戦の前日の昼（「明日の夜、全部が終わる」）
 );
 function skReaper() { let list = hostileRivals().filter(r => !r.friend); if (typeof rvReaperPick === 'function') list = rvReaperPick(list); return list.reduce((a, b) => (a.power >= b.power ? a : b)); }   // 六十年分の願いを欲しがる来歴のマスターが来やすい（data_rivals.js）
 function skMenuNote() { return '<span class="note">昼の行動に「桜の謎を追う」が加わった。最後の夜までに、幼馴染を救う道を選び、備えよう。</span>'; }

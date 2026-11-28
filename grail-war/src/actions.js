@@ -18,9 +18,10 @@ function hub() {
   } else {
     body.push(statusLine());
     const last = aliveRivals().find(r => r.siege);
-    if (last) body.push(`<p class="note">最後の敵・${rivalLabel(last)}陣営は天降山に籠城している。決戦は<b>${FINAL_DAY}日目の夜</b>。それまでに力を蓄えよう。</p>`);
+    if (last) body.push(`<p class="note">最後の敵・${rivalLabel(last)}陣営は天降山に籠城している。決戦は<b>${finalWhen()}</b>。それまでに力を蓄えよう。</p>`);
     else if (typeof counterOn === 'function' && counterOn()) body.push(`<p class="note">抑止の守護者が来るのは<b>12日目の夜</b>。それまでに「存在の楔を打つ」で、楔を揃えよう。</p>`);
-    else if (G.day >= FINAL_DAY - 2) body.push(`<p class="note">聖杯の降臨が近い。残り一陣営になれば、${FINAL_DAY}日目以降の夜に天降山で決戦となる。</p>`);
+    else if (G.day >= WAR_DAYS - 1 && finalFoes().length >= 2 && eveDay()) body.push(`<p class="note">聖杯の器が、満ちようとしている。<b>${G.day >= WAR_DAYS ? '今夜' : '明日の夜'}</b>、残る陣営のすべてが天降山へ向かうことになる。</p>`);
+    else if (G.day >= FINAL_DAY - 2) body.push(`<p class="note">聖杯の降臨が近い。残り一陣営になれば、天降山での決戦の日取りが決まる（早くて${FINAL_DAY}日目の夜）。${WAR_DAYS}日目の夜を迎えると、残る陣営のすべてが天降山へ向かう。</p>`);
     acts = isNight() ? warNightActions() : warDayActions();
   }
   scene({ title: isNight() ? '夜の行動' : '昼の行動', sub: `${phaseLabel()}・${G.day}日目`, body, choices: acts });
@@ -348,7 +349,7 @@ function assaultPlan(r) {
     { label: '敵マスターを暗殺する', hint: `${asn ? '気配遮断・' : ''}敏捷判定 目標${asn ? 58 : 78}・悪`, cls: 'danger', fn: () => {
       NOTES = []; tone('evil'); const c = schk(2, asn ? 58 : 78);
       if (c.ok) {
-        r.alive = false; r.hp = 0; r.masterDead = true; r.killed = true; G.kills++; addLog(`${rivalLabel(r)}陣営のマスターを暗殺。`);
+        r.alive = false; r.hp = 0; r.masterDead = true; r.killed = true; G.kills++; G.lastKill = { day: G.day, slot: G.slot }; addLog(`${rivalLabel(r)}陣営のマスターを暗殺。`);
         return next('暗殺', paras([c.text, `${SV()}の刃が、眠る${esc(r.master)}に届いた。マスターを失った${rivalLabel(r)}は、魔力の供給を断たれ消えていった。`,
           '<span class="note">戦わずに一陣営を落とした。だが、手は血に濡れた。</span>', ...takeNotes()]), advanceOrVictory);
       }

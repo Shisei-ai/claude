@@ -413,7 +413,7 @@ function grailTalk(then) {
   G.flags.grailTalkDone = true;
   const k = G.servant.special; const rel = k ? RELATIONS[k].name : '';
   const choices = [
-    { label: '「ずっと決めていた願いがある」', reply: () => [meSay(`ずっと決めていた願いがある。――「${masterWish()}」`), vl(GRAIL.rep.wish)] },
+    { label: '「ずっと決めていた願いがある」', reply: () => [meSay(`ずっと決めていた願いがある。――『${masterWish()}』`), vl(GRAIL.rep.wish)] },
     { label: '「……正直、迷ってる」', reply: () => [meSay('……正直、迷ってる'), vl(GRAIL.rep.doubt)] },
   ];
   if (k) choices.push({ label: '「願いより先に、君に聞きたい。君は、どうしたい？」', hint: `「${rel}」として`, cls: 'primary', reply: () => [meSay('願いより先に、君に聞きたい。君は、どうしたい？'), vl(Object.fromEntries(Object.entries(GRAIL.rep.you).map(([r, t]) => [r, t.replaceAll('{rel}', rel)])))] });
