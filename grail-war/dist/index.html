@@ -7977,7 +7977,7 @@ function encounterTalkScene(r, then) {
 // 英霊ごとの会話イベント（route：'fuji'＝藤丸シナリオのみ / 'any'＝岸波・士郎以外のどのシナリオでも）
 function svEv(svId, key, title, text, choices, o = {}) {
   const routeOk = o.route === 'fuji' ? () => isFuji() : () => !isKishi() && !isShirou();
-  EVENTS.push({ id: `sv3_${svId}_${key}`, phase: 'war', time: o.time || 'any', once: true, weight: o.weight || 5,
+  EVENTS.push({ id: `sv3_${svId}_${key}`, phase: 'war', time: o.time || 'any', once: true, weight: o.weight || 11,   // 契約した英霊の固有イベントは、見逃しにくいように重く
     cond: () => routeOk() && !!G.servant && G.servant.id === svId && (!o.cond || o.cond()), title, text, choices });
 }
 const relK = () => (G.servant && G.servant.special) || 'none';
@@ -8348,7 +8348,7 @@ function SVX(id, pack) {
     svEv(id, 'rel', title, () => svxT(relPick(intro)),
       [{ label: () => svxT(relPick(labels)), hint: svxHint(g), run: () => [svxT(relPick(results)), rboost(g)] }], { time });
   }
-  for (const e of pack.love || []) svxEvent(id, ['l_' + e[0]].concat(e.slice(1)), { cond: () => G.servant.special === 'lover', weight: 7 });
+  for (const e of pack.love || []) svxEvent(id, ['l_' + e[0]].concat(e.slice(1)), { cond: () => G.servant.special === 'lover', weight: 13 });
   if (pack.epi && !EPI_SV_CH[id]) {
     const [y, title, tog, apart, choices] = pack.epi;
     const HINT = { bond: '絆↑↑', joy: '幸福↑↑', legacy: '遺したもの↑↑' };
@@ -24515,11 +24515,26 @@ function growthEvent() {
   } else {
     ev = GROWTH_EVENTS.find(e => e.fixed && e.ages[0] === age && ok(e));
     // 人生の転機：決まった出来事が無ければ、次の章を優先する
-    if (!ev && G.arc) { ev = GROWTH_EVENTS.find(e => e.arc === G.arc && e.step === (G.arcStep || 0) + 1 && age >= e.ages[0] && ok(e)); if (ev) G.arcStep = ev.step; }
+    // 人生の転機の各話は、残りの節目に余裕がある間は半々で後回しにして、年齢ごとの一般の出来事にも出番を残す（余裕がなくなったら必ず出す）
+    if (!ev && G.arc) {
+      const next = GROWTH_EVENTS.find(e => e.arc === G.arc && e.step === (G.arcStep || 0) + 1 && age >= e.ages[0] && ok(e));
+      if (next) {
+        const left = GROWTH_EVENTS.filter(e => e.arc === G.arc && e.step > (G.arcStep || 0)).length;
+        const st = stageList(); let free = 0;
+        for (let k = idx; k < st.length; k++) { const a = st[k].age; if (a > 0 && !GROWTH_EVENTS.some(e => e.fixed && e.ages[0] === a && (!e.births || e.births.includes(b)) && (!e.magic || hasMagic()))) free++; }
+        if (left >= free || Math.random() < 0.5) { ev = next; G.arcStep = ev.step; }
+      }
+    }
     if (!ev) { const pool = GROWTH_EVENTS.filter(e => !e.fixed && !e.arc && age >= e.ages[0] && age <= e.ages[1] && ok(e)); if (pool.length) ev = pick(pool); }
   }
-  const after = () => friendCheck(() => mikoCheck(() => alignCheck(nextStage)));   // 節目の最後に、幼馴染との出来事（data_friend.js）と「心の天秤」（data_align.js）
-  if (!ev) return after();
+  const after0 = () => friendCheck(() => mikoCheck(() => alignCheck(nextStage)));   // 節目の最後に、幼馴染との出来事（data_friend.js）と「心の天秤」（data_align.js）
+  // 人生の転機の話が入った節目では、その頃の出来事をもう一つ見せる（一般の出来事が埋もれないように）。9〜14歳で1回、16歳で1回まで
+  const slot = age >= 9 && age <= 14 ? 'mid' : age === 16 ? 'late' : null;
+  const xs = (G.growth.extraAt = G.growth.extraAt || {});
+  const extra = !isFuji() && !isKishi() && !isShirou() && ev && ev.arc && slot && !xs[slot]
+    ? pick(GROWTH_EVENTS.filter(e => !e.fixed && !e.arc && e.id !== ev.id && age >= e.ages[0] && age <= e.ages[1] && ok(e))) : null;
+  const after = extra ? function extraStep() { xs[slot] = true; showEvent({ ...extra, chapter: `${currentStage().band}・${stageLabel()}` }, after0); } : after0;
+  if (!ev) return after0();
   showEvent({ ...ev, chapter: `${currentStage().band}・${stageLabel()}` }, after);
 }
 function nextStage() {

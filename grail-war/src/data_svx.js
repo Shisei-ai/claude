@@ -55,7 +55,7 @@ function SVX(id, pack) {
     svEv(id, 'rel', title, () => svxT(relPick(intro)),
       [{ label: () => svxT(relPick(labels)), hint: svxHint(g), run: () => [svxT(relPick(results)), rboost(g)] }], { time });
   }
-  for (const e of pack.love || []) svxEvent(id, ['l_' + e[0]].concat(e.slice(1)), { cond: () => G.servant.special === 'lover', weight: 7 });
+  for (const e of pack.love || []) svxEvent(id, ['l_' + e[0]].concat(e.slice(1)), { cond: () => G.servant.special === 'lover', weight: 13 });
   if (pack.epi && !EPI_SV_CH[id]) {
     const [y, title, tog, apart, choices] = pack.epi;
     const HINT = { bond: '絆↑↑', joy: '幸福↑↑', legacy: '遺したもの↑↑' };

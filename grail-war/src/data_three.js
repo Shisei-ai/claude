@@ -13,7 +13,7 @@
 // 英霊ごとの会話イベント（route：'fuji'＝藤丸シナリオのみ / 'any'＝岸波・士郎以外のどのシナリオでも）
 function svEv(svId, key, title, text, choices, o = {}) {
   const routeOk = o.route === 'fuji' ? () => isFuji() : () => !isKishi() && !isShirou();
-  EVENTS.push({ id: `sv3_${svId}_${key}`, phase: 'war', time: o.time || 'any', once: true, weight: o.weight || 5,
+  EVENTS.push({ id: `sv3_${svId}_${key}`, phase: 'war', time: o.time || 'any', once: true, weight: o.weight || 11,   // 契約した英霊の固有イベントは、見逃しにくいように重く
     cond: () => routeOk() && !!G.servant && G.servant.id === svId && (!o.cond || o.cond()), title, text, choices });
 }
 const relK = () => (G.servant && G.servant.special) || 'none';
