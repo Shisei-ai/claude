@@ -23337,7 +23337,8 @@ function bgmMood() {
   const k = SCENE && SCENE.kind;
   if (!G || ['title', 'create', 'settings', 'gallery'].includes(k)) { MOOD_HOLD = null; return 'title'; }
   if (k === 'ending') { MOOD_HOLD = null; return SCENE.good ? 'dawn' : 'sorrow'; }
-  if (SCENE && SCENE.battle && B) {
+  // 戦闘中（B があるあいだ）は、令呪・霊核の危機などの画面でも戦闘の曲を流し続ける
+  if (B && SCENE && (SCENE.battle || !['昼の行動', '夜の行動'].includes(SCENE.title))) {
     MOOD_HOLD = null;
     if (B.opt && B.opt.kami) return 'kamiBattle';
     if (B.opt && B.opt.guardian) return 'guardian';
