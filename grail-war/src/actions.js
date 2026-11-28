@@ -7,6 +7,7 @@
 
 function hub() {
   G.tmpRival = null;
+  SLOT.acted = true;   // 行動選択に辿り着いた（この後のadvanceで、コマが進む）
   saveGame();
   const flavor = flavorLine();
   const body = [`<p>${flavor}</p>`];

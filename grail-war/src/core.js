@@ -286,7 +286,7 @@ function startSlot() {
     SLOT.story = true;
     const beat = STORY.find(s => s.phase === G.phase && s.day === G.day && s.slot === G.slot && !G.used[s.id] && (!s.cond || s.cond()));
     if (beat) {
-      const go = () => showEvent(beat, beat.after === 'advance' ? advance : startSlot);
+      const go = () => showEvent(beat, startSlot);   // 物語の後も、必ずそのコマの行動選択へ
       if (beat.chapter && beat.chapter !== G.lastChapter) { G.lastChapter = beat.chapter; return chapterCard(beat.chapter, go); }
       return go();
     }
@@ -297,7 +297,7 @@ function startSlot() {
   if (!SLOT.soul) { SLOT.soul = true; const f = soulCheck() || soulDayRaid(); if (f) return f(); }   // 魂喰いの発覚・討伐対象への襲撃（data_soul.js）
   if (G.phase === 'war' && aliveRivals().length === 1) {
     const last = aliveRivals()[0];
-    if (isNight() && G.day >= FINAL_DAY) return finalBattleIntro();
+    if (isNight() && G.day >= FINAL_DAY) { SLOT.acted = true; return finalBattleIntro(); }   // 決戦そのものが、そのコマの行動
     if (!last.siege) return siegeScene(last);
   }
   if (!SLOT.spell && pendingSpellTier()) { SLOT.spell = true; return spellLearnScene(startSlot); }
@@ -309,6 +309,9 @@ function startSlot() {
 }
 function advance() {
   if (checkGameOver()) return;
+  // 準備期間・戦争期間は、どのコマでも必ず行動を選べる。
+  // まだ行動を選んでいないうちに（物語・出来事・襲撃などで）コマを終えようとしたら、行動選択へ戻す
+  if ((G.phase === 'prep' || G.phase === 'war') && !SLOT.acted && !(G.phase === 'prep' && G.day > PREP_DAYS)) return startSlot();
   SLOT = {};
   G.slot++;
   soulSlot();   // 魂喰い：1コマごとの回復（data_soul.js）
