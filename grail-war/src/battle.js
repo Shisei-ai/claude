@@ -76,7 +76,7 @@ function planEnemy() {
   B.enemyNext = t;
   if (B.sure) { B.tell = `【見切り】${enemyName()}は${TACTICS[t].tell}`; B.tellKey = t; B.sure = false; return; }
   if (isKishi()) { B.tell = `【戦略眼】${enemyName()}は${TACTICS[t].tell}`; B.tellKey = t; return; }   // 岸波白野：敵の手を必ず読む
-  const seeChance = t === 'np' ? 0.9 : 0.3 + G.master.stats.int / 200 + (knowsName(r) ? 0.2 : 0) + (typeof rvSeeMod === 'function' ? rvSeeMod() : 0);
+  const seeChance = t === 'np' ? 0.9 : 0.3 + G.master.stats.int / 200 + (knowsName(r) ? 0.2 : 0) + (typeof rvSeeMod === 'function' ? rvSeeMod() : 0) + elemSee();
   if (Math.random() < seeChance) {
     const shown = t === 'np' || Math.random() < 0.75 ? t : pick(['str', 'agi', 'mag', 'guard']);
     B.tell = `${enemyName()}は${TACTICS[shown].tell}`; B.tellKey = shown;
@@ -215,7 +215,7 @@ function battleRound(cmd) {
   // 撤退
   if (cmd === 'flee') {
     if (G.items.smoke > 0) { item('smoke', -1); return escape(log.concat([pickFresh('smoke', VAR_SMOKE)])); }
-    const mine = (servantParam(2) + servantParam(4)) / 2 + rand(1, 40) + 5;
+    const mine = (servantParam(2) + servantParam(4)) / 2 + rand(1, 40) + 5 + elemFlee();   // 風の属性：撤退+15
     const theirs = rivalParam(r, 2) + rand(1, 40);
     if (mine >= theirs) return escape(log.concat([`${P}があなたを抱えて跳んだ。どうにか逃げ切れた。`]));
     log.push(`撤退に失敗！ ${E}に回り込まれた。`);
@@ -227,13 +227,13 @@ function battleRound(cmd) {
   let mBonus = 0; const ma = isShirou() ? (['potion', 'gem', 'crystal', 'salve', 'elixir'].includes(B.mact) ? B.mact : null) : B.mact; B.mact = 'command';
   if (isShirou()) mBonus = applyShirouAct(log, E);
   if (ma === 'command') mBonus = 5;
-  if (ma === 'boost') { od(-15); mBonus = 14; log.push(`強化魔術で${P}の霊基を後押しした。`); }
-  if (ma === 'heal') { B.fxq.push({ type: 'sfx', name: 'heal' }); od(-20); shp(25); log.push(`治癒魔術で${P}の傷を塞いだ。（HP+25）`); }
-  if (ma === 'potion') { B.fxq.push({ type: 'sfx', name: 'heal' }); item('potion', -1); shp(35); log.push(`治癒の霊薬を使った。（HP+35）`); }
+  if (ma === 'boost') { od(-15); mBonus = 14 + elemBoost(); log.push(`強化魔術で${P}の霊基を後押しした。${elemBoost() ? '（火の属性：補正+3）' : ''}`); }
+  if (ma === 'heal') { B.fxq.push({ type: 'sfx', name: 'heal' }); od(-20); shp(25 + elemHeal()); log.push(`治癒魔術で${P}の傷を塞いだ。（HP+${25 + elemHeal()}${elemHeal() ? '・水の属性' : ''}）`); }
+  if (ma === 'potion') { B.fxq.push({ type: 'sfx', name: 'heal' }); item('potion', -1); shp(35 + elemHeal()); log.push(`治癒の霊薬を使った。（HP+${35 + elemHeal()}${elemHeal() ? '・水の属性' : ''}）`); }
   if (ma === 'gem') { item('gem', -1); mBonus += 12; r.hp -= 10; log.push(`宝石を投げ放つ。炸裂した魔力が${E}を撃った！（10ダメージ）`); B.fxq.push({ type: 'hit', side: 'en', dmg: 10 }); }
   if (ma && ma.startsWith('sp_')) mBonus += castSpell(ma.slice(3), log, E);
   if (ma === 'crystal') { item('crystal', -1); mp(40); log.push(`魔力結晶を砕き、${P}に魔力を流し込んだ。（魔力+40）`); }
-  if (ma === 'salve') { B.fxq.push({ type: 'sfx', name: 'heal' }); item('salve', -1); const h0 = G.master.hp; hp(30); log.push(`止血の軟膏を傷口に塗り込んだ。痛みが引き、血が止まる。（あなたのHP+${G.master.hp - h0}）`); }
+  if (ma === 'salve') { B.fxq.push({ type: 'sfx', name: 'heal' }); item('salve', -1); const h0 = G.master.hp; hp(30 + elemHeal()); log.push(`止血の軟膏を傷口に塗り込んだ。痛みが引き、血が止まる。（あなたのHP+${G.master.hp - h0}）`); }
   if (ma === 'elixir') { item('elixir', -1); const o0 = G.master.od; od(25); log.push(`練気の丸薬を噛み砕いた。苦い薬草の味と一緒に、魔術回路に熱が戻ってくる。（オド+${G.master.od - o0}）`); }
 
   // スキル（自分が選んだもの・敵のAI）と、行動封じ
@@ -282,7 +282,7 @@ function battleRound(cmd) {
   const first = B.round === 1;
   const myMod = classAffinity(me.cls, r.cls) + Math.floor(sv.bond / 8) + (sv.special ? 5 : 0) + Math.floor(G.master.stats.mag / 20)
     + (['mercenary', 'executor'].includes(G.master.birth) ? 4 : 0) + (G.master.birth === 'fujimaru' ? 6 : 0) + (G.master.birth === 'kishinami' ? 8 : 0) + (knowsName(r) ? 8 : 0)
-    + (first && B.opt.ambush ? 15 : 0) + (first && B.opt.duel ? 6 : 0) + (B.opt.defend ? G.workshop * 3 : 0)
+    + (first && B.opt.ambush ? 15 : 0) + (first && B.opt.duel ? 6 : 0) + (B.opt.defend ? G.workshop * 3 + elemDefend() : 0)
     + (B.final && G.flags.resolve === 'win' ? 6 : 0) + (B.boss && G.flags.resolve === 'destroy' ? 8 : 0) + (B.boss && G.flags.mudKnown ? 5 : 0) + (B.final && G.flags.resolve === 'pure' ? 5 : 0) + (B.beast ? (G.flags.resolve === 'beast' ? 8 : 0) + (G.flags.grailBeast ? 5 : 0) + (G.flags.serpentKnown ? 4 : 0) : 0) + (G.flags.partnerCombo && sv.special === 'partner' ? 3 : 0)
     + (!B.boss && r.id === mys().culprit && mys().culpritKnown ? 3 + (G.flags.shadowKnown ? 3 : 0) : 0)
     + sealBoost + mBonus + B.charge + skillMod('me', tac, et) + stunMe + (typeof rvMyMod === 'function' ? rvMyMod(tac) : 0);

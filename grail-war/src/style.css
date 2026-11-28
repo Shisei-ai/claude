@@ -574,3 +574,4 @@ body:not(.fx-on) #snow { display: none; }
 .status-box .kami-line { color: #b7d2ee; }
 /* 会話：主人公の台詞（data_dialog.js） */
 .scene-body .quote.me { border-left: none; border-right: 2px solid var(--muted); background: var(--bg-2); border-radius: 6px 0 0 6px; text-align: right; margin-left: 24px; }
+.elem-tip { display: block; font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 2px; line-height: 1.5; }

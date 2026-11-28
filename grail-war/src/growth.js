@@ -45,7 +45,7 @@ function growthStart() {
     scene({ title: '誕生', sub: '0歳', reveal: true, body: paras([
       b.origin,
       `元気な${gw('男の子', '女の子', '赤ん坊')}だった。${M()}――そう名付けられた。`,
-      `<div class="birth-facts"><div><span>魔術属性</span><b>${m.element}</b></div><div><span>魔術回路</span><b>${m.circuits}本</b></div><div><span>生まれつきの得意</span><b>${TALENTS[m.talent]}</b></div></div>`,
+      `<div class="birth-facts"><div><span>魔術属性</span><b>${elemLabel()}</b></div><div><span>魔術回路</span><b>${m.circuits}本（${circuitLabel(m.circuits)}）</b></div><div><span>生まれつきの得意</span><b>${TALENTS[m.talent]}</b></div></div>`,
       `<span class="note">これから18歳になるまでの日々が、あなたの能力を形作る。どう育つかは、あなた次第だ。</span>`,
     ]), choices: [{ label: '産声を上げる', cls: 'primary', icon: 'next', fn: () => nextStage() }] });
   });
@@ -59,7 +59,7 @@ function fujimaruStart() {
       '長い、長い旅だった。<br>焼却された未来。剪定された世界。数え切れない英霊たちとの出会いと、別れ。',
       'その全てを終えて、あなたは「日常」に帰ってきた。<br>人類最後のマスター――その肩書きは、もう誰も口にしない。',
       '春。深見市の大学に入学し、小さな学生アパートで一人暮らしを始めた。<br>右手の甲には、もう令呪はない。……はずだった。',
-      `<div class="birth-facts"><div><span>魔術回路</span><b>${m.circuits}本（平凡）</b></div><div><span>魔術属性</span><b>${m.element}</b></div><div><span>得意</span><b>${TALENTS[m.talent]}</b></div></div>`,
+      `<div class="birth-facts"><div><span>魔術回路</span><b>${m.circuits}本（${circuitLabel(m.circuits)}）</b></div><div><span>魔術属性</span><b>${elemLabel()}</b></div><div><span>得意</span><b>${TALENTS[m.talent]}</b></div></div>`,
       '<span class="note">特殊シナリオ：英霊召喚の制限はすべて解除されている。召喚の際には、英霊を指名することもできる。<br>11月までの7ヶ月の過ごし方が、あなたの力になる。</span>',
     ]), choices: [{ label: '日常を始める', cls: 'primary', icon: 'next', fn: () => nextStage() }] });
   });

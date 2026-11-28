@@ -479,6 +479,11 @@ function doSummon(catalystId, opt = {}) {
     sv = SV_BY_ID[catalystId];
     if (!extraOpen(sv.cls)) { failed = sv; sv = null; }   // エクストラクラスは条件を満たさないと応えない
   }
+  // 縁による召喚（触媒なし、または触媒が応えなかった時）：夢に見た英霊が、高い確率でそのまま応える
+  if (!sv && G.flags.vision) {
+    const v = SV_BY_ID[G.flags.vision]; const taken0 = new Set(G.rivals.map(r => r.servantId));
+    if (v && v !== failed && !taken0.has(v.id) && summonable(v) && Math.random() < (G.flags.visionStrong ? 0.8 : 0.55)) { sv = v; G.flags.visionCalled = true; }
+  }
   if (!sv) {
     const a = alignLabel().split('・');
     const taken = new Set(G.rivals.map(r => r.servantId));
@@ -491,7 +496,7 @@ function doSummon(catalystId, opt = {}) {
       if (o === a[0] && m === a[1]) w += 3;
       // 条件を満たした特殊クラスは、クラス全体でおよそ3回に1回応えるくらいの重み
       if (!BASE_CLASSES.includes(s.cls)) w *= 60 / SERVANTS.filter(x => x.cls === s.cls && summonable(x)).length;
-      if (G.flags.vision === s.id) w *= G.flags.visionStrong ? 6 : 2.5;
+      if (G.flags.vision === s.id) w *= G.flags.visionStrong ? 12 : 6;
       return w;
     });
   }
@@ -507,7 +512,9 @@ function doSummon(catalystId, opt = {}) {
   if (failed) addLog(`「${failed.catalyst}」の縁は、${failed.cls}の条件を満たさず届かなかった。`);
   if (!BASE_CLASSES.includes(sv.cls)) addLog(`特殊クラス「${sv.cls}」の英霊が応えた。`);
   if (reunion) addLog(`夢に見た英霊「${sv.name}」と再会する。`);
-  SCENE = { kind: 'summon', sv: servantOf(G), emergency: !!opt.emergency, failed, reunion }; TAB = 'story'; render(); sfx('summon');
+  const vision = !reunion && G.flags.vision === sv.id && !catalystId;
+  if (vision) { addLog(`夢に見た英霊「${sv.name}」が、縁に導かれて応えた。`); G.servant.bond += 5; }
+  SCENE = { kind: 'summon', sv: servantOf(G), emergency: !!opt.emergency, failed, reunion, vision }; TAB = 'story'; render(); sfx('summon');
 }
 // 敵マスターの名前：同じ戦争に、名字や名前が重なる者が出ないように
 function uniqueMasterName(foreign, made) {

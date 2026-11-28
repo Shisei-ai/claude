@@ -18,7 +18,7 @@ BIRTHS.push({ id: 'fujimaru', name: '元・人類最後のマスター', weight:
   origin: '', text: '人理を巡る長い旅を終え、日常へ帰ってきた。',
   stats: { mag: 20, phy: 45, int: 40, spi: 68, cha: 66, luk: 62 },
   growth: { mag: 0.8, spi: 1.15, cha: 1.15, luk: 1.1 },
-  money: 8, circuits: [20, 30], wish: 'この日常を、守ること',
+  money: 8, circuits: [12, 18], wish: 'この日常を、守ること',
   perk: '数多の英霊と絆を結んできた（絆が深まりやすく、戦闘の指揮が巧み。召喚の制限がない）。' });
 
 // カルデアにゆかりのある、本来の聖杯戦争では喚ばれない英霊（この特殊シナリオでのみ召喚できる）

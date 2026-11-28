@@ -137,7 +137,7 @@ function studySchool(id, pts, quiet) {
   if (after > before) { const s = SCHOOLS[id]; const t = `${s.name}の研鑽が深まった。（Lv${after}）${after === 3 || after === 5 ? `――「${techName(id)}」を会得した。` : ''}`; addLog(t); if (typeof NOTES !== 'undefined') NOTES.push(`<span class="note">${t}</span>`); }
 }
 function techName(id) { const lv = masteryLv(id); const t = SCHOOLS[id].tech; return lv >= 5 ? t[2] : lv >= 3 ? t[1] : t[0]; }
-function techOd(id) { const lv = masteryLv(id); return SCHOOLS[id].od + (lv >= 3 ? 4 : 0) + (lv >= 5 ? 6 : 0); }
+function techOd(id) { const lv = masteryLv(id); return Math.max(4, SCHOOLS[id].od + (lv >= 3 ? 4 : 0) + (lv >= 5 ? 6 : 0) - (typeof elemAff === 'function' && elemAff(id) >= 1 ? 2 : 0)); }   // 属性と相性が良いと、オド-2（data_element.js）
 
 // ---- 「魔術の道」の出来事 ----
 function pendingSpellTier() {
@@ -149,7 +149,7 @@ function schoolCandidates() {
   const pool = isFuji() ? SCHOOL_POOL.fuji : isKishi() ? SCHOOL_POOL.kishi : Object.keys(SCHOOLS).filter(id => !SCHOOLS[id].pool);
   const b = G.master.birth; const have = magic().schools;
   return pool.filter(id => !(id in have))
-    .map(id => ({ id, w: (SCHOOLS[id].bias || []).includes(b) ? 3 + Math.random() : Math.random() * 2.5 }))
+    .map(id => ({ id, w: ((SCHOOLS[id].bias || []).includes(b) ? 3 + Math.random() : Math.random() * 2.5) + (typeof elemAff === 'function' ? elemAff(id) * 2.5 : 0) }))   // 属性と相性の良い系統が出やすい
     .sort((x, y) => y.w - x.w).slice(0, 3).map(x => x.id);
 }
 function spellMentor() {
@@ -170,7 +170,7 @@ function spellLearnScene(then) {
   const kind = isFuji() ? '魔術礼装' : isKishi() ? 'コードキャスト' : '魔術';
   const b = G.master.birth;
   const choices = cand.map(id => { const s = SCHOOLS[id]; return {
-    label: `${have.length ? '新たに' : ''}「${s.name}」を修める${(s.bias || []).includes(b) ? '（家に伝わる）' : ''}`,
+    label: `${have.length ? '新たに' : ''}「${s.name}」を修める${(s.bias || []).includes(b) ? '（家に伝わる）' : ''}${elemAff(id) ? `（${elemName()}の属性と相性◎）` : ''}`,
     hint: `${s.dept}・${have.length ? `修めた系統が${have.length + 1}つになり、研鑽が分かれる` : '最初の系統'}`,
     fn: () => learnSchool(id, tier, then) }; });
   if (have.length) choices.push({ label: '新しい系統は学ばず、研鑽に専念する', hint: `修めた系統（${have.map(id => SCHOOLS[id].name).join('・')}）の研鑽+${30}を分け合う`, cls: 'primary',
@@ -199,7 +199,7 @@ function studyMenu() {
   const ids = schoolIds();
   submenu('魔術の研鑽', 'STUDY', '<p>どの系統を研鑽する？ 一つに集中すれば、確実に深められる。</p>', ids.map(id => {
     const lv = masteryLv(id); const p = magic().schools[id]; const nextTh = MASTERY_TH[lv];
-    return { label: `${SCHOOLS[id].name}（Lv${lv}）`, hint: lv >= 5 ? '極めている' : `研鑽 ${Math.floor(p)}/${nextTh}・+14`, disabled: lv >= 5,
+    return { label: `${SCHOOLS[id].name}（Lv${lv}）${elemAff(id) ? '・属性と相性◎' : ''}`, hint: lv >= 5 ? '極めている' : `研鑽 ${Math.floor(p)}/${nextTh}・+14`, disabled: lv >= 5,
       fn: () => actResult('魔術の研鑽', () => { studySchool(id, 14); gain('int', 1);
         return `工房に籠もり、${SCHOOLS[id].name}の術式を一つひとつ確かめ直した。（${SCHOOLS[id].name}の研鑽+14 知力+1）`; }) };
   }));
@@ -238,7 +238,7 @@ function techHint(id) {
 }
 function castSpell(id, log, E) {
   const s = SCHOOLS[id]; if (!s) return 0;
-  const lv = masteryLv(id); const f = 0.6 + 0.2 * lv;
+  const lv = masteryLv(id); const f = 0.6 + 0.2 * lv + elemAff(id) * 0.2;   // 属性と相性が良いと、威力・効果+20%（五大元素は+10%）
   od(-techOd(id));
   log.push(`<span class="skill-use me">【${s.name}・Lv${lv}】${techName(id)}</span>`);
   let bonus = 0, dmg = 0, stunP = 0;
@@ -257,7 +257,7 @@ function castSpell(id, log, E) {
   }
   if (dmg) {
     const spec = techSpec(id); const drain = spec.some(e => e.drain); const mul = spec.some(e => e.bossMul) && B.boss ? 2 : 1;
-    const d = Math.round((dmg * f + G.master.stats.mag / 15) * mul);
+    const d = Math.round((dmg * f + G.master.stats.mag / 15 + elemSpellDmg()) * mul);
     B.r.hp -= d; B.fxq.push({ type: 'hit', side: 'en', dmg: d });
     log.push(`${E}に${d}ダメージ！${drain ? `奪った魔力が、英霊の傷を塞いだ。（英霊HP+${Math.round(d / 2)}）` : ''}`);
     if (drain) shp(Math.round(d / 2));
@@ -275,6 +275,6 @@ function spellListHTML() {
   const ids = schoolIds(); if (!ids.length) return '';
   const kind = isFuji() ? '魔術礼装' : isKishi() ? 'コードキャスト' : '修めた魔術系統';
   return `<h3>${kind}</h3><div class="skill-list">${ids.map(id => { const s = SCHOOLS[id]; const lv = masteryLv(id); const p = Math.floor(magic().schools[id]);
-    return `<div><b>${s.name}</b><em>Lv${lv}${lv < 5 ? `（研鑽 ${p}/${MASTERY_TH[lv]}）` : '（極み）'}</em><span>${s.dept}・今の技「${techName(id)}」：${techHint(id)}</span></div>`; }).join('')}</div>` +
+    return `<div><b>${s.name}${elemAff(id) ? '<small class="elem-tip" style="display:inline;margin-left:6px">属性と相性◎</small>' : ''}</b><em>Lv${lv}${lv < 5 ? `（研鑽 ${p}/${MASTERY_TH[lv]}）` : '（極み）'}</em><span>${s.dept}・今の技「${techName(id)}」：${techHint(id)}</span></div>`; }).join('')}</div>` +
     (ids.length > 1 ? `<p class="note" style="font-size:12px;color:var(--muted)">${ids.length}つの系統を修めている。魔力が伸びた時の研鑽は、${ids.length}つに分かれる。</p>` : '');
 }

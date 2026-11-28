@@ -578,6 +578,7 @@ body:not(.fx-on) #snow { display: none; }
 .status-box .kami-line { color: #b7d2ee; }
 /* 会話：主人公の台詞（data_dialog.js） */
 .scene-body .quote.me { border-left: none; border-right: 2px solid var(--muted); background: var(--bg-2); border-radius: 6px 0 0 6px; text-align: right; margin-left: 24px; }
+.elem-tip { display: block; font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 2px; line-height: 1.5; }
 
 </style>
 <div id="app"></div>
@@ -1392,37 +1393,37 @@ const BIRTHS = [
     origin: '郊外の古い洋館。数百年続く魔術師の家に、待望の跡継ぎが生まれた。<br>赤子の小さな体には、すでに並外れた数の魔術回路が脈打っている。父は満足げに頷いた。「この子が、我が家の悲願を継ぐ」',
     text: '数百年続く魔術師の家系の跡継ぎとして、厳しい修練の中で育った。',
     stats: { mag: 62, phy: 30, int: 55, spi: 45, cha: 40, luk: 35 }, growth: { mag: 1.3, int: 1.1, cha: 0.9, luk: 0.9 },
-    money: 12, circuits: [55, 80], wish: '家門の悲願である「根源」への到達', perk: '家の宝物庫から触媒を一つ持ち出している。' },
+    money: 12, circuits: [32, 45], wish: '家門の悲願である「根源」への到達', perk: '家の宝物庫から触媒を一つ持ち出している。' },
   { id: 'fallen', name: '没落した魔術家系', weight: 18, magic: true, home: '旧城下町の古い屋敷',
     origin: '旧城下町の、雨漏りのする古い屋敷。かつて名を馳せた魔術師の家に、一人の子が生まれた。<br>「家のことは気にしなくていい」と母は笑った。だが、蔵には先祖の魔導書が、埃をかぶって眠っている。',
     text: 'かつて名を馳せた魔術師の家に生まれた。残されたのは古い工房と、借金と、意地だけだ。',
     stats: { mag: 45, phy: 35, int: 50, spi: 55, cha: 30, luk: 30 }, growth: { spi: 1.25, int: 1.1, mag: 1.05 },
-    money: 3, circuits: [35, 60], wish: '一族の再興', perk: '逆境に強い（精神判定に少し有利）。' },
+    money: 3, circuits: [20, 34], wish: '一族の再興', perk: '逆境に強い（精神判定に少し有利）。' },
   { id: 'clocktower', name: '時計塔の魔術師', weight: 13, magic: true, home: 'ロンドンと深見を行き来する家',
     origin: '霧の街ロンドン。魔術協会の総本山・時計塔に籍を置く魔術師夫婦のもとに生まれた。<br>母の故郷は、遠い極東の地方都市――深見市だという。',
     text: '時計塔で学んだ若き魔術師。母の故郷・深見市の聖杯戦争の調査を命じられ、この街に戻ってきた。',
     stats: { mag: 52, phy: 28, int: 65, spi: 40, cha: 42, luk: 30 }, growth: { int: 1.3, mag: 1.1, phy: 0.85 },
-    money: 10, circuits: [40, 65], wish: '魔術師としての名声と、時計塔での地位', perk: '協会の支援で、まれに触媒が届く。' },
+    money: 10, circuits: [22, 36], wish: '魔術師としての名声と、時計塔での地位', perk: '協会の支援で、まれに触媒が届く。' },
   { id: 'mercenary', name: '魔術使いの傭兵', weight: 12, magic: true, home: '各地の戦場',
     origin: '遠い国の紛争地帯。焼け落ちた村の瓦礫の中で、泣き声を上げる赤子がいた。<br>拾い上げたのは、魔術を「道具」として戦場を渡り歩く一人の傭兵だった。「……運のいいガキだ」',
     text: '傭兵の養父に拾われ、戦場を渡り歩いて育った。魔術は生き延びるための道具だ。',
     stats: { mag: 38, phy: 62, int: 48, spi: 50, cha: 32, luk: 35 }, growth: { phy: 1.3, spi: 1.1, cha: 0.85 },
-    money: 8, circuits: [25, 45], wish: '戦いのない、静かな暮らし', perk: '戦闘でのマスター支援が強い。' },
+    money: 8, circuits: [15, 27], wish: '戦いのない、静かな暮らし', perk: '戦闘でのマスター支援が強い。' },
   { id: 'civilian', name: '一般人', weight: 20, magic: false, home: '駅前の団地',
     origin: '深見市の駅前、ごく普通の団地の一室。ごく普通の両親のもとに、ごく普通の子が生まれた。<br>――ただ一つ、誰も知らない。その子の中に、眠ったままの魔術回路があることを。',
     text: '魔術とは無縁の、ごく普通の家庭で育った。',
     stats: { mag: 22, phy: 42, int: 42, spi: 45, cha: 55, luk: 60 }, growth: { cha: 1.25, luk: 1.25, mag: 0.7 },
-    money: 5, circuits: [8, 25], wish: 'まだ分からない。ただ、誰も死なせたくない', perk: 'サーヴァントとの絆が深まりやすい。' },
+    money: 5, circuits: [6, 18], wish: 'まだ分からない。ただ、誰も死なせたくない', perk: 'サーヴァントとの絆が深まりやすい。' },
   { id: 'executor', name: '教会の孤児院出身', weight: 9, magic: false, home: '聖ヨハネ教会の孤児院',
     origin: '冬の夜、丘の上の聖ヨハネ教会の前に、毛布にくるまれた赤子が置かれていた。<br>見つけたのは、まだ若い修道女だった。「……大丈夫。あなたは、一人じゃありませんよ」',
     text: '聖ヨハネ教会の孤児院で育ち、聖堂教会で代行者の訓練を受けた。',
     stats: { mag: 35, phy: 65, int: 45, spi: 60, cha: 30, luk: 28 }, growth: { phy: 1.2, spi: 1.25, luk: 0.85 },
-    money: 6, circuits: [20, 40], wish: '自分が生まれてきた意味を知ること', perk: '体力と精神が高く、戦闘支援も得意。' },
+    money: 6, circuits: [10, 22], wish: '自分が生まれてきた意味を知ること', perk: '体力と精神が高く、戦闘支援も得意。' },
   { id: 'shrine', name: '天降神社の跡取り', weight: 15, magic: true, home: '天降神社',
     origin: '霊峰・天降山の中腹、天降神社。古くからこの地の霊脈を守ってきた神職の家に、子が生まれた。<br>その夜、山の霊脈がかすかに震えたことに、気付いた者はいなかった。',
     text: '深見市の霊脈を守る神社の家に育った。この街の土地のことなら誰よりも知っている。',
     stats: { mag: 42, phy: 40, int: 45, spi: 58, cha: 45, luk: 45 }, growth: { spi: 1.2, mag: 1.1, luk: 1.05 },
-    money: 5, circuits: [25, 50], wish: '街と霊脈を守ること', perk: '陣地（工房）の構築が得意。' },
+    money: 5, circuits: [18, 30], wish: '街と霊脈を守ること', perk: '陣地（工房）の構築が得意。' },
 ];
 // 生まれつきの「得意」（ランダムで1つ。その能力が伸びやすい）
 const TALENTS = {
@@ -3743,7 +3744,7 @@ BIRTHS.push({ id: 'fujimaru', name: '元・人類最後のマスター', weight:
   origin: '', text: '人理を巡る長い旅を終え、日常へ帰ってきた。',
   stats: { mag: 20, phy: 45, int: 40, spi: 68, cha: 66, luk: 62 },
   growth: { mag: 0.8, spi: 1.15, cha: 1.15, luk: 1.1 },
-  money: 8, circuits: [20, 30], wish: 'この日常を、守ること',
+  money: 8, circuits: [12, 18], wish: 'この日常を、守ること',
   perk: '数多の英霊と絆を結んできた（絆が深まりやすく、戦闘の指揮が巧み。召喚の制限がない）。' });
 
 // カルデアにゆかりのある、本来の聖杯戦争では喚ばれない英霊（この特殊シナリオでのみ召喚できる）
@@ -21504,7 +21505,7 @@ function studySchool(id, pts, quiet) {
   if (after > before) { const s = SCHOOLS[id]; const t = `${s.name}の研鑽が深まった。（Lv${after}）${after === 3 || after === 5 ? `――「${techName(id)}」を会得した。` : ''}`; addLog(t); if (typeof NOTES !== 'undefined') NOTES.push(`<span class="note">${t}</span>`); }
 }
 function techName(id) { const lv = masteryLv(id); const t = SCHOOLS[id].tech; return lv >= 5 ? t[2] : lv >= 3 ? t[1] : t[0]; }
-function techOd(id) { const lv = masteryLv(id); return SCHOOLS[id].od + (lv >= 3 ? 4 : 0) + (lv >= 5 ? 6 : 0); }
+function techOd(id) { const lv = masteryLv(id); return Math.max(4, SCHOOLS[id].od + (lv >= 3 ? 4 : 0) + (lv >= 5 ? 6 : 0) - (typeof elemAff === 'function' && elemAff(id) >= 1 ? 2 : 0)); }   // 属性と相性が良いと、オド-2（data_element.js）
 
 // ---- 「魔術の道」の出来事 ----
 function pendingSpellTier() {
@@ -21516,7 +21517,7 @@ function schoolCandidates() {
   const pool = isFuji() ? SCHOOL_POOL.fuji : isKishi() ? SCHOOL_POOL.kishi : Object.keys(SCHOOLS).filter(id => !SCHOOLS[id].pool);
   const b = G.master.birth; const have = magic().schools;
   return pool.filter(id => !(id in have))
-    .map(id => ({ id, w: (SCHOOLS[id].bias || []).includes(b) ? 3 + Math.random() : Math.random() * 2.5 }))
+    .map(id => ({ id, w: ((SCHOOLS[id].bias || []).includes(b) ? 3 + Math.random() : Math.random() * 2.5) + (typeof elemAff === 'function' ? elemAff(id) * 2.5 : 0) }))   // 属性と相性の良い系統が出やすい
     .sort((x, y) => y.w - x.w).slice(0, 3).map(x => x.id);
 }
 function spellMentor() {
@@ -21537,7 +21538,7 @@ function spellLearnScene(then) {
   const kind = isFuji() ? '魔術礼装' : isKishi() ? 'コードキャスト' : '魔術';
   const b = G.master.birth;
   const choices = cand.map(id => { const s = SCHOOLS[id]; return {
-    label: `${have.length ? '新たに' : ''}「${s.name}」を修める${(s.bias || []).includes(b) ? '（家に伝わる）' : ''}`,
+    label: `${have.length ? '新たに' : ''}「${s.name}」を修める${(s.bias || []).includes(b) ? '（家に伝わる）' : ''}${elemAff(id) ? `（${elemName()}の属性と相性◎）` : ''}`,
     hint: `${s.dept}・${have.length ? `修めた系統が${have.length + 1}つになり、研鑽が分かれる` : '最初の系統'}`,
     fn: () => learnSchool(id, tier, then) }; });
   if (have.length) choices.push({ label: '新しい系統は学ばず、研鑽に専念する', hint: `修めた系統（${have.map(id => SCHOOLS[id].name).join('・')}）の研鑽+${30}を分け合う`, cls: 'primary',
@@ -21566,7 +21567,7 @@ function studyMenu() {
   const ids = schoolIds();
   submenu('魔術の研鑽', 'STUDY', '<p>どの系統を研鑽する？ 一つに集中すれば、確実に深められる。</p>', ids.map(id => {
     const lv = masteryLv(id); const p = magic().schools[id]; const nextTh = MASTERY_TH[lv];
-    return { label: `${SCHOOLS[id].name}（Lv${lv}）`, hint: lv >= 5 ? '極めている' : `研鑽 ${Math.floor(p)}/${nextTh}・+14`, disabled: lv >= 5,
+    return { label: `${SCHOOLS[id].name}（Lv${lv}）${elemAff(id) ? '・属性と相性◎' : ''}`, hint: lv >= 5 ? '極めている' : `研鑽 ${Math.floor(p)}/${nextTh}・+14`, disabled: lv >= 5,
       fn: () => actResult('魔術の研鑽', () => { studySchool(id, 14); gain('int', 1);
         return `工房に籠もり、${SCHOOLS[id].name}の術式を一つひとつ確かめ直した。（${SCHOOLS[id].name}の研鑽+14 知力+1）`; }) };
   }));
@@ -21605,7 +21606,7 @@ function techHint(id) {
 }
 function castSpell(id, log, E) {
   const s = SCHOOLS[id]; if (!s) return 0;
-  const lv = masteryLv(id); const f = 0.6 + 0.2 * lv;
+  const lv = masteryLv(id); const f = 0.6 + 0.2 * lv + elemAff(id) * 0.2;   // 属性と相性が良いと、威力・効果+20%（五大元素は+10%）
   od(-techOd(id));
   log.push(`<span class="skill-use me">【${s.name}・Lv${lv}】${techName(id)}</span>`);
   let bonus = 0, dmg = 0, stunP = 0;
@@ -21624,7 +21625,7 @@ function castSpell(id, log, E) {
   }
   if (dmg) {
     const spec = techSpec(id); const drain = spec.some(e => e.drain); const mul = spec.some(e => e.bossMul) && B.boss ? 2 : 1;
-    const d = Math.round((dmg * f + G.master.stats.mag / 15) * mul);
+    const d = Math.round((dmg * f + G.master.stats.mag / 15 + elemSpellDmg()) * mul);
     B.r.hp -= d; B.fxq.push({ type: 'hit', side: 'en', dmg: d });
     log.push(`${E}に${d}ダメージ！${drain ? `奪った魔力が、英霊の傷を塞いだ。（英霊HP+${Math.round(d / 2)}）` : ''}`);
     if (drain) shp(Math.round(d / 2));
@@ -21642,9 +21643,62 @@ function spellListHTML() {
   const ids = schoolIds(); if (!ids.length) return '';
   const kind = isFuji() ? '魔術礼装' : isKishi() ? 'コードキャスト' : '修めた魔術系統';
   return `<h3>${kind}</h3><div class="skill-list">${ids.map(id => { const s = SCHOOLS[id]; const lv = masteryLv(id); const p = Math.floor(magic().schools[id]);
-    return `<div><b>${s.name}</b><em>Lv${lv}${lv < 5 ? `（研鑽 ${p}/${MASTERY_TH[lv]}）` : '（極み）'}</em><span>${s.dept}・今の技「${techName(id)}」：${techHint(id)}</span></div>`; }).join('')}</div>` +
+    return `<div><b>${s.name}${elemAff(id) ? '<small class="elem-tip" style="display:inline;margin-left:6px">属性と相性◎</small>' : ''}</b><em>Lv${lv}${lv < 5 ? `（研鑽 ${p}/${MASTERY_TH[lv]}）` : '（極み）'}</em><span>${s.dept}・今の技「${techName(id)}」：${techHint(id)}</span></div>`; }).join('')}</div>` +
     (ids.length > 1 ? `<p class="note" style="font-size:12px;color:var(--muted)">${ids.length}つの系統を修めている。魔力が伸びた時の研鑽は、${ids.length}つに分かれる。</p>` : '');
 }
+
+// =============================================================
+//  data_element.js … 魔術属性と魔術回路の、ゲーム上の意味
+//
+//  魔術属性（生まれた時に決まる）
+//   ・相性の良い魔術の系統がある（data_magecraft.js）
+//       「魔術の道」で、相性の良い系統が候補に出やすい
+//       相性の良い系統の技は、オドの消費が2少なく、威力・効果が上がる
+//   ・戦闘や日々の暮らしに、属性ごとの小さな効果がある
+//       火 … 攻めの魔術（強化魔術の補正+3・系統の技のダメージ+3）
+//       水 … 癒やしの魔術（治癒魔術・治癒の霊薬・止血の軟膏の回復+8）
+//       風 … 速さ（撤退の判定+15）
+//       地 … 守り（拠点での迎撃戦の補正+4）
+//       空 … 豊かなオド（オドの上限+6・毎日のオドの回復+6）
+//       虚数 … 影と虚ろ（敵の構えを読みやすい）
+//       五大元素 … すべての系統と相性が良い（効果は半分）・オドの上限+3
+//  魔術回路の本数（生まれた時に決まる）
+//   ・衛宮士郎の27本が「平均以上・多め」。本数に応じて、オドの上限が増減する（20本を基準に、1本あたり0.4）
+// =============================================================
+
+const ELEMENT_FX = {
+  '火': { aff: ['jewel', 'rune', 'reinforce', 'beast'], tip: '攻めの魔術に強い（強化魔術の補正+3・系統の技のダメージ+3）' },
+  '水': { aff: ['healing', 'mercury', 'alchemy', 'butterfly'], tip: '癒やしの魔術に強い（治癒魔術・霊薬・軟膏の回復+8）' },
+  '風': { aff: ['familiar', 'suggestion', 'astro', 'atlas'], tip: '速さに優れる（撤退の判定+15）' },
+  '地': { aff: ['bounded', 'golem', 'puppet', 'shinto'], tip: '守りに強い（拠点での迎撃戦の補正+4）' },
+  '空': { aff: ['evocation', 'necro', 'sacrament', 'time'], tip: 'オドに恵まれる（オドの上限+6・毎日のオドの回復+6）' },
+  '虚数': { aff: ['imaginary', 'worms', 'curse', 'time'], tip: '影と虚ろに通じる（敵の構えを読みやすい）' },
+  '五大元素（アベレージ・ワン）': { aff: 'all', half: true, tip: 'すべての系統と相性が良い（相性の効果は半分）・オドの上限+3' },
+  '剣': { aff: ['projection', 'reinforce'], tip: '剣に特化した異端の属性（投影と強化に通じる）' },
+  '霊子': { aff: ['codecast'], tip: '霊子の扱いに長ける（コードキャストと相性が良い）' },
+};
+const elemName = () => (G && G.master && G.master.element) || '';
+const elemIs = (...names) => names.includes(elemName());
+function elemFx() { return ELEMENT_FX[elemName()] || null; }
+// その系統は、属性と相性が良いか（0：なし / 0.5：五大元素 / 1：相性が良い）
+function elemAff(id) { const e = elemFx(); if (!e) return 0; if (e.aff === 'all') return 0.5; return e.aff.includes(id) ? 1 : 0; }
+function elemTip() { const e = elemFx(); return e ? e.tip : ''; }
+function elemLabel() { const t = elemTip(); return t ? `${elemName()}<small class="elem-tip">${t}</small>` : elemName(); }
+
+// ---- 魔術回路 ----
+function circuitLabel(n) { return n <= 10 ? 'とても少ない' : n <= 16 ? '少なめ' : n <= 22 ? '平均的' : n <= 30 ? '平均以上・多め' : n <= 40 ? '非常に多い' : '稀有な数'; }
+function circuitOd() { const n = G && G.master ? G.master.circuits || 20 : 20; return Math.round((n - 20) * 0.4); }
+function circuitText(n) { const d = Math.round((n - 20) * 0.4); return `${n}本（${circuitLabel(n)}${d ? `・オドの上限${d > 0 ? '+' : ''}${d}` : ''}）`; }
+
+// ---- 戦闘・暮らしでの効果 ----
+function elemOdMax() { return elemIs('空') ? 6 : elemIs('五大元素（アベレージ・ワン）') ? 3 : 0; }
+function elemOdDaily() { return elemIs('空') ? 6 : 0; }
+function elemBoost() { return elemIs('火') ? 3 : 0; }            // 強化魔術の補正
+function elemSpellDmg() { return elemIs('火') ? 3 : 0; }         // 系統の技のダメージ
+function elemHeal() { return elemIs('水') ? 8 : 0; }             // 治癒魔術・霊薬・軟膏
+function elemFlee() { return elemIs('風') ? 15 : 0; }            // 撤退
+function elemDefend() { return elemIs('地') ? 4 : 0; }           // 迎撃戦
+function elemSee() { return elemIs('虚数') ? 0.12 : 0; }          // 敵の構えを読む
 
 // =============================================================
 //  data_enforcer.js … 封印指定執行者の襲来
@@ -23424,7 +23478,7 @@ function gain(stat, n) {
 function money(n) { G.master.money = Math.max(0, G.master.money + n); }
 function hp(n) { G.master.hp = clamp(G.master.hp + n, 0, G.master.hpMax); }
 function od(n) { G.master.od = clamp(G.master.od + n, 0, odMax()); }
-function odMax() { return 20 + Math.floor(G.master.stats.mag * 0.6) + (G.master.birth === 'shirou' ? 25 : 0); }   // 士郎は投影のために魔力を溜め込める
+function odMax() { return Math.max(10, 20 + Math.floor(G.master.stats.mag * 0.6) + (G.master.birth === 'shirou' ? 25 : 0) + (typeof circuitOd === 'function' ? circuitOd() + elemOdMax() : 0)); }   // 魔術回路の本数と、属性「空」（data_element.js）   // 士郎は投影のために魔力を溜め込める
 function shp(n) { if (G.servant) G.servant.hp = clamp(G.servant.hp + n, 0, servantHpMax()); }
 function mp(n) { if (G.servant) G.servant.mp = clamp(G.servant.mp + n, 0, 100); }
 function item(k, n) { G.items[k] = clamp((G.items[k] || 0) + n, 0, ITEM_MAX); }
@@ -23552,7 +23606,8 @@ function giveCatalyst() {
   return s.catalyst;
 }
 function pickVisionServant() {
-  if (!G.flags.vision) G.flags.vision = pick(SERVANTS).id;
+  // 夢に見る英霊は、実際に喚べる英霊から（基本の7クラスが中心。藤丸専用の英霊は藤丸シナリオだけ）
+  if (!G.flags.vision) { const ok = SERVANTS.filter(s => !s.chaldea || isFuji()); const base = ok.filter(s => BASE_CLASSES.includes(s.cls)); G.flags.vision = pick(Math.random() < 0.9 ? base : ok).id; }
   return SV_BY_ID[G.flags.vision];
 }
 
@@ -23639,7 +23694,7 @@ function advance() {
   slotCard(startSlot);
 }
 function dailyUpdate() {
-  hp(10); od(Math.ceil(odMax() * 0.6));
+  hp(10); od(Math.ceil(odMax() * 0.6) + (typeof elemOdDaily === 'function' ? elemOdDaily() : 0));
   if (G.phase === 'war' && G.servant) {
     mp(15 + Math.floor(G.master.stats.mag * 0.3) + G.workshop * 5);
     shp(10 + G.workshop * 3);
@@ -24193,6 +24248,11 @@ function doSummon(catalystId, opt = {}) {
     sv = SV_BY_ID[catalystId];
     if (!extraOpen(sv.cls)) { failed = sv; sv = null; }   // エクストラクラスは条件を満たさないと応えない
   }
+  // 縁による召喚（触媒なし、または触媒が応えなかった時）：夢に見た英霊が、高い確率でそのまま応える
+  if (!sv && G.flags.vision) {
+    const v = SV_BY_ID[G.flags.vision]; const taken0 = new Set(G.rivals.map(r => r.servantId));
+    if (v && v !== failed && !taken0.has(v.id) && summonable(v) && Math.random() < (G.flags.visionStrong ? 0.8 : 0.55)) { sv = v; G.flags.visionCalled = true; }
+  }
   if (!sv) {
     const a = alignLabel().split('・');
     const taken = new Set(G.rivals.map(r => r.servantId));
@@ -24205,7 +24265,7 @@ function doSummon(catalystId, opt = {}) {
       if (o === a[0] && m === a[1]) w += 3;
       // 条件を満たした特殊クラスは、クラス全体でおよそ3回に1回応えるくらいの重み
       if (!BASE_CLASSES.includes(s.cls)) w *= 60 / SERVANTS.filter(x => x.cls === s.cls && summonable(x)).length;
-      if (G.flags.vision === s.id) w *= G.flags.visionStrong ? 6 : 2.5;
+      if (G.flags.vision === s.id) w *= G.flags.visionStrong ? 12 : 6;
       return w;
     });
   }
@@ -24221,7 +24281,9 @@ function doSummon(catalystId, opt = {}) {
   if (failed) addLog(`「${failed.catalyst}」の縁は、${failed.cls}の条件を満たさず届かなかった。`);
   if (!BASE_CLASSES.includes(sv.cls)) addLog(`特殊クラス「${sv.cls}」の英霊が応えた。`);
   if (reunion) addLog(`夢に見た英霊「${sv.name}」と再会する。`);
-  SCENE = { kind: 'summon', sv: servantOf(G), emergency: !!opt.emergency, failed, reunion }; TAB = 'story'; render(); sfx('summon');
+  const vision = !reunion && G.flags.vision === sv.id && !catalystId;
+  if (vision) { addLog(`夢に見た英霊「${sv.name}」が、縁に導かれて応えた。`); G.servant.bond += 5; }
+  SCENE = { kind: 'summon', sv: servantOf(G), emergency: !!opt.emergency, failed, reunion, vision }; TAB = 'story'; render(); sfx('summon');
 }
 // 敵マスターの名前：同じ戦争に、名字や名前が重なる者が出ないように
 function uniqueMasterName(foreign, made) {
@@ -24368,7 +24430,7 @@ function growthStart() {
     scene({ title: '誕生', sub: '0歳', reveal: true, body: paras([
       b.origin,
       `元気な${gw('男の子', '女の子', '赤ん坊')}だった。${M()}――そう名付けられた。`,
-      `<div class="birth-facts"><div><span>魔術属性</span><b>${m.element}</b></div><div><span>魔術回路</span><b>${m.circuits}本</b></div><div><span>生まれつきの得意</span><b>${TALENTS[m.talent]}</b></div></div>`,
+      `<div class="birth-facts"><div><span>魔術属性</span><b>${elemLabel()}</b></div><div><span>魔術回路</span><b>${m.circuits}本（${circuitLabel(m.circuits)}）</b></div><div><span>生まれつきの得意</span><b>${TALENTS[m.talent]}</b></div></div>`,
       `<span class="note">これから18歳になるまでの日々が、あなたの能力を形作る。どう育つかは、あなた次第だ。</span>`,
     ]), choices: [{ label: '産声を上げる', cls: 'primary', icon: 'next', fn: () => nextStage() }] });
   });
@@ -24382,7 +24444,7 @@ function fujimaruStart() {
       '長い、長い旅だった。<br>焼却された未来。剪定された世界。数え切れない英霊たちとの出会いと、別れ。',
       'その全てを終えて、あなたは「日常」に帰ってきた。<br>人類最後のマスター――その肩書きは、もう誰も口にしない。',
       '春。深見市の大学に入学し、小さな学生アパートで一人暮らしを始めた。<br>右手の甲には、もう令呪はない。……はずだった。',
-      `<div class="birth-facts"><div><span>魔術回路</span><b>${m.circuits}本（平凡）</b></div><div><span>魔術属性</span><b>${m.element}</b></div><div><span>得意</span><b>${TALENTS[m.talent]}</b></div></div>`,
+      `<div class="birth-facts"><div><span>魔術回路</span><b>${m.circuits}本（${circuitLabel(m.circuits)}）</b></div><div><span>魔術属性</span><b>${elemLabel()}</b></div><div><span>得意</span><b>${TALENTS[m.talent]}</b></div></div>`,
       '<span class="note">特殊シナリオ：英霊召喚の制限はすべて解除されている。召喚の際には、英霊を指名することもできる。<br>11月までの7ヶ月の過ごし方が、あなたの力になる。</span>',
     ]), choices: [{ label: '日常を始める', cls: 'primary', icon: 'next', fn: () => nextStage() }] });
   });
@@ -24747,7 +24809,7 @@ function planEnemy() {
   B.enemyNext = t;
   if (B.sure) { B.tell = `【見切り】${enemyName()}は${TACTICS[t].tell}`; B.tellKey = t; B.sure = false; return; }
   if (isKishi()) { B.tell = `【戦略眼】${enemyName()}は${TACTICS[t].tell}`; B.tellKey = t; return; }   // 岸波白野：敵の手を必ず読む
-  const seeChance = t === 'np' ? 0.9 : 0.3 + G.master.stats.int / 200 + (knowsName(r) ? 0.2 : 0) + (typeof rvSeeMod === 'function' ? rvSeeMod() : 0);
+  const seeChance = t === 'np' ? 0.9 : 0.3 + G.master.stats.int / 200 + (knowsName(r) ? 0.2 : 0) + (typeof rvSeeMod === 'function' ? rvSeeMod() : 0) + elemSee();
   if (Math.random() < seeChance) {
     const shown = t === 'np' || Math.random() < 0.75 ? t : pick(['str', 'agi', 'mag', 'guard']);
     B.tell = `${enemyName()}は${TACTICS[shown].tell}`; B.tellKey = shown;
@@ -24886,7 +24948,7 @@ function battleRound(cmd) {
   // 撤退
   if (cmd === 'flee') {
     if (G.items.smoke > 0) { item('smoke', -1); return escape(log.concat([pickFresh('smoke', VAR_SMOKE)])); }
-    const mine = (servantParam(2) + servantParam(4)) / 2 + rand(1, 40) + 5;
+    const mine = (servantParam(2) + servantParam(4)) / 2 + rand(1, 40) + 5 + elemFlee();   // 風の属性：撤退+15
     const theirs = rivalParam(r, 2) + rand(1, 40);
     if (mine >= theirs) return escape(log.concat([`${P}があなたを抱えて跳んだ。どうにか逃げ切れた。`]));
     log.push(`撤退に失敗！ ${E}に回り込まれた。`);
@@ -24898,13 +24960,13 @@ function battleRound(cmd) {
   let mBonus = 0; const ma = isShirou() ? (['potion', 'gem', 'crystal', 'salve', 'elixir'].includes(B.mact) ? B.mact : null) : B.mact; B.mact = 'command';
   if (isShirou()) mBonus = applyShirouAct(log, E);
   if (ma === 'command') mBonus = 5;
-  if (ma === 'boost') { od(-15); mBonus = 14; log.push(`強化魔術で${P}の霊基を後押しした。`); }
-  if (ma === 'heal') { B.fxq.push({ type: 'sfx', name: 'heal' }); od(-20); shp(25); log.push(`治癒魔術で${P}の傷を塞いだ。（HP+25）`); }
-  if (ma === 'potion') { B.fxq.push({ type: 'sfx', name: 'heal' }); item('potion', -1); shp(35); log.push(`治癒の霊薬を使った。（HP+35）`); }
+  if (ma === 'boost') { od(-15); mBonus = 14 + elemBoost(); log.push(`強化魔術で${P}の霊基を後押しした。${elemBoost() ? '（火の属性：補正+3）' : ''}`); }
+  if (ma === 'heal') { B.fxq.push({ type: 'sfx', name: 'heal' }); od(-20); shp(25 + elemHeal()); log.push(`治癒魔術で${P}の傷を塞いだ。（HP+${25 + elemHeal()}${elemHeal() ? '・水の属性' : ''}）`); }
+  if (ma === 'potion') { B.fxq.push({ type: 'sfx', name: 'heal' }); item('potion', -1); shp(35 + elemHeal()); log.push(`治癒の霊薬を使った。（HP+${35 + elemHeal()}${elemHeal() ? '・水の属性' : ''}）`); }
   if (ma === 'gem') { item('gem', -1); mBonus += 12; r.hp -= 10; log.push(`宝石を投げ放つ。炸裂した魔力が${E}を撃った！（10ダメージ）`); B.fxq.push({ type: 'hit', side: 'en', dmg: 10 }); }
   if (ma && ma.startsWith('sp_')) mBonus += castSpell(ma.slice(3), log, E);
   if (ma === 'crystal') { item('crystal', -1); mp(40); log.push(`魔力結晶を砕き、${P}に魔力を流し込んだ。（魔力+40）`); }
-  if (ma === 'salve') { B.fxq.push({ type: 'sfx', name: 'heal' }); item('salve', -1); const h0 = G.master.hp; hp(30); log.push(`止血の軟膏を傷口に塗り込んだ。痛みが引き、血が止まる。（あなたのHP+${G.master.hp - h0}）`); }
+  if (ma === 'salve') { B.fxq.push({ type: 'sfx', name: 'heal' }); item('salve', -1); const h0 = G.master.hp; hp(30 + elemHeal()); log.push(`止血の軟膏を傷口に塗り込んだ。痛みが引き、血が止まる。（あなたのHP+${G.master.hp - h0}）`); }
   if (ma === 'elixir') { item('elixir', -1); const o0 = G.master.od; od(25); log.push(`練気の丸薬を噛み砕いた。苦い薬草の味と一緒に、魔術回路に熱が戻ってくる。（オド+${G.master.od - o0}）`); }
 
   // スキル（自分が選んだもの・敵のAI）と、行動封じ
@@ -24953,7 +25015,7 @@ function battleRound(cmd) {
   const first = B.round === 1;
   const myMod = classAffinity(me.cls, r.cls) + Math.floor(sv.bond / 8) + (sv.special ? 5 : 0) + Math.floor(G.master.stats.mag / 20)
     + (['mercenary', 'executor'].includes(G.master.birth) ? 4 : 0) + (G.master.birth === 'fujimaru' ? 6 : 0) + (G.master.birth === 'kishinami' ? 8 : 0) + (knowsName(r) ? 8 : 0)
-    + (first && B.opt.ambush ? 15 : 0) + (first && B.opt.duel ? 6 : 0) + (B.opt.defend ? G.workshop * 3 : 0)
+    + (first && B.opt.ambush ? 15 : 0) + (first && B.opt.duel ? 6 : 0) + (B.opt.defend ? G.workshop * 3 + elemDefend() : 0)
     + (B.final && G.flags.resolve === 'win' ? 6 : 0) + (B.boss && G.flags.resolve === 'destroy' ? 8 : 0) + (B.boss && G.flags.mudKnown ? 5 : 0) + (B.final && G.flags.resolve === 'pure' ? 5 : 0) + (B.beast ? (G.flags.resolve === 'beast' ? 8 : 0) + (G.flags.grailBeast ? 5 : 0) + (G.flags.serpentKnown ? 4 : 0) : 0) + (G.flags.partnerCombo && sv.special === 'partner' ? 3 : 0)
     + (!B.boss && r.id === mys().culprit && mys().culpritKnown ? 3 + (G.flags.shadowKnown ? 3 : 0) : 0)
     + sealBoost + mBonus + B.charge + skillMod('me', tac, et) + stunMe + (typeof rvMyMod === 'function' ? rvMyMod(tac) : 0);
@@ -25556,7 +25618,7 @@ function viewCreate() {
     <div class="birth-card">
       <div class="birth-name">${b.home}</div>
       <p style="margin:6px 0 10px;font-size:14px">${b.origin}</p>
-      <dl class="kv"><dt>魔術属性</dt><dd>${m.element}</dd><dt>魔術回路</dt><dd>${m.circuits}本</dd>
+      <dl class="kv"><dt>魔術属性</dt><dd>${typeof elemLabel === 'function' ? elemLabel() : m.element}</dd><dt>魔術回路</dt><dd>${typeof circuitText === 'function' ? circuitText(m.circuits) : m.circuits + '本'}</dd>
         <dt>生まれつき</dt><dd>${TALENTS[m.talent]}</dd><dt>魔術</dt><dd>${b.magic ? '幼い頃から学べる' : '学べない（目覚めれば別）'}</dd>
         <dt>18歳の姿</dt><dd>${b.name}　<span style="color:var(--muted)">（願い：${b.wish}）</span></dd></dl>
       <h3>伸びやすさ</h3><div>${pot}</div>
@@ -25591,6 +25653,7 @@ function viewSummon() {
     <div class="summon-name">${sv.name}</div>
     ${SCENE.emergency ? '<p class="note" style="text-align:center;margin:10px 0 0">召喚陣も詠唱もないまま、令呪の光が英霊を呼び寄せた。</p>' : ''}
     ${SCENE.failed ? `<p class="note" style="text-align:center;margin:10px 0 0">「${SCENE.failed.catalyst}」は確かに縁を結んだ。だが、${SCENE.failed.cls}の霊基は、今のあなたには応えなかった。<br>代わりに、別の英霊が呼び声に応えた――。</p>` : ''}
+    ${SCENE.vision ? `<p class="note" style="text-align:center;margin:10px 0 0">――夢の中で見た、あの姿だった。ずっと胸に残っていたその縁が、あなたを導いた。（絆+5）</p>` : ''}
     ${!BASE_CLASSES.includes(sv.cls) ? `<p class="extra-badge">特殊クラス　${sv.cls}</p>` : ''}
     ${isShirou() ? `<p class="quote summon-line">${SHIROU_REUNION}</p><p class="note" style="text-align:center;margin:-6px 0 12px">――あの冬の土蔵で交わした契約が、もう一度結ばれた。（絆+${SHIROU_MEMORY_BOND}）</p>` : isKishi() ? `<p class="quote summon-line">${kishiReunionLine(sv)}</p><p class="note" style="text-align:center;margin:-6px 0 12px">――月の聖杯戦争を共に戦った記憶を持ったまま、英霊は応えた。（絆+${KISHI_MEMORY_BOND}）${SCENE.reunion ? '<br>月の玉座で言葉を交わした英霊だ。縁は、さらに深い。（絆+15）' : ''}</p>` : isFuji() ? `<p class="quote summon-line">${fujiReunionLine(sv)}</p><p class="note" style="text-align:center;margin:-6px 0 12px">――かつてカルデアであなたに喚ばれた記憶が、英霊の中で目を覚ました。（絆+${FUJI_MEMORY_BOND}）${SCENE.reunion ? '<br>夢に見た、あの英霊だ。再会の想いが、さらに縁を深める。（絆+15）' : ''}</p>` : `<p class="quote summon-line">「${sv.line}」</p>`}
     <div class="summon-card">${servantCard(sv)}
@@ -25611,7 +25674,7 @@ function viewMaster() {
   return `<section class="panel"><h2>${M()}<span style="font-size:14px;color:var(--muted);margin-left:8px">${m.age}歳</span></h2><div><span class="tag gold">${G.phase === 'growth' ? b.home : b.name}</span><span class="tag">${TALENTS[m.talent] || ''}</span>${G.route ? `<span class="tag red">${routeName()}</span>` : ''}<span class="tag">${alignLabel()}</span><span class="tag">${m.element}</span></div>
     <h3>状態</h3><div class="bars">
       <div class="bar-row"><span>HP</span><div class="bar hp"><i style="width:${m.hp}%"></i></div><span class="num">${m.hp}</span></div></div>
-    <dl class="kv" style="margin-top:10px"><dt>令呪</dt><dd>${m.seals}画</dd><dt>資金</dt><dd>${m.money}万円</dd><dt>魔術回路</dt><dd>${m.circuits}本</dd>
+    <dl class="kv" style="margin-top:10px"><dt>令呪</dt><dd>${m.seals}画</dd><dt>資金</dt><dd>${m.money}万円</dd><dt>魔術回路</dt><dd>${typeof circuitText === 'function' ? circuitText(m.circuits) : m.circuits + '本'}</dd><dt>魔術属性</dt><dd>${typeof elemLabel === 'function' ? elemLabel() : m.element}</dd>
       <dt>オド</dt><dd>${m.od} / ${odMax()}（マスター自身の魔力。戦闘の支援魔術や使い魔に使う）</dd>
       <dt>陣地</dt><dd>Lv ${G.workshop}・罠${G.traps}${G.flags.leyline || m.birth === 'shrine' ? '（霊脈の知識あり）' : ''}</dd>
       <dt>性別</dt><dd>${GENDERS[m.gender || 'n']}</dd><dt>願い</dt><dd>${masterWish()}</dd><dt>特徴</dt><dd>${b.perk}</dd>

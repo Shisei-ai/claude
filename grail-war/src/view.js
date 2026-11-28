@@ -148,7 +148,7 @@ function viewCreate() {
     <div class="birth-card">
       <div class="birth-name">${b.home}</div>
       <p style="margin:6px 0 10px;font-size:14px">${b.origin}</p>
-      <dl class="kv"><dt>魔術属性</dt><dd>${m.element}</dd><dt>魔術回路</dt><dd>${m.circuits}本</dd>
+      <dl class="kv"><dt>魔術属性</dt><dd>${typeof elemLabel === 'function' ? elemLabel() : m.element}</dd><dt>魔術回路</dt><dd>${typeof circuitText === 'function' ? circuitText(m.circuits) : m.circuits + '本'}</dd>
         <dt>生まれつき</dt><dd>${TALENTS[m.talent]}</dd><dt>魔術</dt><dd>${b.magic ? '幼い頃から学べる' : '学べない（目覚めれば別）'}</dd>
         <dt>18歳の姿</dt><dd>${b.name}　<span style="color:var(--muted)">（願い：${b.wish}）</span></dd></dl>
       <h3>伸びやすさ</h3><div>${pot}</div>
@@ -183,6 +183,7 @@ function viewSummon() {
     <div class="summon-name">${sv.name}</div>
     ${SCENE.emergency ? '<p class="note" style="text-align:center;margin:10px 0 0">召喚陣も詠唱もないまま、令呪の光が英霊を呼び寄せた。</p>' : ''}
     ${SCENE.failed ? `<p class="note" style="text-align:center;margin:10px 0 0">「${SCENE.failed.catalyst}」は確かに縁を結んだ。だが、${SCENE.failed.cls}の霊基は、今のあなたには応えなかった。<br>代わりに、別の英霊が呼び声に応えた――。</p>` : ''}
+    ${SCENE.vision ? `<p class="note" style="text-align:center;margin:10px 0 0">――夢の中で見た、あの姿だった。ずっと胸に残っていたその縁が、あなたを導いた。（絆+5）</p>` : ''}
     ${!BASE_CLASSES.includes(sv.cls) ? `<p class="extra-badge">特殊クラス　${sv.cls}</p>` : ''}
     ${isShirou() ? `<p class="quote summon-line">${SHIROU_REUNION}</p><p class="note" style="text-align:center;margin:-6px 0 12px">――あの冬の土蔵で交わした契約が、もう一度結ばれた。（絆+${SHIROU_MEMORY_BOND}）</p>` : isKishi() ? `<p class="quote summon-line">${kishiReunionLine(sv)}</p><p class="note" style="text-align:center;margin:-6px 0 12px">――月の聖杯戦争を共に戦った記憶を持ったまま、英霊は応えた。（絆+${KISHI_MEMORY_BOND}）${SCENE.reunion ? '<br>月の玉座で言葉を交わした英霊だ。縁は、さらに深い。（絆+15）' : ''}</p>` : isFuji() ? `<p class="quote summon-line">${fujiReunionLine(sv)}</p><p class="note" style="text-align:center;margin:-6px 0 12px">――かつてカルデアであなたに喚ばれた記憶が、英霊の中で目を覚ました。（絆+${FUJI_MEMORY_BOND}）${SCENE.reunion ? '<br>夢に見た、あの英霊だ。再会の想いが、さらに縁を深める。（絆+15）' : ''}</p>` : `<p class="quote summon-line">「${sv.line}」</p>`}
     <div class="summon-card">${servantCard(sv)}
@@ -203,7 +204,7 @@ function viewMaster() {
   return `<section class="panel"><h2>${M()}<span style="font-size:14px;color:var(--muted);margin-left:8px">${m.age}歳</span></h2><div><span class="tag gold">${G.phase === 'growth' ? b.home : b.name}</span><span class="tag">${TALENTS[m.talent] || ''}</span>${G.route ? `<span class="tag red">${routeName()}</span>` : ''}<span class="tag">${alignLabel()}</span><span class="tag">${m.element}</span></div>
     <h3>状態</h3><div class="bars">
       <div class="bar-row"><span>HP</span><div class="bar hp"><i style="width:${m.hp}%"></i></div><span class="num">${m.hp}</span></div></div>
-    <dl class="kv" style="margin-top:10px"><dt>令呪</dt><dd>${m.seals}画</dd><dt>資金</dt><dd>${m.money}万円</dd><dt>魔術回路</dt><dd>${m.circuits}本</dd>
+    <dl class="kv" style="margin-top:10px"><dt>令呪</dt><dd>${m.seals}画</dd><dt>資金</dt><dd>${m.money}万円</dd><dt>魔術回路</dt><dd>${typeof circuitText === 'function' ? circuitText(m.circuits) : m.circuits + '本'}</dd><dt>魔術属性</dt><dd>${typeof elemLabel === 'function' ? elemLabel() : m.element}</dd>
       <dt>オド</dt><dd>${m.od} / ${odMax()}（マスター自身の魔力。戦闘の支援魔術や使い魔に使う）</dd>
       <dt>陣地</dt><dd>Lv ${G.workshop}・罠${G.traps}${G.flags.leyline || m.birth === 'shrine' ? '（霊脈の知識あり）' : ''}</dd>
       <dt>性別</dt><dd>${GENDERS[m.gender || 'n']}</dd><dt>願い</dt><dd>${masterWish()}</dd><dt>特徴</dt><dd>${b.perk}</dd>

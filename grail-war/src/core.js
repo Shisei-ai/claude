@@ -101,7 +101,7 @@ function gain(stat, n) {
 function money(n) { G.master.money = Math.max(0, G.master.money + n); }
 function hp(n) { G.master.hp = clamp(G.master.hp + n, 0, G.master.hpMax); }
 function od(n) { G.master.od = clamp(G.master.od + n, 0, odMax()); }
-function odMax() { return 20 + Math.floor(G.master.stats.mag * 0.6) + (G.master.birth === 'shirou' ? 25 : 0); }   // 士郎は投影のために魔力を溜め込める
+function odMax() { return Math.max(10, 20 + Math.floor(G.master.stats.mag * 0.6) + (G.master.birth === 'shirou' ? 25 : 0) + (typeof circuitOd === 'function' ? circuitOd() + elemOdMax() : 0)); }   // 魔術回路の本数と、属性「空」（data_element.js）   // 士郎は投影のために魔力を溜め込める
 function shp(n) { if (G.servant) G.servant.hp = clamp(G.servant.hp + n, 0, servantHpMax()); }
 function mp(n) { if (G.servant) G.servant.mp = clamp(G.servant.mp + n, 0, 100); }
 function item(k, n) { G.items[k] = clamp((G.items[k] || 0) + n, 0, ITEM_MAX); }
@@ -229,7 +229,8 @@ function giveCatalyst() {
   return s.catalyst;
 }
 function pickVisionServant() {
-  if (!G.flags.vision) G.flags.vision = pick(SERVANTS).id;
+  // 夢に見る英霊は、実際に喚べる英霊から（基本の7クラスが中心。藤丸専用の英霊は藤丸シナリオだけ）
+  if (!G.flags.vision) { const ok = SERVANTS.filter(s => !s.chaldea || isFuji()); const base = ok.filter(s => BASE_CLASSES.includes(s.cls)); G.flags.vision = pick(Math.random() < 0.9 ? base : ok).id; }
   return SV_BY_ID[G.flags.vision];
 }
 
@@ -316,7 +317,7 @@ function advance() {
   slotCard(startSlot);
 }
 function dailyUpdate() {
-  hp(10); od(Math.ceil(odMax() * 0.6));
+  hp(10); od(Math.ceil(odMax() * 0.6) + (typeof elemOdDaily === 'function' ? elemOdDaily() : 0));
   if (G.phase === 'war' && G.servant) {
     mp(15 + Math.floor(G.master.stats.mag * 0.3) + G.workshop * 5);
     shp(10 + G.workshop * 3);
