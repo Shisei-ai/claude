@@ -17,6 +17,7 @@ const SV_FEMALE = new Set([
   'jack', 'serenity', 'carmilla', 'shuten', 'mata_hari', 'wu_zetian', 'shiki', 'hundred', 'jingke', 'danzo',
   'kiyohime', 'tamamo_cat', 'ibaraki', 'raikou', 'nightingale', 'penthesilea', 'frankenstein',
   'jeanne', 'martha_ruler', 'jalter', 'gorgon', 'meltryllis', 'passionlip', 'okita_alter', 'bb', 'abigail', 'hokusai', 'mash',
+  'ereshkigal', 'quetzalcoatl', 'nitocris', 'stheno',   // 追加の英霊（data_newsv.js）
 ]);
 const SV_NEUTRAL = new Set(['deon']);
 function svGender(sv) { const id = (sv || servantOf(G)).id; return SV_FEMALE.has(id) ? 'f' : SV_NEUTRAL.has(id) ? 'n' : 'm'; }

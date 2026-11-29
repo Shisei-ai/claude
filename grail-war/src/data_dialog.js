@@ -127,27 +127,29 @@ function applyRelation(k) {
   if (k === 'lover' && typeof mkLover === 'function' && mkLover()) { mkSetRel('known', '別れ'); mk(-35); note(`<span class="note">${CAST.miko}に、別れを告げた。「……そっか。分かってました。${mkCall()}の目、ずっと、あの人を追いかけてたから」鈴の音が、一度だけ、震えるように鳴った。</span>`); }
   addLog(`${servantOf(G).name}と「${r.name}」の関係になる。`);
 }
+// 英霊ごとの書き下ろし（data_moon.js）があればそれを、無ければ口調ごとの共通の台詞を使う
+function mv(key, common) { const own = typeof moonOwn === 'function' ? moonOwn(key) : null; return own != null ? own : vl(common); }
 function moonConfession() {
   const sv = servantOf(G);
   const relChoices = Object.entries(RELATIONS).filter(([k]) => k !== 'lover' || canBeLover(sv)).map(([k, r]) => ({
     label: relationText(k, sv).verb,
     hint: k === 'lover' && typeof frLover === 'function' && frLover() ? `関係：${r.name}・幼馴染の${friendName()}とは別れることになる` : k === 'lover' && typeof mkLover === 'function' && mkLover() ? `関係：${r.name}・${CAST.miko}とは別れることになる` : `関係：${r.name}`,
     run: () => applyRelation(k),
-    reply: () => [isMute() ? '' : meSay(moonVow(k)), `<p>${fmt(relationText(k, sv).text)}</p>`, vl(MOON.ans[k])],
+    reply: () => [isMute() ? '' : meSay(moonVow(k)), `<p>${fmt(relationText(k, sv).text)}</p>`, mv(k, MOON.ans[k])],
   }));
   const L = myLaw(), Gd = myGood();
   dialog({ title: '月下の告白', sub: 'SPECIAL', then: advance, steps: [
-    { text: () => [`<p>${specialIntro(sv)}</p>`, svSay(specialLine()), vl(MOON.open)],
+    { text: () => [`<p>${specialIntro(sv)}</p>`, svSay(specialLine()), mv('open', MOON.open)],
       choices: [
-        { label: '「聞かせて」', reply: () => [vl(MOON.past), vl(MOON.rep.hear)] },
+        { label: '「聞かせて」', reply: () => [mv('past', MOON.past), mv('hear', MOON.rep.hear)] },
         { label: L === 'law' ? '「どんな過去でも、君は君だ。この契約は変わらない」' : L === 'chaos' ? '「過去なんてどうでもいい。今ここにいる君がいい」' : '「無理に話さなくていい。ここにいるから」', hint: L === 'mid' ? '' : `${L === 'law' ? '秩序' : '混沌'}の言葉`,
-          reply: () => [vl(MOON.rep[L])] },
+          reply: () => [mv(L, MOON.rep[L])] },
         { label: Gd === 'good' ? '「君が背負ってきたもの、少し分けてほしい」' : '「英霊の過去なんて知らない。欲しいのは、今の君だ」', hint: `${Gd === 'good' ? '善' : '悪'}の言葉`, cond: () => Gd !== 'mid',
-          reply: () => Gd === 'good' ? [vl(MOON.past), vl(MOON.rep.good)] : [vl(MOON.rep.evil)] },
+          reply: () => Gd === 'good' ? [mv('past', MOON.past), mv('good', MOON.rep.good)] : [mv('evil', MOON.rep.evil)] },
       ] },
-    { text: () => [vl(MOON.ask), '<p>あなたは――</p>'],
+    { text: () => [mv('ask', MOON.ask), '<p>あなたは――</p>'],
       choices: [...relChoices, { label: '今は、この関係のままで', hint: 'さらに絆が深まれば、また機会が訪れる', run: () => { G.flags.specialNext = G.servant.bond + 10; },
-        reply: () => [`<p>あなたは微笑んで、首を横に振った。</p>`, vl(MOON.ans.stay)], end: true }] },
+        reply: () => [`<p>あなたは微笑んで、首を横に振った。</p>`, mv('stay', MOON.ans.stay)], end: true }] },
     { text: () => { const k = G.servant.special; return [`<p>${moonClose(k)}</p>`, `<p class="note">${SV()}と<b>「${RELATIONS[k].name}」</b>になった。戦闘で絆の力が働き、エンディングにも影響する。</p>`]; } },
   ] });
 }
