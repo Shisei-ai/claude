@@ -304,9 +304,9 @@ function battleRound(cmd) {
     if (Math.random() * 100 < luck / 2) { d = Math.round(d * 1.5); log.push('会心の一撃！'); crit = true; }
     return Math.max(4, d);
   };
-  const hitEnemy = (d, t) => { B.sureHit = t === 'np' && npOf('me').has('sure'); d = skillDamage('en', d, log); B.sureHit = false;
+  const hitEnemy = (d, t) => { B.sureHit = (t === 'np' && npOf('me').has('sure')) || buffSum('me', 'sure') > 0;   // 必中の宝具・スキル d = skillDamage('en', d, log); B.sureHit = false;
     if (d <= 0) return; r.hp -= d; log.push(winText(t, P, E) + `（${d}ダメージ）`); B.fxq.push({ type: 'hit', side: 'en', dmg: d, crit }); if (t === 'np') npOnHit('me', log); };
-  const hitMe = (d, t) => { B.sureHit = t === 'np' && npOf('en').has('sure'); d = skillDamage('me', d, log); B.sureHit = false;
+  const hitMe = (d, t) => { B.sureHit = (t === 'np' && npOf('en').has('sure')) || buffSum('en', 'sure') > 0; d = skillDamage('me', d, log); B.sureHit = false;
     if (d <= 0) return; if (B.aias) { d = Math.max(1, Math.round(d * 0.3)); log.push('<span class="note">七枚の花弁が、攻撃の大半を受け止めた！</span>'); }
     shp(-d); log.push(winText(t, E, P) + `（${d}ダメージ）`); B.fxq.push({ type: 'hit', side: 'me', dmg: d, crit }); if (t === 'np') npOnHit('en', log); };
   const tname = t => t === 'npg' ? '宝具' : TACTICS[t].name;

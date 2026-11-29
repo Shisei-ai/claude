@@ -52,7 +52,7 @@ Object.assign(SKILL_DATA, {
   ereshkigal: '対魔力A,陣地作成A,女神の神核B|冥界の護り:A:def,魔力放出（檻）:A,鋭き鉄の檻:B:debuff',
   quetzalcoatl: '対魔力A,騎乗EX,女神の神核A|太陽神の加護:A:charge,ルチャ・リブレ:EX:str,翼ある蛇:A:agi',
   nitocris: '陣地作成A,道具作成C|天空神の加護:A:def,冥府の代行者:B:insight,ファラオの宝鏡:A:np',
-  stheno: '気配遮断A+,女神の神核EX|女神の微笑:A:charm,吸血:C,女神のきまぐれ:A:debuff',
+  stheno: '気配遮断A+,女神の神核EX|女神の微笑:A:charm,吸血:C:drain,女神のきまぐれ:A:debuff',
   asterios: '狂化B|天性の魔:A:str,怪力:A,迷宮の怪物:B:def',
   shikotei: '対魔力A,真名看破B,神性B|始皇帝:EX:atk,カリスマ:B,不老の霊薬:A:heal',
 });
