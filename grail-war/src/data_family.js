@@ -27,6 +27,14 @@ function kidLooks() {
     : t === 'together_lover' ? `${SV()}によく似た瞳` : 'あなたとその人の、両方によく似た顔';
 }
 
+// 子の名前：親（主人公・相手）や、物語に出てきた人の名前とは重ならないように
+function childName(g) {
+  const used = [G.master && G.master.name, typeof partnerName === 'function' ? partnerName() : '', typeof friendName === 'function' ? friendName() : '',
+    typeof SHIZUKU === 'function' && typeof CAST !== 'undefined' && CAST.miko ? SHIZUKU() : '', ...(typeof CAST !== 'undefined' ? Object.values(CAST) : []),
+    ...((G.rivals || []).map(r => r.master || '')), G.friend && G.friend.sis].filter(x => typeof x === 'string' && x).join(' ');
+  const pool = (g === 'm' ? NAMES.givenM : NAMES.givenF).filter(n => !used.includes(n));
+  return pick(pool.length ? pool : (g === 'm' ? NAMES.givenM : NAMES.givenF));
+}
 const EPI_LOVE = { y: 8, title: '二人の未来',
   text: () => {
     const p = partnerName(); const t = G.epi.track;
@@ -40,7 +48,7 @@ const EPI_LOVE = { y: 8, title: '二人の未来',
   },
   choices: [
     { label: () => mkSameSex() ? '家族を迎える' : '愛を確かめる', hint: () => mkSameSex() ? '子を迎える' : '子が産まれる', run: () => {
-        const g = pick(['m', 'f']); const name = pick(g === 'm' ? NAMES.givenM : NAMES.givenF); G.epi.child = { name, g };
+        const g = pick(['m', 'f']); const name = childName(g); G.epi.child = { name, g };
         if (mkSameSex()) { epiGain({ joy: 2, legacy: 3 }, `子の${name}を家族に迎えた`);   // 雫（女性）と女性の主人公：二人で子を迎える
           return `二人で何度も話し合って、家族を迎えることに決めた。<br>――翌年の春。小さな${g === 'm' ? '男の子' : '女の子'}が、二人の家にやって来た。<b>${name}</b>と名付けた。<br>初めて二人を「お母さん」と呼んだ日、${partnerName()}は、七つの秋に泣いていた頃と、同じ顔で泣いた。`; }
         epiGain({ joy: 2, legacy: 3 }, `子の${name}が生まれた`);

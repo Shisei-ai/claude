@@ -414,6 +414,7 @@ function friendEpilogueText(kind) {
   if (!G.friend || !G.rivals.length || kind === 'dead') return '';
   const r = frRival(); const n = friendName(); if (!r) return '';
   if (['friendWish', 'yield', 'friendRuin'].includes(kind)) return '';
+  if (/^sk/.test(kind)) return '';   // 幼馴染ルート（願い桜）の結末：幼馴染の回路のその後は、結末の文章そのものに書かれている（花還しなどでは、病は治っている）
   const w = frWish();
   const fate = G.flags.frOtherWay ? `あの夜に見つけた細い糸を、二人で手繰り続けた。${w.short}は、少しずつ、前に進み始めている。`
     : `聖杯の奇跡は、${n}には訪れなかった。${fr().wish === 'self' ? `回路の病は、治らないまま。それでも${n}は、笑って生きていくと決めた。` : `それでも${n}は、${w.who}のそばに居続けている。`}`;

@@ -6811,6 +6811,14 @@ function kidLooks() {
     : t === 'together_lover' ? `${SV()}によく似た瞳` : 'あなたとその人の、両方によく似た顔';
 }
 
+// 子の名前：親（主人公・相手）や、物語に出てきた人の名前とは重ならないように
+function childName(g) {
+  const used = [G.master && G.master.name, typeof partnerName === 'function' ? partnerName() : '', typeof friendName === 'function' ? friendName() : '',
+    typeof SHIZUKU === 'function' && typeof CAST !== 'undefined' && CAST.miko ? SHIZUKU() : '', ...(typeof CAST !== 'undefined' ? Object.values(CAST) : []),
+    ...((G.rivals || []).map(r => r.master || '')), G.friend && G.friend.sis].filter(x => typeof x === 'string' && x).join(' ');
+  const pool = (g === 'm' ? NAMES.givenM : NAMES.givenF).filter(n => !used.includes(n));
+  return pick(pool.length ? pool : (g === 'm' ? NAMES.givenM : NAMES.givenF));
+}
 const EPI_LOVE = { y: 8, title: '二人の未来',
   text: () => {
     const p = partnerName(); const t = G.epi.track;
@@ -6824,7 +6832,7 @@ const EPI_LOVE = { y: 8, title: '二人の未来',
   },
   choices: [
     { label: () => mkSameSex() ? '家族を迎える' : '愛を確かめる', hint: () => mkSameSex() ? '子を迎える' : '子が産まれる', run: () => {
-        const g = pick(['m', 'f']); const name = pick(g === 'm' ? NAMES.givenM : NAMES.givenF); G.epi.child = { name, g };
+        const g = pick(['m', 'f']); const name = childName(g); G.epi.child = { name, g };
         if (mkSameSex()) { epiGain({ joy: 2, legacy: 3 }, `子の${name}を家族に迎えた`);   // 雫（女性）と女性の主人公：二人で子を迎える
           return `二人で何度も話し合って、家族を迎えることに決めた。<br>――翌年の春。小さな${g === 'm' ? '男の子' : '女の子'}が、二人の家にやって来た。<b>${name}</b>と名付けた。<br>初めて二人を「お母さん」と呼んだ日、${partnerName()}は、七つの秋に泣いていた頃と、同じ顔で泣いた。`; }
         epiGain({ joy: 2, legacy: 3 }, `子の${name}が生まれた`);
@@ -15868,6 +15876,7 @@ function friendEpilogueText(kind) {
   if (!G.friend || !G.rivals.length || kind === 'dead') return '';
   const r = frRival(); const n = friendName(); if (!r) return '';
   if (['friendWish', 'yield', 'friendRuin'].includes(kind)) return '';
+  if (/^sk/.test(kind)) return '';   // 幼馴染ルート（願い桜）の結末：幼馴染の回路のその後は、結末の文章そのものに書かれている（花還しなどでは、病は治っている）
   const w = frWish();
   const fate = G.flags.frOtherWay ? `あの夜に見つけた細い糸を、二人で手繰り続けた。${w.short}は、少しずつ、前に進み始めている。`
     : `聖杯の奇跡は、${n}には訪れなかった。${fr().wish === 'self' ? `回路の病は、治らないまま。それでも${n}は、笑って生きていくと決めた。` : `それでも${n}は、${w.who}のそばに居続けている。`}`;
