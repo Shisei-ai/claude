@@ -312,5 +312,7 @@ function kishiMatrix(r) {
 function kishiEpilogue(kind) {
   if (!isKishi() || ['dead', 'sealed', 'saturated', 'together'].includes(kind)) return '';   // 受肉：月か地上かは、エピローグで二人が決める
   const s = G.servant ? SV() : '英霊';
+  // このあと「月へ還る前に」の会話が続く時は、月へ還った後のことはその会話の最後に回す（時間の順を守る）
+  if (G.flags.lastTalkDone === kind && typeof kishiArrival === 'function') return `<p class="note">戦いが終わった。深見の世界線は、確かに一つの結末を迎えた。</p>`;
   return `<p class="note">戦いが終わり、霊子の体が、少しずつ月へと還っていく。深見の世界線は、確かに一つの結末を迎えた。<br>月の玉座の前で、先に還った${s}が待っていた。宮廷の英霊たちも、地上の土産話をせがんで集まってくる。遠く、宝石翁の愉快そうな笑い声が聞こえた気がした。<br>――月の王の観測は、まだ続いていく。</p>`;
 }

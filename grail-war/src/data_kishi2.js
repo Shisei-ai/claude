@@ -237,10 +237,16 @@ function kishiLastTalk(kind, then) {
   dialog({ title: '月へ還る前に', sub: 'RETURN', then, last: '結末へ', steps: [
     { text: () => [`<p>${lead}<br>${s}の輪郭が、少しずつ霊子の光にほどけ始めていた。地上の体が、月へ還ろうとしている。――別れではない。帰るのだ。二人とも、同じ場所へ。</p>`, svSay(L.open)], choices },
     { text: () => [svSay(L.ask)], choices: mem },
-    { next: '結末へ', text: () => [`<p>${lastTouch()}</p>`, svSay(L.ret), `<p>${s}の姿が、光の粒になって、月へ伸びる霊子の糸を昇っていった。<br>――やがて、あなたの体も、同じ光に包まれ始めた。</p>`] },
+    { next: '結末へ', text: () => [`<p>${lastTouch()}</p>`, svSay(L.ret), `<p>${s}の姿が、光の粒になって、月へ伸びる霊子の糸を昇っていった。<br>――やがて、あなたの体も、同じ光に包まれ始めた。</p>`, kishiArrival(kind)] },
   ] });
 }
 
+// 月へ還った後（最後の会話の締め）：結末の画面では書かず、会話の後に置く
+const KISHI_ABSTAIN_SEEN = '月の玉座から、あなたはその冬の結末を観測した。戦わずに降りた自分には、もう手の届かない結末を。';
+function kishiArrival(kind) {
+  const s = SV();
+  return `<p class="note">霊子の体が、月の玉座へと還り着いた。<br>玉座の前で、先に還った${s}が待っていた。宮廷の英霊たちも、地上の土産話をせがんで集まってくる。遠く、宝石翁の愉快そうな笑い声が聞こえた気がした。<br>${kind === 'abstain' ? KISHI_ABSTAIN_SEEN + '<br>' : ''}――月の王の観測は、まだ続いていく。</p>`;
+}
 // ---- 結末の文章：英霊は消えない。月へ還る ----
 function kishiEndAdjust(kind, E) {
   if (!kOn() || !G.servant) return;
@@ -249,14 +255,17 @@ function kishiEndAdjust(kind, E) {
   const sub = (re, to) => { E.text = E.text.map(t => (typeof t === 'string' ? t.replace(re, to) : t)); };
   sub(new RegExp(`消えゆく${s}の姿を見送りながら`), `霊子の糸を辿って月へ還っていく${s}の光を見送りながら`);
   sub(/――いつかまた、どこかの空の下で。/, '――月の庭で、また会える。');
+  const talk = G.flags.lastTalkDone === kind;   // このあと「月へ還る前に」の会話が続く（月へ還る場面は、その会話の中で）
   if (kind === 'destroySpecial') {
-    rep(`<p>消えゆく体で、${s}はあなたの手を握った。`, `<p>地上の体が光にほどけていく中で、${s}はあなたの手を握った。「${rel}」として過ごした地上の日々が、指先から伝わってくる。</p>`);
-    rep('<p>朝日の中に消えた姿を、あなたは決して忘れない。', `<p>朝日の中、${s}は先に月へ還っていった。あなたの体も、もうすぐ同じ光に包まれる。――月の庭で、また会える。</p>`);
+    rep(`<p>消えゆく体で、${s}はあなたの手を握った。`, `<p>地上の体が光にほどけ始める中で、${s}はあなたの手を握った。「${rel}」として過ごした地上の日々が、指先から伝わってくる。</p>`);
+    if (talk) E.text = E.text.filter(t => !(typeof t === 'string' && t.includes('朝日の中に消えた姿を')));
+    else rep('<p>朝日の中に消えた姿を、あなたは決して忘れない。', `<p>朝日の中、${s}は先に月へ還っていった。あなたの体も、もうすぐ同じ光に包まれる。――月の庭で、また会える。</p>`);
   }
   if (kind === 'beastSlain') rep(G.servant.special ? `<p>魔力の尽きた聖杯では、` : `<p>聖杯からの魔力が途絶え、`, `<p>聖杯からの魔力が途絶え、${s}の地上の体が、少しずつ光の粒に変わっていく。${rel ? `「${rel}」として、${s}はあなたの手を強く握った。` : ''}――消えるのではない。月へ還るのだ。</p>`);
   if (kind === 'abstain') {
-    rep(`<p>令呪は教会に預けられ、${s}の姿は光の粒となって消えた。</p>`, `<p>令呪は教会に預けられ、${s}の地上の体は、霊子の糸を辿って先に月へ還っていった。</p>`);
-    rep('<p>春が来た。あの冬、この街で何が起きたのか、あなたは知らない。', '<p>月の玉座から、あなたはその冬の結末を観測した。戦わずに降りた自分には、もう手の届かない結末を。</p>');
+    rep(`<p>令呪は教会に預けられ、${s}の姿は光の粒となって消えた。</p>`, talk ? `<p>令呪は、教会に預けることになった。契約が解かれれば、${s}の地上の体は、月へ還る。</p>` : `<p>令呪は教会に預けられ、${s}の地上の体は、霊子の糸を辿って先に月へ還っていった。</p>`);
+    if (talk) E.text = E.text.filter(t => !(typeof t === 'string' && t.includes('あの冬、この街で何が起きたのか')));   // 月から観測するのは、還った後（会話の締めで）
+    else rep('<p>春が来た。あの冬、この街で何が起きたのか、あなたは知らない。', `<p>${KISHI_ABSTAIN_SEEN}</p>`);
     E.text = E.text.filter(t => !(typeof t === 'string' && t.includes('三画の痣')));
   }
   if (kind === 'lost') E.text = E.text.filter(t => !(typeof t === 'string' && t.includes('右手の痣')));   // 霊子の体に、痣は残らない
