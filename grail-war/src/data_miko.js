@@ -53,6 +53,7 @@ function otherLover(me) {
   if (me !== 'servant' && G.servant && G.servant.special === 'lover') return SV();
   if (me !== 'friend' && typeof frLover === 'function' && G.friend && frLover()) return friendName();
   if (me !== 'miko' && mkLover()) return CAST.miko;
+  if (me !== 'mash' && typeof mashLover === 'function' && mashLover() && !mashIsServant()) return 'マシュ';   // 藤丸：人のマシュ（data_mash_love.js）
   return null;
 }
 function mkFar() { return mkRel() === 'far'; }

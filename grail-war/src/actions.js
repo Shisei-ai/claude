@@ -510,6 +510,7 @@ function doSummon(catalystId, opt = {}) {
   const reunion = (isFuji() && G.flags.fujiDream === sv.id) || (isKishi() && G.flags.kishiBond === sv.id) || (isShirou() && !!G.flags.saberDream);
   G.servant = { id: sv.id, hp: 0, mp: 60 + G.ritual * 13, bond: (opt.emergency ? 15 : 5) + G.ritual * 4 + (reunion ? 15 : 0) + (isFuji() ? FUJI_MEMORY_BOND : 0) + (typeof mashSummonBond === 'function' ? mashSummonBond(sv) : 0) + (isKishi() ? KISHI_MEMORY_BOND : 0) + (isShirou() ? SHIROU_MEMORY_BOND : 0), special: null, exposed: false };
   G.servant.hp = servantHpMax();
+  if (typeof mashOnSummon === 'function') mashOnSummon(sv);   // 恋人のマシュを喚べば、最初から恋人（data_mash_love.js）
   if (!G.rivals.length) setupRivals();
   else fitRivalsToServant(sv);
   G.phase = 'war'; SLOT = {};

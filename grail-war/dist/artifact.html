@@ -5948,7 +5948,7 @@ function startEpilogue(kind) {
   let steps = EPI[track].slice();
   // 特殊シナリオの章を、年代順に差し込む
   const insert = st => { const i = steps.findIndex(x => x.y > st.y); steps.splice(i < 0 ? steps.length - 1 : i, 0, st); };
-  if (isFuji()) { insert(EPI_FUJI); if (typeof mashEpiInsert === 'function') mashEpiInsert(insert, track); if (typeof trioDreamEligible === 'function' && trioDreamEligible()) insert(EPI_TRIO_DREAM); }   // 藤丸×オベロン／アルトリア・キャスター：レムレムの夢（data_oberon.js）
+  if (isFuji()) { insert(EPI_FUJI); if (typeof mashEpiInsert === 'function') mashEpiInsert(insert, track); if (typeof chaldeaEpiInsert === 'function') chaldeaEpiInsert(insert); if (typeof trioDreamEligible === 'function' && trioDreamEligible()) insert(EPI_TRIO_DREAM); }   // 藤丸×オベロン／アルトリア・キャスター：レムレムの夢（data_oberon.js）
   if (isShirou()) { if (track === 'kami_keeper') insert(EPI_KAMI_SHIROU); else { insert(EPI_SHIROU_A); insert(EPI_SHIROU_B); } }   // 守り人になった士郎は、冬木に帰らない
   if (typeof EPI_SV_CH !== 'undefined' && G.servant && EPI_SV_CH[G.servant.id] && !isKishi()) insert(EPI_SV_CH[G.servant.id]);
   if (typeof EPI_MELT_LOVE !== 'undefined' && isFuji() && G.servant && G.servant.id === 'meltryllis' && track === 'together_lover') insert(EPI_MELT_LOVE);   // 恋人として生きる、カルデアのメルト   // マシュ・アルトリア・キャスター・メルトリリスの章（data_three.js）
@@ -5956,6 +5956,7 @@ function startEpilogue(kind) {
   if (typeof friendEpiSteps === 'function') for (const st of friendEpiSteps(track, kind)) insert(st);
   if (typeof kamiEpiSteps === 'function') for (const st of kamiEpiSteps(track, kind)) insert(st);
   if (typeof mikoEpiSteps === 'function') for (const st of mikoEpiSteps(track)) insert(st);   // 雫の章（data_miko.js）
+  if (typeof mashEpiAdjust === 'function') steps = mashEpiAdjust(steps);   // 藤丸：恋人のマシュと生きる章（data_mash_love.js）
   if (typeof routeEpiCompose === 'function') steps = routeEpiCompose(kind, track, steps);   // ルートのヒロインを主役に組み直す（data_route_epi.js）
   if (typeof skEpiAdjust === 'function') skEpiAdjust(kind, steps);   // 代価の人：人生が短くなる（data_sakura.js）   // 天降の祭り（data_kami.js）   // 幼馴染の章（data_friend_epi.js）
   G.epi = { kind, track, steps, i: -1, year: 0, joy: 0, bond: 0, legacy: 0, marks: [] };
@@ -16438,6 +16439,7 @@ function otherLover(me) {
   if (me !== 'servant' && G.servant && G.servant.special === 'lover') return SV();
   if (me !== 'friend' && typeof frLover === 'function' && G.friend && frLover()) return friendName();
   if (me !== 'miko' && mkLover()) return CAST.miko;
+  if (me !== 'mash' && typeof mashLover === 'function' && mashLover() && !mashIsServant()) return 'マシュ';   // 藤丸：人のマシュ（data_mash_love.js）
   return null;
 }
 function mkFar() { return mkRel() === 'far'; }
@@ -16942,6 +16944,7 @@ function applyRelation(k) {
   const r = RELATIONS[k]; G.servant.special = k; bond(10);
   if (k === 'lover' && typeof frLover === 'function' && frLover()) { frSetRel('friend', '別れ'); friend(-35); note(`<span class="note">${friendName()}に、別れを告げた。「${fg('……そっか。ああ、分かってた', '……そっか。うん、分かってた')}」電話の向こうの声は、最後まで泣かなかった。</span>`); }
   if (k === 'lover' && typeof mkLover === 'function' && mkLover()) { mkSetRel('known', '別れ'); mk(-35); note(`<span class="note">${CAST.miko}に、別れを告げた。「……そっか。分かってました。${mkCall()}の目、ずっと、あの人を追いかけてたから」鈴の音が、一度だけ、震えるように鳴った。</span>`); }
+  if (k === 'lover' && typeof mashBreakUp === 'function') mashBreakUp();   // 藤丸：人のマシュとは別れる（data_mash_love.js）
   addLog(`${servantOf(G).name}と「${r.name}」の関係になる。`);
 }
 // 英霊ごとの書き下ろし（data_moon.js）があればそれを、無ければ口調ごとの共通の台詞を使う
@@ -16951,7 +16954,7 @@ function moonConfession() {
   const tied = k => k === 'lover' && typeof loveTied === 'function' && loveTied(sv);   // 原典に想い人のいる英霊（data_tied.js）
   const relChoices = Object.entries(RELATIONS).filter(([k]) => k !== 'lover' || canBeLover(sv)).map(([k, r]) => ({
     label: relationText(k, sv).verb, disabled: tied(k),
-    hint: tied(k) ? (tiedEx('hint7', sv) || `${SV()}の心には、まだ${tiedWho(sv)}がいる（絆Lv10になれば、想いを伝えられる）`) : k === 'lover' && typeof frLover === 'function' && frLover() ? `関係：${r.name}・幼馴染の${friendName()}とは別れることになる` : k === 'lover' && typeof mkLover === 'function' && mkLover() ? `関係：${r.name}・${CAST.miko}とは別れることになる` : `関係：${r.name}`,
+    hint: tied(k) ? (tiedEx('hint7', sv) || `${SV()}の心には、まだ${tiedWho(sv)}がいる（絆Lv10になれば、想いを伝えられる）`) : k === 'lover' && typeof frLover === 'function' && frLover() ? `関係：${r.name}・幼馴染の${friendName()}とは別れることになる` : k === 'lover' && typeof mkLover === 'function' && mkLover() ? `関係：${r.name}・${CAST.miko}とは別れることになる` : k === 'lover' && typeof mashLover === 'function' && mashLover() && !mashIsServant() ? `関係：${r.name}・マシュとは別れることになる` : `関係：${r.name}`,
     run: () => applyRelation(k),
     reply: () => [isMute() ? '' : meSay(moonVow(k)), `<p>${fmt(relationText(k, sv).text)}</p>`, mv(k, MOON.ans[k])],
   }));
@@ -17284,11 +17287,13 @@ function togetherTalk(then) {
 // =============================================================
 const HERO_TALK_KINDS = ['kamiWedge', 'kamiFray', 'kamiBride', 'skReturn', 'skBear'];
 function heroineTalkEligible(kind) {
+  if (typeof mashAfterTalkEligible === 'function' && mashAfterTalkEligible(kind)) return true;   // 藤丸：夜明けの坂道のマシュ（data_mash_love.js）
   if (!HERO_TALK_KINDS.includes(kind) || G.flags.heroTalkDone === kind) return false;
   if (/^kami/.test(kind)) return typeof counterRoute === 'function' && counterRoute() && mkMet() && mikoHere();
   return typeof skOn === 'function' && skOn() && !!G.friend;
 }
 function heroineTalk(kind, then) {
+  if (typeof mashAfterTalkEligible === 'function' && mashAfterTalkEligible(kind)) return mashAfterTalk(kind, then);
   return /^kami/.test(kind) ? mikoAfterTalk(kind, then) : friendAfterTalk(kind, then);
 }
 function mikoAfterTalk(kind, then) {
@@ -19863,7 +19868,7 @@ const mashIsServant = () => !!G && isFuji() && !!G.servant && G.servant.id === '
 const mashHuman = () => mashArrived() && !mashIsServant();
 // マシュとの絆（0〜100）。上がった量の一文を返す
 function mashBond(n) { const m = mashH(); m.bond = clamp(m.bond + n, 0, 100); return `<span class="note">（マシュとの絆+${n}）</span>`; }
-function mashBondLabel() { const b = mashH().bond; return b >= 80 ? 'かけがえのない後輩' : b >= 55 ? '大切な後輩' : b >= 30 ? '頼れる後輩' : '久しぶりの後輩'; }
+function mashBondLabel() { if (typeof mashLover === 'function' && mashLover()) return '恋人'; const b = mashH().bond; return b >= 80 ? 'かけがえのない後輩' : b >= 55 ? '大切な後輩' : b >= 30 ? '頼れる後輩' : '久しぶりの後輩'; }
 const mq = t => `<p class="quote">${t}</p>`;   // マシュの台詞（人のマシュ）
 
 // ---------------- 過ごし方：マシュと過ごす（9月から） ----------------
@@ -19873,14 +19878,15 @@ FOCUS_F.mash = { name: 'マシュと過ごす', gains: { spi: 6, cha: 5 }, mash:
 function mashGrowthCheck(next) {
   if (!isFuji()) return next();
   const i = G.growth.stage;
-  if (i === 5 && !G.flags.mashArrived) return mashArrival(next);
-  if (i === 6 && mashArrived() && !G.used.mash_g6) return mashCampus(next);
-  if (i === 7 && mashArrived() && !G.used.mash_g7) return mashAutumn(next);
-  return next();
+  const then = () => (typeof mashMaybeConfess === 'function' ? mashMaybeConfess(next) : next());   // 絆70で、マシュからの問いかけ（data_mash_love.js）
+  if (i === 5 && !G.flags.mashArrived) return mashArrival(then);
+  if (i === 6 && mashArrived() && !G.used.mash_g6) return mashCampus(then);
+  if (i === 7 && mashArrived() && !G.used.mash_g7) return mashAutumn(then);
+  return then();
 }
 // 8月：夏の訪問者
 function mashArrival(then) {
-  G.flags.mashArrived = true; mashH().bond = 30;
+  G.flags.mashArrived = true; mashH().bond = 30 + (G.flags.mashWelcome ? 8 : 0);   // 7月に「来てくれたら嬉しい」と答えていれば（data_chaldea.js）
   addLog('8月、マシュがカルデアから深見市へやって来た。');
   dialog({ title: '夏の訪問者', sub: '夏・8月', then, steps: [
     { text: () => ['<p>八月の終わり。蝉の声がやかましい午後、アパートのチャイムが鳴った。</p>',
@@ -19946,7 +19952,7 @@ function mashAutumn(then) {
 STORY.push({
   id: 'f_mash_prep', phase: 'prep', day: 2, slot: 1, after: 'hub', cond: () => mashHuman(),
   title: '後輩の決意',
-  text: () => '夜。召喚陣の下書きをしていると、マシュが差し入れを持って訪ねてきた。床に広げた図面を見て、マシュは、しばらく黙っていた。<br>' +
+  text: () => (typeof mashLover === 'function' && mashLover() ? '夜。召喚陣の下書きをしていると、マシュが差し入れを持って訪ねてきた。合鍵で入ってきて、当たり前のように隣に座る。' : '夜。召喚陣の下書きをしていると、マシュが差し入れを持って訪ねてきた。') + '床に広げた図面を見て、マシュは、しばらく黙っていた。<br>' +
     '<p class="quote">「……先輩。もし、もしもですよ。召喚陣の前に、わたしが立ったら――盾は、もう一度、応えてくれるでしょうか」</p>' +
     '<p class="quote">「分かっています。英霊の力は、もう、わたしの中にはありません。でも……先輩が呼んでくれるなら。その時は、きっと」</p>',
   choices: [
@@ -19972,7 +19978,9 @@ const MASH_VISIT = {
   ],
 };
 function mashVisit() {
+  if (typeof mashConfessReady === 'function' && mashConfessReady()) return mashConfession(advance);   // 絆70：マシュからの問いかけ（data_mash_love.js）
   actResult('マシュ', () => {
+    if (typeof mashLover === 'function' && mashLover()) return mashLoverVisit();   // 恋人の時は、デートの場面
     const list = G.phase === 'war' ? MASH_VISIT.war : MASH_VISIT.prep; const m = mashH();
     const fresh = list.filter(x => !m.seen.includes(x[1])); const v = pick(fresh.length ? fresh : list); m.seen.push(v[1]);
     gain('spi', 2); hp(8); const n = G.phase === 'war' ? 6 : 7;
@@ -19980,7 +19988,7 @@ function mashVisit() {
     return [`<b>${v[0]}</b>`, v[1], `（精神+2 HP+8）${extra}`, mashBond(n)];
   });
 }
-function mashVisitAction() { return mashHuman() ? [{ label: 'マシュに会う', hint: `マシュとの絆↑・精神↑（${mashBondLabel()}）`, icon: 'bond', fn: mashVisit }] : []; }
+function mashVisitAction() { return mashHuman() ? [{ label: 'マシュに会う', hint: typeof mashConfessReady === 'function' && mashConfessReady() ? '何かが起きそうだ' : `マシュとの絆↑・精神↑（${mashBondLabel()}）`, icon: 'bond', fn: mashVisit }] : []; }
 
 // ---------------- 聖杯戦争：人のマシュとの出来事 ----------------
 EVENTS.push(
@@ -20018,6 +20026,7 @@ STORY.push({
     return `大学の帰り道。携帯に、マシュから短いメッセージが届いた。「先輩、来ないでください」<br>胸騒ぎがして、城跡公園へ走った。<br>` +
       `公園の奥で、マシュが、泣いている小さな子どもを背中に庇って立っていた。その周りを、${rivalLabel(r)}陣営の使い魔たちが取り囲んでいる。使い魔の爪が、マシュの腕を掠めた。それでも、マシュは一歩も退かなかった。` +
       '<p class="quote">「……この子には、指一本、触れさせません。盾がなくても――わたしは、まだ、守れます」</p>' +
+      (typeof mashLover === 'function' && mashLover() ? '<p>マシュのコートのポケットから、お揃いの小さな盾のキーホルダーが、ちらりと覗いていた。</p>' : '') +
       `少し頑丈なだけの、普通の女の子の背中だった。${esc(r.master)}の狙いは、あなたの弱みを握ることだったらしい。`;
   },
   choices: [
@@ -20039,6 +20048,7 @@ STORY.push({
     '<p class="quote">「わたしは、一緒には行けません。だから――ここで、先輩の帰りを待っています。カルデアで、何度もそうしてきたように。……あの頃と違うのは、今度は、わたしも「待つ人」の気持ちが分かる、ということです」</p>',
   choices: [
     { label: '「必ず帰る。約束する」', hint: '精神↑', run: () => { gain('spi', 4); G.flags.mashPromise = true; return ['マシュは、小指を差し出した。指切りなんて、何年ぶりだろう。<p class="quote">「約束です。破ったら、先輩の嫌いなピーマン料理を、一週間作ります」</p>（精神+4）', mashBond(8)]; } },
+    { label: '「帰ったら、伝えたいことがある」', hint: '恋人として・精神↑', cond: () => typeof mashLover === 'function' && mashLover(), run: () => { gain('spi', 4); G.flags.mashPromise = true; G.flags.mashTellLater = true; return ['<p class="quote">「……ずるいです、先輩。そんなこと言われたら、明日まで、ずっと気になります」</p>マシュは、あなたのマフラーの端を、ぎゅっと握った。「だから、絶対に帰ってきて、教えてください。……約束です」（精神+4）', mashBond(8)]; } },
     { label: '「帰ったら、一緒に行きたい場所がある」', hint: '絆↑・幸運↑', run: () => { gain('luk', 4); G.flags.mashPromise = true; return ['<p class="quote">「……はい。どこへでも。先輩が連れて行ってくれるなら、どこへでも行きます」</p>マシュは、ノートの新しいページに、何かを書き込んだ。「世界の綺麗なもの」の、次の候補らしい。（幸運+4）', mashBond(8)]; } },
   ],
 });
@@ -20087,14 +20097,15 @@ function mashEndAdjust(kind, E) {
     // マシュは消えない：英霊が消える・去る一文と、別れの言葉を外し、英霊の力が座へ還る一文に替える
     const fw = `<p class="quote">${farewellLine(sv)}</p>`;
     E.text = E.text.filter(t => t && t !== fw && !(t.includes(sv.short) && /消え|光の粒|朝日の中|座へ|還って|去って/.test(t)) && !/消えた姿|消えゆく|いつかまた、どこかの空|光の中で、?[^。]*振り返/.test(t));
-    if (['saturated', 'sealed'].includes(kind)) return;
+    if (['saturated', 'sealed', 'kamiTaken', 'kamiErased', 'skSleep'].includes(kind)) return;   // 世界ごと呑まれる・封印される結末
     if (kind === 'dead') { E.text.push('<p>契約が途切れた瞬間、マシュの盾が、ふっと消えた。英霊の力は座へ還り、残されたマシュは、人の身のまま、あなたの手を握りしめて、声を上げて泣いた。</p>'); return; }
     if (kind === 'lost') { E.text.push('<p>砕けたのは、盾だった。英霊の力は座へ還り、マシュは、ただの女の子に戻って膝をついた。――命は、助かった。</p>', mq('「……先輩。わたし、最後まで盾にはなれませんでした。でも、ちゃんと、ここにいます」')); return; }
     E.text.push('<p>――光が収まった時、マシュの手から、盾が消えていた。宿っていた英霊の力は、もう一度、座へ還ったのだ。けれど、マシュは消えなかった。</p>',
       mq('「……先輩。わたし、ここにいます。これからも、ずっと」'));
     return;
   }
-  if (mashHuman() && !['dead', 'saturated', 'sealed'].includes(kind)) {
+  if (mashHuman() && !['dead', 'saturated', 'sealed', 'kamiTaken', 'kamiErased', 'skSleep'].includes(kind)) {
+    if (typeof mashAfterTalkEligible === 'function' && mashAfterTalkEligible(kind)) return;   // 夜明けの坂道の会話で描く（data_mash_love.js）
     E.text.push(G.flags.mashPromise ? '<p>夜明けの道の先で、マシュが待っていた。約束どおりに。「先輩……！ おかえりなさい」――指切りした小指を、マシュは、照れくさそうに掲げてみせた。</p>'
       : '<p>夜明けの道の先で、マシュが待っていた。泣き腫らした目で、それでも、真っ直ぐに笑って。「先輩……！ おかえりなさい」</p>');
   }
@@ -20148,6 +20159,360 @@ const EPI_MASH_KEEPER = { y: 2, title: '山の麓の後輩',
   ] };
 function mashEpiTrack(track) { return mashIsServant() && track && track !== 'kami_keeper' ? 'mash_life' : track; }
 function mashEpiInsert(insert, track) { if (mashHuman()) insert(EPI_MASH_H); else if (mashIsServant() && track === 'kami_keeper') insert(EPI_MASH_KEEPER); }
+
+// =============================================================
+//  data_mash_love.js … 藤丸シナリオ：人のマシュと恋人になる道
+//
+//  ・マシュとの絆が70になると、マシュの方から「先輩にとって、わたしは何ですか」と問う場面が起きる
+//      成長期（9月・10月のマシュの場面の後）／準備期間・聖杯戦争（「マシュに会う」の時）
+//      「想いを伝える」で恋人に。他に恋人がいれば選べない（幼馴染・雫・英霊と同じ決まり）。保留すれば、絆+15で再び
+//  ・恋人になると：「マシュに会う」がデートの場面に、恋人の出来事（冬のマフラー・星の夜・恋人の不安・二人の写真）、
+//    狙われた後輩・最後の昼・召喚・結末の差分、結末の後の会話「夜明けの坂道」、エピローグの章（卒業・約束・結婚式・二人の家・最期の日）
+//  ・恋人のマシュを英霊として喚ぶと、最初から「恋人」の関係で契約する
+// =============================================================
+const mashLover = () => mashArrived() && mashH().rel === 'lover';
+function mashConfessReady() { return mashHuman() && !mashLover() && mashH().bond >= 70 && mashH().bond >= (G.flags.mashAskNext || 0); }
+function mashMaybeConfess(next) { return mashConfessReady() ? mashConfession(next) : next(); }
+// 英霊と恋人になった時：恋人のマシュとは別れる（data_dialog.js の applyRelation から）
+function mashBreakUp() {
+  if (!mashLover() || mashIsServant()) return;
+  mashH().rel = null; mashH().bond = Math.max(0, mashH().bond - 35); G.flags.mashAskNext = 999;
+  addLog('マシュに、別れを告げた。');
+  note('<span class="note">マシュに、別れを告げた。「……はい。分かっていました。先輩の目が、ずっと、あの人を追いかけていたので。――大丈夫です。わたしは、先輩の後輩ですから」眼鏡の奥の目は、最後まで笑っていた。</span>');
+}
+// 恋人のマシュを英霊として喚んだ時は、最初から恋人
+function mashOnSummon(sv) { if (isFuji() && sv.id === 'mash' && mashH().rel === 'lover') G.servant.special = 'lover'; }
+
+// ---------------- 告白 ----------------
+function mashConfession(then) {
+  const growth = G.phase === 'growth'; const love = gw('好きだ', '好き', '好きだよ');
+  const other = typeof otherLover === 'function' ? otherLover('mash') : null;
+  dialog({ title: growth ? '放課後の図書館' : '冬の帰り道', sub: growth ? `${currentStage().band}・${stageLabel()}` : 'SPECIAL', mood: 'confession', then, steps: [
+    { text: () => [growth ? '<p>閉館間際の図書館。返却の済んだ本を抱えたまま、マシュが、書架の間で立ち止まった。窓の外では、銀杏が金色に散っている。</p>'
+        : '<p>冬の夜。いつもの帰り道を、マシュと並んで歩いていた。吐く息が白い。商店街の灯りが、少しずつ遠ざかっていく。</p>',
+      mq('「先輩。……少しだけ、お時間をいただけますか」'),
+      mq('「カルデアにいた頃、先輩は「マスター」で、わたしは「サーヴァント」でした。でも今は、ただの先輩と、ただの後輩で。……その「ただの」が、最近、少しだけ苦しいんです」')],
+      choices: [
+        { label: '「苦しい？」', reply: () => [mq('「はい。……先輩が、他の誰かと笑っているのを見ると、胸のこのあたりが、きゅっとするんです。カルデアの医療記録には、こんな症状、載っていませんでした」')] },
+        { label: '黙って、続きを待つ', reply: () => ['<p>マシュは、眼鏡を指で押し上げて、それから、意を決したように顔を上げた。</p>'] },
+      ] },
+    { text: () => [mq('「先輩にとって、わたしは……何ですか」'), '<p>真っ直ぐな瞳だった。あの旅で、何度も見てきた。逃げずに前を見る時の、マシュの目だった。</p>', '<p>あなたは――</p>'],
+      choices: [
+        other ? { label: '想いを伝える', hint: `心はもう、${other}に向いている`, disabled: true }
+          : { label: '想いを伝える', hint: '関係：恋人', cls: 'primary', run: () => { mashH().rel = 'lover'; addLog('マシュと恋人になる。'); },
+            reply: () => [meSay(`マシュ。……${love}。後輩としてじゃなく、一人の女の子として`),
+              '<p>マシュは、目を見開いたまま、しばらく動かなかった。それから、眼鏡の奥で、ぽろぽろと涙をこぼした。</p>',
+              mq('「……っ。わ、わたしも……わたしも、先輩が好きです。カルデアにいた頃から、ずっと。――あの、これは、嬉しくて泣いているので、問題ありません」'),
+              mashBond(10)], end: true },
+        { label: '「大切な後輩だよ」', hint: '今は、この関係のままで', run: () => { G.flags.mashAskNext = mashH().bond + 15; },
+          reply: () => [meSay('大切な後輩だよ。……ずっと'), mq('「……はい。今は、それで十分です。先輩の一番の後輩は、わたしですから」'), '<p>マシュは、少しだけ寂しそうに、それでも、いつものように笑った。</p>'], end: true },
+      ] },
+  ] });
+}
+
+// ---------------- 恋人の時の「マシュに会う」 ----------------
+const MASH_VISIT_LOVE = {
+  prep: [
+    ['駅前の映画館', 'マシュと、初めて映画を観に行った。恋愛映画だった。暗がりの中で、マシュの手が、そっとあなたの指先を探してきた。上映が終わっても、しばらく手は離れなかった。'],
+    ['冬の遊園地', '小さな遊園地の観覧車に乗った。頂上で、マシュが窓の外を指さした。「先輩、深見の街が全部見えます。……わたしたちの街、ですね」'],
+    ['マシュの下宿', 'マシュが、初めて手料理を振る舞ってくれた。少し焦げたハンバーグ。「ゴルドルフ司令官のレシピなんです。……味の保証は、ありません」とても美味しかった。'],
+  ],
+  war: [
+    ['城跡公園', '夕暮れの城跡公園を、マシュと手をつないで歩いた。「戦いのこと、聞きません。その代わり、今だけは、わたしのことだけ考えてください」'],
+    ['商店街', '商店街の雑貨屋で、マシュがお揃いのキーホルダーを見つけた。小さな盾の形。「……これは、お守りです。先輩の分と、わたしの分」'],
+    ['大学の屋上', '大学の屋上で、マシュの膝を枕に少しだけ眠った。目を覚ますと、マシュは本も読まずに、ずっとあなたの寝顔を見ていたらしい。「……見ていません。本当です」'],
+    ['マシュの下宿', 'マシュの下宿で、二人でこたつに入った。みかんの皮を、マシュは几帳面に一枚の花の形に剥いた。「先輩。……帰ってきたら、またここで、みかんを食べましょうね」'],
+    ['駅前の喫茶店', '喫茶店の窓際の席。マシュが、テーブルの下で、こっそりあなたの靴先に自分の靴先を当ててきた。目が合うと、真っ赤になって俯いた。'],
+    ['御影川の河川敷', '河川敷で、マシュが手袋を片方だけ外して、あなたの手と一緒にコートのポケットに入れた。「こうすると、片方ずつで、ちょうどいいんです」'],
+  ],
+};
+function mashLoverVisit() {
+  const list = G.phase === 'war' ? MASH_VISIT_LOVE.war : MASH_VISIT_LOVE.prep; const m = mashH();
+  const fresh = list.filter(x => !m.seen.includes(x[1])); const v = pick(fresh.length ? fresh : list); m.seen.push(v[1]);
+  gain('spi', 3); hp(10); od(4);
+  return [`<b>${v[0]}</b>`, v[1], '（精神+3 HP+10 オド+4）', mashBond(G.phase === 'war' ? 5 : 6)];
+}
+
+// ---------------- 恋人の出来事（聖杯戦争） ----------------
+EVENTS.push(
+  { id: 'mash_lv_scarf', phase: 'war', time: 'day', once: true, weight: 4, cond: () => mashHuman() && mashLover(),
+    title: '冬のマフラー',
+    text: () => 'マシュが、紙袋を差し出してきた。中には、手編みのマフラー。ところどころ、編み目が揃っていない。<br><p class="quote">「夜の見回りは、寒いと聞いたので。……初めて編みました。ムニエルさんが、通信越しに編み方を教えてくれたんです。なぜ詳しいのかは、聞きませんでした」</p>',
+    choices: [
+      { label: 'その場で巻いてみせる', hint: '精神↑・HP↑', run: () => { gain('spi', 3); hp(10); return ['首に巻くと、ほんのりマシュの匂いがした。マシュは、満足そうに頷いて、写真を三枚撮った。（精神+3 HP+10）', mashBond(6)]; } },
+      { label: '「マシュの分も、一緒に巻こう」', hint: '絆↑', run: () => ['長いマフラーを、二人で一緒に巻いて歩いた。すれ違う人が振り返った。マシュは、耳まで赤くして、それでも離れなかった。', mashBond(9)] },
+    ] },
+  { id: 'mash_lv_star', phase: 'war', time: 'night', once: true, weight: 4, cond: () => mashHuman() && mashLover(),
+    title: '星の夜',
+    text: () => '戦いのない、静かな夜。マシュから「少しだけ、外に出られますか」とメッセージが届いた。<br>天降山の展望台で、マシュが待っていた。冬の星座が、空いっぱいに広がっている。<br><p class="quote">「先輩。カルデアの外で見る星は、どうしてこんなに近いんでしょう」</p>',
+    choices: [
+      { label: '星座の名前を、一つずつ教える', hint: '知力↑・精神↑', run: () => { gain('int', 2); gain('spi', 2); return ['オリオン、おおいぬ、こいぬ。マシュは、一つ聞くたびに、手帳に小さな星を描いた。「「世界の綺麗なもの」の、今夜の分です」（知力+2 精神+2）', mashBond(6)]; } },
+      { label: '黙って、肩を寄せる', hint: '絆↑↑', run: () => ['マシュの頭が、こつんと肩に乗った。言葉はいらなかった。白い息が、二つ並んで、星空に溶けていった。', mashBond(9)] },
+    ] },
+  { id: 'mash_lv_fear', phase: 'war', time: 'night', once: true, weight: 3, cond: () => mashHuman() && mashLover() && G.day >= 4,
+    title: '恋人の不安',
+    text: () => '電話の向こうで、マシュの声が、少しだけ震えていた。<br><p class="quote">「先輩。……わたし、カルデアにいた頃は、怖くなかったんです。先輩の隣で、盾を構えていられたから。でも今は、待つことしかできなくて。先輩が帰ってこなかったらって、考えてしまって」</p>',
+    choices: [
+      { label: '「必ず帰る。マシュのところに」', hint: '精神↑', run: () => { gain('spi', 4); return ['<p class="quote">「……はい。信じます。先輩は、約束を破ったことがありませんから」</p>（精神+4）', mashBond(7)]; } },
+      { label: '今から会いに行く', hint: 'HP↓・絆↑↑', run: () => { hp(-5); return ['夜道を走って、マシュの下宿の前に着いた。窓から顔を出したマシュは、パジャマのまま、裸足で階段を駆け下りてきた。「先輩……！ 本当に、来てくれたんですね」（HP-5）', mashBond(11)]; } },
+    ] },
+  { id: 'mash_lv_photo', phase: 'war', time: 'day', once: true, weight: 3, cond: () => mashHuman() && mashLover(),
+    title: '二人の写真',
+    text: () => '駅前の証明写真の機械の前で、マシュが立ち止まった。「先輩。……二人で撮れるそうです。カルデアには、こういうものはありませんでした」',
+    choices: [
+      { label: '真面目な顔で撮る', hint: '幸運↑', run: () => { gain('luk', 3); return ['出てきた写真は、二人とも、なぜか履歴書のような顔をしていた。マシュは、それを手帳に大事そうに挟んだ。（幸運+3）', mashBond(5)]; } },
+      { label: '最後の一枚で、変顔をする', hint: '交渉↑・絆↑', run: () => { gain('cha', 3); return ['最後の一枚、マシュは、驚いて吹き出していた。その一枚だけ、マシュが本当に笑っている。「……これが、一番好きです」（交渉+3）', mashBond(7)]; } },
+    ] },
+);
+
+// ---------------- 結末の後の会話：夜明けの坂道（人のマシュ） ----------------
+function mashAfterTalkEligible(kind) {
+  return isFuji() && mashHuman() && (mashLover() || mashH().bond >= 55) && !['dead', 'saturated', 'sealed', 'kamiTaken', 'kamiErased', 'skSleep'].includes(kind);
+}
+function mashAfterTalk(kind, then) {
+  const lover = mashLover();
+  const choices = [
+    { label: '「ただいま、マシュ」', reply: () => [meSay('ただいま、マシュ'), mq(lover ? '「……おかえりなさい、先輩。――おかえりなさい」<br>マシュは、同じ言葉を二回言った。二回目は、声が震えていた。' : '「おかえりなさい、先輩。……ちゃんと、帰ってきてくれました」')] },
+    { label: '「心配かけて、ごめん」', reply: () => [meSay('心配かけて、ごめん'), mq('「本当です。……でも、いいんです。先輩はいつも、こうやって帰ってくる人ですから」')] },
+  ];
+  if (lover) choices.push({ label: '「これからは、ずっと一緒にいよう」', hint: '恋人として', cls: 'primary', reply: () => [meSay('これからは、ずっと一緒にいよう'),
+    mq('「……はい。先輩が、もう遠くへ行かなくていいように。今度は、わたしが、先輩の帰る場所になります」'), '<p>マシュは、あなたの胸に、額を押し当てた。マフラーの端が、朝の風に揺れていた。</p>'] });
+  dialog({ title: '夜明けの坂道', sub: 'ENDING', then, last: '結末へ', steps: [
+    { text: () => [`<p>夜が明けた。天降山から下りる坂道の途中に、${lover ? 'マフラーを巻いた' : ''}マシュが立っていた。一晩中、そこで待っていたらしい。鼻の頭が、真っ赤だった。</p>`,
+        mq(lover ? '「先輩……っ」' : '「先輩！」'), '<p>マシュは、駆け寄ってきて――あと一歩のところで、どうしていいか分からないように、立ち止まった。</p>'], choices },
+    { next: '結末へ', text: () => [lover ? '<p>坂道を、二人で手をつないで下りた。朝日が、二人の影を長く伸ばしていた。</p>' : '<p>坂道を、二人で並んで下りた。マシュは、何度も振り返っては、あなたがちゃんと隣にいることを確かめていた。</p>'] },
+  ] });
+}
+
+// ---------------- エピローグ：恋人のマシュと生きる ----------------
+const EPI_MASH_LOVE = [
+  { y: 1.5, title: '二人の春',
+    text: () => '聖杯戦争から、一年と少し。マシュは、大学のどこへ行くにも、あなたの半歩後ろではなく、隣を歩くようになった。<br>「先輩。……今度の連休、どこへ行きましょうか。行きたい場所のリストが、三ページあります」',
+    choices: [
+      { label: 'リストの一番上へ行く', hint: '幸福↑↑', run: () => epiGain({ joy: 3 }, 'マシュと、行きたい場所リストの一番上へ出かけた') || 'リストの一番上は「海」だった。冬の海で、マシュは靴を脱いで、波打ち際を走った。「先輩、冷たいです！ とても冷たいです！」' },
+      { label: '「マシュの行きたい所、全部行こう」', hint: '絆↑↑', run: () => epiGain({ bond: 3 }, 'マシュの行きたい場所を、一つずつ巡った') || 'その年、リストの項目に、一つずつ赤い丸がついていった。丸が増えるたびに、マシュは新しい項目を書き足した。' },
+    ] },
+  { y: 3, title: '先輩の卒業',
+    text: () => '卒業式の日。式を終えて講堂を出ると、マシュが、花束を抱えて走ってきた。<br>「先輩、ご卒業おめでとうございます！ ……これで、大学では「先輩」じゃなくなってしまいますね。――では、何と呼べばいいでしょう」',
+    choices: [
+      { label: '「名前で呼んでみる？」', hint: '絆↑↑', run: () => epiGain({ bond: 3 }, 'マシュに、名前で呼ばれた') || `マシュは、長いこと口をぱくぱくさせて、それから、消え入りそうな声で「……${M()}、さん」と言った。言った本人が、一番真っ赤だった。結局、次の日からまた「先輩」に戻った。` },
+      { label: '「ずっと先輩でいいよ」', hint: '幸福↑', run: () => epiGain({ joy: 2, bond: 1 }, 'これからも「先輩」と呼ばれることにした') || '「はい！ 先輩は、ずっと先輩です。……わたしの、たった一人の」マシュは、花束で顔を隠した。' },
+    ] },
+  { y: 4, title: '雪の日の約束',
+    text: () => '四年目の冬。あの聖杯戦争が始まった日と、同じ雪の夜だった。城跡公園の、あの日マシュが子どもを庇って立った場所で、あなたはポケットの中の小さな箱を握りしめていた。',
+    choices: [
+      { label: '指輪を差し出す', hint: '絆↑↑・幸福↑', run: () => epiGain({ bond: 3, joy: 1 }, 'マシュに結婚を申し込んだ') || `「マシュ。……これからの人生も、ずっと隣にいてほしい」<br>マシュは、指輪と、あなたの顔を、交互に三回見た。それから、眼鏡を外して、目元を拭った。「……はい。はい。喜んで。――先輩の盾にはもうなれませんけど、先輩の家族には、なれます」` },
+      { label: 'マシュの方が先に、箱を出してくる', hint: '幸福↑↑', run: () => epiGain({ joy: 3 }, 'マシュと、同時に指輪を差し出し合った') || 'あなたが箱を出すより早く、マシュが、自分のポケットから同じような箱を取り出した。「あの、ダ・ヴィンチちゃんが「待っていたら一生来ないぞ」と……」二人で、雪の中で笑い転げた。指輪は、二つになった。' },
+    ] },
+  { y: 5, title: '小さな結婚式',
+    text: () => '天降神社の境内で、小さな結婚式を挙げた。招待状は、深見の人たちと――カルデアへ。<br>当日、境内には、見覚えのある顔が並んでいた。ハンカチを握りしめたオルガマリー所長、厨房を借りて朝から料理を作り続けるゴルドルフ司令官、花びらを撒く係を張り切る小さなダ・ヴィンチちゃん、号泣するムニエル、それを撮影するシェレセイラ。式の費用の見積もりを持ってきたのは、アズライール経営顧問だった。',
+    choices: [
+      { label: '所長に、祝辞を頼む', hint: '幸福↑↑', run: () => epiGain({ joy: 3 }, 'カルデアの皆に祝福されて、結婚した') || '「ほ、本日はお日柄もよく……ちょっと、原稿どこ！？ ――もういいわ！ マシュを泣かせたら、承知しないわよ！ 以上！」所長の祝辞は三十秒で終わり、拍手は三分続いた。' },
+      { label: '司令官の料理を、皆で囲む', hint: '絆↑↑', run: () => epiGain({ bond: 3 }, '結婚式で、司令官の料理を皆で囲んだ') || '「ふん、新郎新婦のために、私が特別に腕を振るってやったのだぞ。感謝したまえ！」司令官のビーフシチューは、カルデアの食堂の味がした。マシュは、一口食べて泣いた。' },
+    ] },
+  { y: 12, title: '二人の家',
+    text: () => '十二年が過ぎた。小さな家の本棚は、マシュの本で、とうとう二重になった。<br>リビングの壁には、あの日の証明写真が、今も貼ってある。マシュが本当に笑っている、最後の一枚。',
+    choices: [
+      { label: '本棚を、もう一つ買う', hint: '幸福↑↑', run: () => epiGain({ joy: 3 }, 'マシュのために、本棚を増やした') || '「先輩……！ これで、あと三百冊は入ります！」マシュは、その日のうちに、二百冊を買ってきた。' },
+      { label: '「世界の綺麗なもの」のノートを、一緒に読み返す', hint: '遺したもの↑・絆↑', run: () => epiGain({ legacy: 2, bond: 1 }, '「世界の綺麗なもの」のノートを読み返した') || 'ノートは、十四冊になっていた。一冊目の一ページ目には、「深見の夕焼け。先輩と」とあった。' },
+    ] },
+];
+const EPI_MASH_LOVE_FINAL = { y: 60, title: '最期の日', final: true,
+  text: () => `${epiAgeLabel()}。あなたは、最期の時を迎えようとしていた。<br>手を握っているのは、白髪になったマシュだった。眼鏡の奥の瞳だけは、あの夏、アパートの前に立っていた日と、少しも変わっていない。<p class="quote">「先輩。……わたし、先輩と出会えて、先輩を好きになれて、本当に幸せでした」</p>`,
+  choices: [
+    { label: '「マシュ。ありがとう。……大好きだよ」', hint: '最後の言葉', run: () => epiGain({ bond: 3 }, '最後に、マシュに想いを告げた') || 'マシュは、あなたの手を頬に当てて、何度も頷いた。「はい……わたしも。わたしも、大好きです。――また、どこかで」' },
+    { label: '「世界の綺麗なもの、全部見られた？」', hint: '最後の言葉', run: () => epiGain({ joy: 3 }, '最後に、世界の綺麗なものを尋ねた') || '「いいえ。まだまだ、たくさんあります。……だから、先輩。少しだけ、先に行って待っていてください。続きは、そちらで一緒に探しましょう」' },
+  ] };
+// 恋人のマシュがいれば、人のマシュの章を恋人の章に替え、最期の日もマシュと（data_epilogue.js の startEpilogue から）
+function mashEpiAdjust(steps) {
+  if (!isFuji() || !mashHuman() || !mashLover()) return steps;
+  let out = steps.filter(st => st !== EPI_MASH_H && st.title !== '面影');   // 新しい人と出会う章は、恋人のマシュがいる人生にはいらない
+  const fi = out.findIndex(st => st.final);
+  const ins = st => { const i = out.findIndex(x => x.y > st.y); out.splice(i < 0 ? out.length - 1 : i, 0, st); };
+  for (const st of EPI_MASH_LOVE) ins(st);
+  const f2 = out.findIndex(st => st.final); if (f2 >= 0) out[f2] = EPI_MASH_LOVE_FINAL; else if (fi < 0) out.push(EPI_MASH_LOVE_FINAL);
+  return out;
+}
+
+// =============================================================
+//  data_chaldea.js … 藤丸シナリオ：カルデアとの交流
+//
+//  今のカルデアにいる人たち
+//   ・小さなダ・ヴィンチちゃん（技術顧問の天才。小さな姿）
+//   ・アズライール経営顧問（予算と書類を司る）
+//   ・オルガマリー所長
+//   ・ゴルドルフ司令官（料理が得意）
+//   ・ムニエル、シェレセイラなどのスタッフ
+//
+//  ・成長期：4月〜10月、毎月一つ、カルデアとの場面（通信・仕送り・発明品・書類・観測）
+//  ・準備期間3日目の昼：管制室からの通信（支援を選ぶ）
+//  ・聖杯戦争：カルデアからの支援の出来事（補給・解析・叱咤・徹夜の発明品・予算・管制室の皆）
+//  ・結末：管制室の様子の一文　・エピローグ：カルデアへの里帰りの章
+// =============================================================
+const CD = { olga: 'オルガマリー所長', gordolf: 'ゴルドルフ司令官', davinci: '小さなダ・ヴィンチちゃん', azrael: 'アズライール経営顧問', staff: 'ムニエル' };
+const cq = (who, t) => `<p class="quote"><small>${who}</small><br>${t}</p>`;   // カルデアの人の台詞（名前つき）
+
+// ---------------- 成長期：毎月のカルデアとの場面 ----------------
+function chaldeaGrowthCheck(next) {
+  if (!isFuji()) return next();
+  const i = G.growth.stage; const f = CHALDEA_MONTH[i];
+  if (!f || G.used['cd_g' + i]) return next();
+  G.used['cd_g' + i] = true;
+  return f(next);
+}
+const CHALDEA_MONTH = {
+  // 4月：所長からの通信
+  1: then => dialog({ title: '所長からの通信', sub: '春・4月', then, steps: [
+    { text: () => ['<p>夜。ノートパソコンが、勝手に起動した。画面いっぱいに、見覚えのある銀髪の女性が映る。</p>',
+        cq(CD.olga, '「藤丸！ ちゃんと大学に行ってるんでしょうね！？ 履修登録は！？ 健康診断は！？ ……べ、別に心配してるわけじゃないわよ。カルデアの元マスターが留年なんて、所長として示しがつかないだけなんだから！」')],
+      choices: [
+        { label: '「ちゃんと行ってます、所長」', hint: '秩序・知力↑', run: () => { tone('law'); gain('int', 2); }, reply: () => [cq(CD.olga, '「……そう。ならいいのよ。――ちょっと、なに笑ってるの！ 通信、切るわよ！ 切るんだから！」'), '<p>通信は、そのあと十五分続いた。</p>', '<span class="note">（知力+2）</span>'] },
+        { label: '「所長こそ、ちゃんと寝てます？」', hint: '交渉↑', run: () => gain('cha', 3), reply: () => [cq(CD.olga, '「ね、寝てるわよ！ 三時間は！ ……え、少ない？ そ、そんなことないでしょ。ゴルドルフがうるさいのよ、「寝ろ」って」'), '<p>画面の端で、誰かが「寝てください所長」と書いた紙を掲げていた。</p>', '<span class="note">（交渉+3）</span>'] },
+      ] },
+  ] }),
+  // 5月：司令官の仕送り
+  2: then => dialog({ title: '司令官の仕送り', sub: '春・5月', then, steps: [
+    { text: () => ['<p>アパートに、やけに重い段ボールが届いた。差出人は「ゴルドルフ・ムジーク」。</p>',
+        '<p>中には、真空パックの自家製ビーフシチュー、手書きのレシピの束、そして一枚の手紙。</p>',
+        cq(CD.gordolf, '「藤丸へ。どうせ碌なものを食べていないのだろう。私の特製シチューを送ってやる。温め方は同封のレシピを見たまえ。――栄養の偏りは、戦力の低下に直結するのだぞ。以上」')],
+      choices: [
+        { label: 'さっそく温めて食べる', hint: '体力↑', run: () => gain('phy', 3), reply: () => ['<p>一口食べて、思わず箸が止まった。カルデアの食堂の味だった。</p>', '<span class="note">（体力+3）</span>'] },
+        { label: 'レシピを見て、自分でも作ってみる', hint: '知力↑・精神↑', run: () => { gain('int', 2); gain('spi', 2); }, reply: () => ['<p>レシピの余白に、細かい字で「焦がすな」「愛情は分量に含まれない。だが入れろ」と書いてあった。出来上がりは、少しだけ焦げた。</p>', '<span class="note">（知力+2 精神+2）</span>'] },
+      ] },
+    { text: () => ['<p>お礼の写真を送ると、すぐに返信が来た。「盛り付けが雑だ。だが、完食したなら良し」――その下に、スタッフの誰かが「司令官、写真を三回見返してました」と付け足していた。</p>'] },
+  ] }),
+  // 6月：ムニエルの発明品
+  3: then => dialog({ title: 'ムニエルの発明品', sub: '梅雨・6月', then, steps: [
+    { text: () => ['<p>梅雨の夜。スマートフォンに、カルデアのスタッフ・ムニエルからビデオ通話がかかってきた。背景は、散らかった技術部の作業台だ。</p>',
+        cq(CD.staff, '「よう、藤丸！ 元気か？ 実はな、徹夜で作ったんだよ。「霊脈探知機能付き折りたたみ傘」！ 雨の日でも魔力の流れが分かる、画期的な発明だ！ ……ダ・ヴィンチちゃんには「用途が分からない」って言われたけどな！」')],
+      choices: [
+        { label: '「ありがたく使わせてもらう」', hint: '霊脈の手がかり', run: () => { G.flags.grailHint = true; lore(1); }, reply: () => ['<p>届いた傘を開くと、柄の部分の小さな針が、天降山の方角を指して震えた。……この街の霊脈は、どこかおかしい。</p>', '<span class="note">（聖杯の手がかりを得た）</span>'] },
+        { label: '「普通の傘はないの？」', hint: '幸運↑', run: () => gain('luk', 3), reply: () => [cq(CD.staff, '「普通の傘はコンビニで買え！ ……でもまあ、一応入れといた。シェレセイラが「絶対言われる」って言うから」'), '<p>段ボールには、普通のビニール傘も入っていた。</p>', '<span class="note">（幸運+3）</span>'] },
+      ] },
+  ] }),
+  // 7月：小さな天才
+  4: then => dialog({ title: '小さな天才', sub: '夏・7月', then, steps: [
+    { text: () => ['<p>夏休み前。カルデアから、小さな天才――ダ・ヴィンチちゃんが、ビデオ通話をかけてきた。</p>',
+        cq(CD.davinci, '「やあやあ藤丸くん！ 天才ダ・ヴィンチちゃんだよ！ 今日は大事な相談があるんだ。……実はね、マシュが「地上の大学で学んでみたい」って言い出したんだよ」'),
+        cq(CD.davinci, '「もちろん、行き先は君のいる大学さ。手続きは、天才にかかればちょちょいのちょいだ。でも、君の意見も聞いておきたくてね。――マシュが来たら、どう思う？」')],
+      choices: [
+        { label: '「来てくれたら、嬉しい」', hint: 'マシュが来た時の絆↑', run: () => { G.flags.mashWelcome = true; }, reply: () => [cq(CD.davinci, '「よし、言質は取った！ 今の、マシュには内緒にしておくね。……ふふ、顔が見られないのが残念だ」'), '<span class="note">（マシュが来た時、絆が深い状態で始まる）</span>'] },
+        { label: '「マシュが決めることだよ」', hint: '精神↑', run: () => gain('spi', 3), reply: () => [cq(CD.davinci, '「うん、君ならそう言うと思った。――マシュは、もう決めてるよ。それを伝えたかったんだ」'), '<span class="note">（精神+3）</span>'] },
+      ] },
+  ] }),
+  // 8月：到着の確認（マシュが来た後）
+  5: then => dialog({ title: '管制室のビデオ通話', sub: '夏・8月', then, steps: [
+    { text: () => ['<p>マシュが来た夜。ノートパソコンの画面に、カルデアの管制室が映った。所長、司令官、小さなダ・ヴィンチちゃん、ムニエル、シェレセイラ――後ろには、スタッフたちが鈴なりになっている。</p>',
+        cq(CD.olga, '「マシュ！ 無事に着いたのね！？ 迷わなかった？ 怪我は？ ――藤丸！ マシュに何かあったら、許さないんだからね！」'),
+        cq(CD.gordolf, '「キリエライト、冷蔵庫の中身を見せたまえ。……なんだその空っぽは！ 藤丸、貴様、毎日何を食べているのだ！」'),
+        mq('「あの、皆さん、落ち着いてください。わたしは元気です。……それから、先輩の冷蔵庫は、明日わたしが埋めます」')],
+      choices: [
+        { label: '「マシュのことは、任せてください」', hint: '交渉↑・マシュとの絆↑', run: () => gain('cha', 3), reply: () => [cq(CD.olga, '「……言ったわね。所長命令よ。ちゃんと、守りなさい」'), '<p>画面の向こうで、スタッフたちが一斉に拍手をした。マシュは、真っ赤になって俯いた。</p>', '<span class="note">（交渉+3）</span>', typeof mashBond === 'function' ? mashBond(4) : ''] },
+        { label: '「皆さんも、ちゃんと食べてくださいね」', hint: '精神↑', run: () => gain('spi', 3), reply: () => [cq(CD.gordolf, '「当然だ！ 私の厨房がある限り、カルデアに飢える者はおらん！」'), '<p>画面の端で、小さなダ・ヴィンチちゃんが「昨日の夜食、私が三人分食べた」と自白していた。</p>', '<span class="note">（精神+3）</span>'] },
+      ] },
+  ] }),
+  // 9月：経営顧問の書類
+  6: then => dialog({ title: '経営顧問の書類', sub: '秋・9月', then, steps: [
+    { text: () => ['<p>分厚い封筒が届いた。差出人は「カルデア 経営顧問 アズライール」。</p>',
+        '<p>中身は、マシュの編入にかかった費用の明細と、あなた宛ての「現地協力費」の支給通知。それから、付箋が一枚。</p>',
+        cq(CD.azrael, '「藤丸立香殿。キリエライト嬢の生活の補助として、月々の協力費を支給いたします。使途は自由ですが、領収書は必ず保管してください。――カルデアの予算は、有限です」')],
+      choices: [
+        { label: '「領収書、ちゃんと出します」', hint: '資金↑・知力↑', run: () => { money(3); gain('int', 2); }, reply: () => ['<p>領収書を貼るための専用のノートまで同封されていた。几帳面な人らしい。</p>', '<span class="note">（資金+3 知力+2）</span>'] },
+        { label: '「マシュの分は、自分で出します」', hint: 'マシュとの絆↑', run: () => { money(1); }, reply: () => ['<p>そう返信すると、翌日、もう一通届いた。「承知しました。では、その分をキリエライト嬢の書籍費に回します。……良い判断です」</p>', '<span class="note">（資金+1）</span>', typeof mashBond === 'function' ? mashBond(5) : ''] },
+      ] },
+  ] }),
+  // 10月：管制室の観測
+  7: then => dialog({ title: '管制室の観測', sub: '秋・10月', then, steps: [
+    { text: () => ['<p>深夜。管制室から、緊急の通信が入った。所長の顔が、いつになく硬い。</p>',
+        cq(CD.olga, '「藤丸。……深見市の霊脈に、異常な数値が出てるわ。六十年周期の、何か。カルデアの観測でも、正体が掴めない」'),
+        cq(CD.davinci, '「天降山を中心に、魔力が溜まっていく形だね。……藤丸くん、右手、何か感じない？」'),
+        cq(CD.olga, '「いい？ 絶対に、無茶はしないこと。――所長命令よ。……お願いだから」')],
+      choices: [
+        { label: '「何かあったら、力を貸してください」', hint: '戦いの時、カルデアの支援が厚くなる', run: () => { G.flags.chaldeaSupport = true; G.flags.grailHint = true; }, reply: () => [cq(CD.gordolf, '「ふん、言われるまでもない。補給物資の準備はとうに始めているのだぞ」'), cq(CD.azrael, '「予算の範囲内で、最大限の支援を承認します」'), '<span class="note">（聖杯戦争の間、カルデアからの支援の出来事が起きやすくなる）</span>'] },
+        { label: '「心配かけないように、気をつけます」', hint: '精神↑', run: () => { gain('spi', 4); G.flags.grailHint = true; }, reply: () => [cq(CD.olga, '「……あなたの「気をつける」は信用できないのよ。でも――信じてあげる」'), '<span class="note">（精神+4）</span>'] },
+      ] },
+  ] }),
+};
+
+// ---------------- 準備期間3日目の昼：管制室より ----------------
+STORY.push({
+  id: 'f_chaldea_prep', phase: 'prep', day: 3, slot: 0, after: 'hub', cond: () => isFuji(),
+  title: '管制室より',
+  text: () => '右手に令呪が浮かんだことを伝えると、すぐに管制室が繋がった。画面の向こうに、カルデアの皆が並んでいる。<br>' +
+    cq(CD.olga, '「……やっぱり、始まるのね。深見の聖杯戦争」') +
+    cq(CD.gordolf, '「藤丸。カルデアは公式には介入できん。協会との取り決めがあるからな。……だが、私的な「仕送り」までは禁じられておらん」') +
+    cq(CD.davinci, '「解析なら任せて！ 天才の目は、地球の裏側からでも届くんだから」'),
+  choices: [
+    { label: '補給物資を頼む', hint: '霊薬・魔力結晶・止血の軟膏', run: () => { item('potion', 1); item('crystal', 1); item('salve', 1); return [cq(CD.gordolf, '「よかろう。私の厳選した物資だ。無駄にしたら承知せんぞ」'), '翌朝、段ボールが届いた。中身の半分は食料だった。（治癒の霊薬+1 魔力結晶+1 止血の軟膏+1）']; } },
+    { label: '解析の支援を頼む', hint: '敵の情報', run: () => { G.flags.earlyIntel = true; G.flags.grailHint = true; return [cq(CD.davinci, '「了解！ 召喚の後、敵の英霊の反応を拾ってあげる。シェレセイラ、観測の準備を！」'), '（召喚の後、敵陣営の情報を得られる）']; } },
+    { label: '「皆の声が、聞きたかっただけです」', hint: '精神↑↑', run: () => { gain('spi', 5); return [cq(CD.olga, '「……ば、ばかじゃないの。――いつでも、かけてきなさい。管制室は、ずっと開けておくから」'), '画面の後ろで、ムニエルが鼻をすすっていた。（精神+5）']; } },
+  ],
+});
+
+// ---------------- 聖杯戦争：カルデアからの支援 ----------------
+const cdW = () => (G.flags.chaldeaSupport ? 3 : 2);
+EVENTS.push(
+  { id: 'cd_supply', phase: 'war', time: 'day', once: true, get weight() { return cdW(); }, cond: () => isFuji(),
+    title: '司令官の補給',
+    text: () => '拠点に、また段ボールが届いた。伝票には「食料品」と書いてある。開けると、上半分が本当に食料品で、下半分が魔術礼装の素材だった。<br>' + cq(CD.gordolf, '「勘違いするな。これは私の個人的な仕送りであって、カルデアの介入ではない。……ちゃんと食べるのだぞ」'),
+    choices: [
+      { label: () => `${SV()}と一緒に、料理を食べる`, hint: 'HP・英霊のHP↑・絆↑', run: () => { hp(15); shp(15); bond(3); item('potion', 1); return `司令官の手料理を、${SV()}と分け合った。${SV()}は「……この料理人、只者ではないな」と唸った。（HP+15 英霊のHP+15 絆+3 治癒の霊薬+1）`; } },
+      { label: '素材で、礼装を組み上げる', hint: '魔力結晶・宝石', run: () => { item('crystal', 1); item('gem', 1); return '素材は、どれも一級品だった。（魔力結晶+1 魔力を込めた宝石+1）'; } },
+    ] },
+  { id: 'cd_analysis', phase: 'war', time: 'day', once: true, get weight() { return cdW(); }, cond: () => isFuji() && aliveRivals().some(r => r.intel < 3),
+    title: '管制室の解析',
+    text: () => 'スマートフォンが震えた。管制室の小さなダ・ヴィンチちゃんからだ。<br>' + cq(CD.davinci, '「藤丸くん、敵の英霊の霊基反応、解析できたよ！ ……シェレセイラが三晩かけて拾ったデータだから、お礼は彼女に言ってね」'),
+    choices: [
+      { label: '解析結果を聞く', hint: '敵の情報↑', run: () => { const t = intelRandom(1); return [t || 'これ以上、新しい情報は無かった。', '通話の最後に、小さく「……無理しないでね」と聞こえた。']; } },
+      { label: 'シェレセイラに、お礼のメッセージを送る', hint: '敵の情報↑・精神↑', run: () => { gain('spi', 2); const t = intelRandom(1); return ['すぐに「お役に立てて光栄です。どうか、ご無事で」と返ってきた。（精神+2）', t || '']; } },
+    ] },
+  { id: 'cd_olga', phase: 'war', time: 'night', once: true, get weight() { return cdW(); }, cond: () => isFuji() && G.day >= 3,
+    title: '所長の叱咤',
+    text: () => '夜更け。管制室から通信が入った。所長が、腕を組んで画面いっぱいに映っている。<br>' + cq(CD.olga, '「藤丸。……顔、ひどいわよ。寝てないでしょう。いい？ あなたは、一度世界を救ったのよ。だから――今度は、自分のことも救いなさい。これは、所長命令」'),
+    choices: [
+      { label: '「了解です、所長」', hint: '精神↑・オド↑', run: () => { gain('spi', 3); od(10); return [cq(CD.olga, '「……よろしい。じゃあ、もう寝なさい。通信、切るわよ。――おやすみ、藤丸」'), '（精神+3 オド+10）']; } },
+      { label: '「所長も、寝てください」', hint: '交渉↑', run: () => { gain('cha', 3); return [cq(CD.olga, '「わ、私はいいのよ！ ……ゴルドルフ、笑わないで！」'), '画面の外から、司令官の「寝ろと言っておるだろうが」という声がした。（交渉+3）']; } },
+    ] },
+  { id: 'cd_muniere', phase: 'war', time: 'night', once: true, get weight() { return cdW(); }, cond: () => isFuji(),
+    title: 'ムニエルの徹夜',
+    text: () => '夜中に、ムニエルから小包が届いた。中には、手のひらサイズの装置と、徹夜明けの字で書かれたメモ。<br>' + cq(CD.staff, '「藤丸へ。煙幕装置だ。カルデアの非常用を、こっそり小型化した。……所長には内緒な！ あと、ちゃんと寝ろよ！ 俺は寝てないけど！」'),
+    choices: [
+      { label: 'ありがたく受け取る', hint: '煙幕の護符+1', run: () => { item('smoke', 1); return '装置の裏には、マジックで「藤丸用」と書いてあった。（煙幕の護符+1）'; } },
+      { label: '「ムニエルこそ寝て」と返信する', hint: '煙幕の護符+1・精神↑', run: () => { item('smoke', 1); gain('spi', 2); return '返信は「寝たら負けだと思ってる」だった。三分後、シェレセイラから「寝かせました」と連絡が来た。（煙幕の護符+1 精神+2）'; } },
+    ] },
+  { id: 'cd_azrael', phase: 'war', time: 'day', once: true, get weight() { return cdW(); }, cond: () => isFuji(),
+    title: '経営顧問の予算',
+    text: () => '経営顧問から、事務的なメッセージが届いた。<br>' + cq(CD.azrael, '「藤丸立香殿。現地協力費の臨時増額を承認しました。用途の欄には「生活費」と記載してください。――それ以上の詮索はいたしません。ご武運を」'),
+    choices: [
+      { label: '「助かります」', hint: '資金↑', run: () => { money(4); return '振り込まれた額は、「生活費」にしては、少し多かった。（資金+4万円）'; } },
+      { label: '「領収書は、全部取っておきます」', hint: '資金↑・知力↑', run: () => { money(3); gain('int', 2); return '「それは助かります」と、即座に返ってきた。（資金+3万円 知力+2）'; } },
+    ] },
+  { id: 'cd_staff', phase: 'war', time: 'night', once: true, get weight() { return cdW(); }, cond: () => isFuji() && G.day >= 5,
+    title: '管制室の皆',
+    text: () => `${SV()}と夜の見張りをしていると、端末に一枚の画像が届いた。カルデアの管制室で、スタッフ全員が並んで撮った写真だ。<br>中央に所長と司令官、肩車された小さなダ・ヴィンチちゃん。横断幕には、手書きの文字。「藤丸、ファイト！」`,
+    choices: [
+      { label: () => `${SV()}にも、写真を見せる`, hint: '絆↑・精神↑', run: () => { bond(4); gain('spi', 2); return `${SV()}は、写真をしばらく眺めて、「良い仲間だな」と言った。（絆+4 精神+2）`; } },
+      { label: '写真を、端末の待ち受けにする', hint: '精神↑↑', run: () => { gain('spi', 4); return 'それから、端末を開くたびに、皆の顔が見えるようになった。（精神+4）'; } },
+    ] },
+);
+
+// ---------------- 結末：管制室の様子 ----------------
+function chaldeaEndAdjust(kind, E) {
+  if (!isFuji() || ['saturated', 'sealed', 'kamiTaken', 'kamiErased', 'skSleep'].includes(kind)) return;   // 世界ごと呑まれる・封印される結末には添えない
+  if (kind === 'dead') { E.text.push('<p>カルデアの管制室では、所長が、通信の途絶えた画面の前から、いつまでも動かなかったという。</p>'); return; }
+  const good = !['lost', 'wish', 'wishKnown', 'devoured', 'abstain', 'destroyPure', 'friendRuin', 'kamiFray', 'skKill'].includes(kind);   // ending.js の「良い結末」と同じ分け方
+  E.text.push(good ? '<p>カルデアの管制室では、勝利の報せに、スタッフたちが歓声を上げた。所長は泣きながら怒り、司令官は祝いの料理を作り始め、小さなダ・ヴィンチちゃんは、それを全部つまみ食いした。</p>'
+    : '<p>カルデアの管制室から、短いメッセージが届いた。「生きて帰ってきたなら、それでいいのよ。――所長より」その下に、スタッフ全員の名前が、手書きで並んでいた。</p>');
+}
+
+// ---------------- エピローグ：カルデアへの里帰り ----------------
+const EPI_CHALDEA = { y: 2.5, title: 'カルデアへの里帰り',
+  text: () => `大学の長い休みに、カルデアを訪ねた。${typeof mashArrived === 'function' && mashArrived() ? 'マシュと一緒に。' : ''}<br>雪の山脈の向こうに、懐かしい建物が見えてくる。ゲートの前では、所長と司令官が、なぜか言い争いながら待っていた。「遅い！」「三分の遅れは誤差だと言っておろう！」`,
+  choices: [
+    { label: '食堂で、司令官の料理を囲む', hint: '幸福↑↑', run: () => epiGain({ joy: 3 }, 'カルデアの食堂で、皆と食事をした') || '司令官のフルコースが、次から次へと出てきた。小さなダ・ヴィンチちゃんは三回おかわりし、経営顧問は食材費の計算をしながら、それでも全部平らげた。' },
+    { label: '管制室で、皆の近況を聞く', hint: '絆↑↑', run: () => epiGain({ bond: 3 }, '管制室で、カルデアの皆と語り合った') || 'ムニエルの新しい発明品、シェレセイラの観測記録、所長の新しい胃薬。夜が更けるまで、話は尽きなかった。帰り際、所長が小さく「……また来なさいよ」と言った。' },
+  ] };
+function chaldeaEpiInsert(insert) { if (isFuji()) insert(EPI_CHALDEA); }
 
 // =============================================================
 //  data_route.js … 三つのルート（通常のシナリオのみ）
@@ -27164,6 +27529,7 @@ function doSummon(catalystId, opt = {}) {
   const reunion = (isFuji() && G.flags.fujiDream === sv.id) || (isKishi() && G.flags.kishiBond === sv.id) || (isShirou() && !!G.flags.saberDream);
   G.servant = { id: sv.id, hp: 0, mp: 60 + G.ritual * 13, bond: (opt.emergency ? 15 : 5) + G.ritual * 4 + (reunion ? 15 : 0) + (isFuji() ? FUJI_MEMORY_BOND : 0) + (typeof mashSummonBond === 'function' ? mashSummonBond(sv) : 0) + (isKishi() ? KISHI_MEMORY_BOND : 0) + (isShirou() ? SHIROU_MEMORY_BOND : 0), special: null, exposed: false };
   G.servant.hp = servantHpMax();
+  if (typeof mashOnSummon === 'function') mashOnSummon(sv);   // 恋人のマシュを喚べば、最初から恋人（data_mash_love.js）
   if (!G.rivals.length) setupRivals();
   else fitRivalsToServant(sv);
   G.phase = 'war'; SLOT = {};
@@ -27412,7 +27778,7 @@ function growthEvent() {
     }
     if (!ev) { const pool = GROWTH_EVENTS.filter(e => !e.fixed && !e.arc && age >= e.ages[0] && age <= e.ages[1] && ok(e)); if (pool.length) ev = pick(pool); }
   }
-  const after0 = () => (typeof mashGrowthCheck === 'function' ? mashGrowthCheck : f => f())(() => friendCheck(() => mikoCheck(() => alignCheck(nextStage))));   // 藤丸：8〜10月のマシュとの場面（data_mash.js）   // 節目の最後に、幼馴染との出来事（data_friend.js）と「心の天秤」（data_align.js）
+  const after0 = () => (typeof mashGrowthCheck === 'function' ? mashGrowthCheck : f => f())(() => (typeof chaldeaGrowthCheck === 'function' ? chaldeaGrowthCheck : f => f())(() => friendCheck(() => mikoCheck(() => alignCheck(nextStage)))));   // 藤丸：マシュ（data_mash.js）とカルデア（data_chaldea.js）の場面   // 藤丸：8〜10月のマシュとの場面（data_mash.js）   // 節目の最後に、幼馴染との出来事（data_friend.js）と「心の天秤」（data_align.js）
   // 人生の転機の話が入った節目では、その頃の出来事をもう一つ見せる（一般の出来事が埋もれないように）。9〜14歳で1回、16歳で1回まで
   const slot = age >= 9 && age <= 14 ? 'mid' : age === 16 ? 'late' : null;
   const xs = (G.growth.extraAt = G.growth.extraAt || {});
@@ -28319,7 +28685,8 @@ function ending(kind) {
       '<p>勝者の手に残ったのは、戦いの記憶と、確かに結ばれた絆だけだった。</p>'] }),
   ...(sv ? friendEndingTexts(sv) : {}), ...kamiEndingTexts(sv), ...(typeof skEndingTexts === 'function' ? skEndingTexts(sv) : {}), ...(typeof counterEndingTexts === 'function' ? counterEndingTexts(sv) : {}), ...(typeof mashEndingTexts === 'function' ? mashEndingTexts() : {}) }[kind]();
   if (G.flags.lastTalkDone === kind && sv) { const fw = `<p class="quote">${farewellLine(sv)}</p>`; E.text = E.text.filter(t => t !== fw); }   // 最後の言葉は、会話の中で交わした
-  if (typeof mashEndAdjust === 'function') mashEndAdjust(kind, E);   // 藤丸のマシュは消えない（data_mash.js）
+  if (typeof mashEndAdjust === 'function') mashEndAdjust(kind, E);
+  if (typeof chaldeaEndAdjust === 'function') chaldeaEndAdjust(kind, E);   // 藤丸：管制室の様子（data_chaldea.js）   // 藤丸のマシュは消えない（data_mash.js）
   // 世界そのものが呑まれる・消える結末では、その後の人々の一文は添えない（誰も、その春を迎えていないから）
   const noAfter = ['kamiTaken', 'kamiErased', 'skSleep', 'saturated', 'sealed', 'dead'].includes(kind);
   const ep = friendEpilogueText(kind);

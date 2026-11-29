@@ -19,7 +19,7 @@ const mashIsServant = () => !!G && isFuji() && !!G.servant && G.servant.id === '
 const mashHuman = () => mashArrived() && !mashIsServant();
 // マシュとの絆（0〜100）。上がった量の一文を返す
 function mashBond(n) { const m = mashH(); m.bond = clamp(m.bond + n, 0, 100); return `<span class="note">（マシュとの絆+${n}）</span>`; }
-function mashBondLabel() { const b = mashH().bond; return b >= 80 ? 'かけがえのない後輩' : b >= 55 ? '大切な後輩' : b >= 30 ? '頼れる後輩' : '久しぶりの後輩'; }
+function mashBondLabel() { if (typeof mashLover === 'function' && mashLover()) return '恋人'; const b = mashH().bond; return b >= 80 ? 'かけがえのない後輩' : b >= 55 ? '大切な後輩' : b >= 30 ? '頼れる後輩' : '久しぶりの後輩'; }
 const mq = t => `<p class="quote">${t}</p>`;   // マシュの台詞（人のマシュ）
 
 // ---------------- 過ごし方：マシュと過ごす（9月から） ----------------
@@ -29,14 +29,15 @@ FOCUS_F.mash = { name: 'マシュと過ごす', gains: { spi: 6, cha: 5 }, mash:
 function mashGrowthCheck(next) {
   if (!isFuji()) return next();
   const i = G.growth.stage;
-  if (i === 5 && !G.flags.mashArrived) return mashArrival(next);
-  if (i === 6 && mashArrived() && !G.used.mash_g6) return mashCampus(next);
-  if (i === 7 && mashArrived() && !G.used.mash_g7) return mashAutumn(next);
-  return next();
+  const then = () => (typeof mashMaybeConfess === 'function' ? mashMaybeConfess(next) : next());   // 絆70で、マシュからの問いかけ（data_mash_love.js）
+  if (i === 5 && !G.flags.mashArrived) return mashArrival(then);
+  if (i === 6 && mashArrived() && !G.used.mash_g6) return mashCampus(then);
+  if (i === 7 && mashArrived() && !G.used.mash_g7) return mashAutumn(then);
+  return then();
 }
 // 8月：夏の訪問者
 function mashArrival(then) {
-  G.flags.mashArrived = true; mashH().bond = 30;
+  G.flags.mashArrived = true; mashH().bond = 30 + (G.flags.mashWelcome ? 8 : 0);   // 7月に「来てくれたら嬉しい」と答えていれば（data_chaldea.js）
   addLog('8月、マシュがカルデアから深見市へやって来た。');
   dialog({ title: '夏の訪問者', sub: '夏・8月', then, steps: [
     { text: () => ['<p>八月の終わり。蝉の声がやかましい午後、アパートのチャイムが鳴った。</p>',
@@ -102,7 +103,7 @@ function mashAutumn(then) {
 STORY.push({
   id: 'f_mash_prep', phase: 'prep', day: 2, slot: 1, after: 'hub', cond: () => mashHuman(),
   title: '後輩の決意',
-  text: () => '夜。召喚陣の下書きをしていると、マシュが差し入れを持って訪ねてきた。床に広げた図面を見て、マシュは、しばらく黙っていた。<br>' +
+  text: () => (typeof mashLover === 'function' && mashLover() ? '夜。召喚陣の下書きをしていると、マシュが差し入れを持って訪ねてきた。合鍵で入ってきて、当たり前のように隣に座る。' : '夜。召喚陣の下書きをしていると、マシュが差し入れを持って訪ねてきた。') + '床に広げた図面を見て、マシュは、しばらく黙っていた。<br>' +
     '<p class="quote">「……先輩。もし、もしもですよ。召喚陣の前に、わたしが立ったら――盾は、もう一度、応えてくれるでしょうか」</p>' +
     '<p class="quote">「分かっています。英霊の力は、もう、わたしの中にはありません。でも……先輩が呼んでくれるなら。その時は、きっと」</p>',
   choices: [
@@ -128,7 +129,9 @@ const MASH_VISIT = {
   ],
 };
 function mashVisit() {
+  if (typeof mashConfessReady === 'function' && mashConfessReady()) return mashConfession(advance);   // 絆70：マシュからの問いかけ（data_mash_love.js）
   actResult('マシュ', () => {
+    if (typeof mashLover === 'function' && mashLover()) return mashLoverVisit();   // 恋人の時は、デートの場面
     const list = G.phase === 'war' ? MASH_VISIT.war : MASH_VISIT.prep; const m = mashH();
     const fresh = list.filter(x => !m.seen.includes(x[1])); const v = pick(fresh.length ? fresh : list); m.seen.push(v[1]);
     gain('spi', 2); hp(8); const n = G.phase === 'war' ? 6 : 7;
@@ -136,7 +139,7 @@ function mashVisit() {
     return [`<b>${v[0]}</b>`, v[1], `（精神+2 HP+8）${extra}`, mashBond(n)];
   });
 }
-function mashVisitAction() { return mashHuman() ? [{ label: 'マシュに会う', hint: `マシュとの絆↑・精神↑（${mashBondLabel()}）`, icon: 'bond', fn: mashVisit }] : []; }
+function mashVisitAction() { return mashHuman() ? [{ label: 'マシュに会う', hint: typeof mashConfessReady === 'function' && mashConfessReady() ? '何かが起きそうだ' : `マシュとの絆↑・精神↑（${mashBondLabel()}）`, icon: 'bond', fn: mashVisit }] : []; }
 
 // ---------------- 聖杯戦争：人のマシュとの出来事 ----------------
 EVENTS.push(
@@ -174,6 +177,7 @@ STORY.push({
     return `大学の帰り道。携帯に、マシュから短いメッセージが届いた。「先輩、来ないでください」<br>胸騒ぎがして、城跡公園へ走った。<br>` +
       `公園の奥で、マシュが、泣いている小さな子どもを背中に庇って立っていた。その周りを、${rivalLabel(r)}陣営の使い魔たちが取り囲んでいる。使い魔の爪が、マシュの腕を掠めた。それでも、マシュは一歩も退かなかった。` +
       '<p class="quote">「……この子には、指一本、触れさせません。盾がなくても――わたしは、まだ、守れます」</p>' +
+      (typeof mashLover === 'function' && mashLover() ? '<p>マシュのコートのポケットから、お揃いの小さな盾のキーホルダーが、ちらりと覗いていた。</p>' : '') +
       `少し頑丈なだけの、普通の女の子の背中だった。${esc(r.master)}の狙いは、あなたの弱みを握ることだったらしい。`;
   },
   choices: [
@@ -195,6 +199,7 @@ STORY.push({
     '<p class="quote">「わたしは、一緒には行けません。だから――ここで、先輩の帰りを待っています。カルデアで、何度もそうしてきたように。……あの頃と違うのは、今度は、わたしも「待つ人」の気持ちが分かる、ということです」</p>',
   choices: [
     { label: '「必ず帰る。約束する」', hint: '精神↑', run: () => { gain('spi', 4); G.flags.mashPromise = true; return ['マシュは、小指を差し出した。指切りなんて、何年ぶりだろう。<p class="quote">「約束です。破ったら、先輩の嫌いなピーマン料理を、一週間作ります」</p>（精神+4）', mashBond(8)]; } },
+    { label: '「帰ったら、伝えたいことがある」', hint: '恋人として・精神↑', cond: () => typeof mashLover === 'function' && mashLover(), run: () => { gain('spi', 4); G.flags.mashPromise = true; G.flags.mashTellLater = true; return ['<p class="quote">「……ずるいです、先輩。そんなこと言われたら、明日まで、ずっと気になります」</p>マシュは、あなたのマフラーの端を、ぎゅっと握った。「だから、絶対に帰ってきて、教えてください。……約束です」（精神+4）', mashBond(8)]; } },
     { label: '「帰ったら、一緒に行きたい場所がある」', hint: '絆↑・幸運↑', run: () => { gain('luk', 4); G.flags.mashPromise = true; return ['<p class="quote">「……はい。どこへでも。先輩が連れて行ってくれるなら、どこへでも行きます」</p>マシュは、ノートの新しいページに、何かを書き込んだ。「世界の綺麗なもの」の、次の候補らしい。（幸運+4）', mashBond(8)]; } },
   ],
 });
@@ -243,14 +248,15 @@ function mashEndAdjust(kind, E) {
     // マシュは消えない：英霊が消える・去る一文と、別れの言葉を外し、英霊の力が座へ還る一文に替える
     const fw = `<p class="quote">${farewellLine(sv)}</p>`;
     E.text = E.text.filter(t => t && t !== fw && !(t.includes(sv.short) && /消え|光の粒|朝日の中|座へ|還って|去って/.test(t)) && !/消えた姿|消えゆく|いつかまた、どこかの空|光の中で、?[^。]*振り返/.test(t));
-    if (['saturated', 'sealed'].includes(kind)) return;
+    if (['saturated', 'sealed', 'kamiTaken', 'kamiErased', 'skSleep'].includes(kind)) return;   // 世界ごと呑まれる・封印される結末
     if (kind === 'dead') { E.text.push('<p>契約が途切れた瞬間、マシュの盾が、ふっと消えた。英霊の力は座へ還り、残されたマシュは、人の身のまま、あなたの手を握りしめて、声を上げて泣いた。</p>'); return; }
     if (kind === 'lost') { E.text.push('<p>砕けたのは、盾だった。英霊の力は座へ還り、マシュは、ただの女の子に戻って膝をついた。――命は、助かった。</p>', mq('「……先輩。わたし、最後まで盾にはなれませんでした。でも、ちゃんと、ここにいます」')); return; }
     E.text.push('<p>――光が収まった時、マシュの手から、盾が消えていた。宿っていた英霊の力は、もう一度、座へ還ったのだ。けれど、マシュは消えなかった。</p>',
       mq('「……先輩。わたし、ここにいます。これからも、ずっと」'));
     return;
   }
-  if (mashHuman() && !['dead', 'saturated', 'sealed'].includes(kind)) {
+  if (mashHuman() && !['dead', 'saturated', 'sealed', 'kamiTaken', 'kamiErased', 'skSleep'].includes(kind)) {
+    if (typeof mashAfterTalkEligible === 'function' && mashAfterTalkEligible(kind)) return;   // 夜明けの坂道の会話で描く（data_mash_love.js）
     E.text.push(G.flags.mashPromise ? '<p>夜明けの道の先で、マシュが待っていた。約束どおりに。「先輩……！ おかえりなさい」――指切りした小指を、マシュは、照れくさそうに掲げてみせた。</p>'
       : '<p>夜明けの道の先で、マシュが待っていた。泣き腫らした目で、それでも、真っ直ぐに笑って。「先輩……！ おかえりなさい」</p>');
   }

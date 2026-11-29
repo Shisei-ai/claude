@@ -125,6 +125,7 @@ function applyRelation(k) {
   const r = RELATIONS[k]; G.servant.special = k; bond(10);
   if (k === 'lover' && typeof frLover === 'function' && frLover()) { frSetRel('friend', '別れ'); friend(-35); note(`<span class="note">${friendName()}に、別れを告げた。「${fg('……そっか。ああ、分かってた', '……そっか。うん、分かってた')}」電話の向こうの声は、最後まで泣かなかった。</span>`); }
   if (k === 'lover' && typeof mkLover === 'function' && mkLover()) { mkSetRel('known', '別れ'); mk(-35); note(`<span class="note">${CAST.miko}に、別れを告げた。「……そっか。分かってました。${mkCall()}の目、ずっと、あの人を追いかけてたから」鈴の音が、一度だけ、震えるように鳴った。</span>`); }
+  if (k === 'lover' && typeof mashBreakUp === 'function') mashBreakUp();   // 藤丸：人のマシュとは別れる（data_mash_love.js）
   addLog(`${servantOf(G).name}と「${r.name}」の関係になる。`);
 }
 // 英霊ごとの書き下ろし（data_moon.js）があればそれを、無ければ口調ごとの共通の台詞を使う
@@ -134,7 +135,7 @@ function moonConfession() {
   const tied = k => k === 'lover' && typeof loveTied === 'function' && loveTied(sv);   // 原典に想い人のいる英霊（data_tied.js）
   const relChoices = Object.entries(RELATIONS).filter(([k]) => k !== 'lover' || canBeLover(sv)).map(([k, r]) => ({
     label: relationText(k, sv).verb, disabled: tied(k),
-    hint: tied(k) ? (tiedEx('hint7', sv) || `${SV()}の心には、まだ${tiedWho(sv)}がいる（絆Lv10になれば、想いを伝えられる）`) : k === 'lover' && typeof frLover === 'function' && frLover() ? `関係：${r.name}・幼馴染の${friendName()}とは別れることになる` : k === 'lover' && typeof mkLover === 'function' && mkLover() ? `関係：${r.name}・${CAST.miko}とは別れることになる` : `関係：${r.name}`,
+    hint: tied(k) ? (tiedEx('hint7', sv) || `${SV()}の心には、まだ${tiedWho(sv)}がいる（絆Lv10になれば、想いを伝えられる）`) : k === 'lover' && typeof frLover === 'function' && frLover() ? `関係：${r.name}・幼馴染の${friendName()}とは別れることになる` : k === 'lover' && typeof mkLover === 'function' && mkLover() ? `関係：${r.name}・${CAST.miko}とは別れることになる` : k === 'lover' && typeof mashLover === 'function' && mashLover() && !mashIsServant() ? `関係：${r.name}・マシュとは別れることになる` : `関係：${r.name}`,
     run: () => applyRelation(k),
     reply: () => [isMute() ? '' : meSay(moonVow(k)), `<p>${fmt(relationText(k, sv).text)}</p>`, mv(k, MOON.ans[k])],
   }));
@@ -467,11 +468,13 @@ function togetherTalk(then) {
 // =============================================================
 const HERO_TALK_KINDS = ['kamiWedge', 'kamiFray', 'kamiBride', 'skReturn', 'skBear'];
 function heroineTalkEligible(kind) {
+  if (typeof mashAfterTalkEligible === 'function' && mashAfterTalkEligible(kind)) return true;   // 藤丸：夜明けの坂道のマシュ（data_mash_love.js）
   if (!HERO_TALK_KINDS.includes(kind) || G.flags.heroTalkDone === kind) return false;
   if (/^kami/.test(kind)) return typeof counterRoute === 'function' && counterRoute() && mkMet() && mikoHere();
   return typeof skOn === 'function' && skOn() && !!G.friend;
 }
 function heroineTalk(kind, then) {
+  if (typeof mashAfterTalkEligible === 'function' && mashAfterTalkEligible(kind)) return mashAfterTalk(kind, then);
   return /^kami/.test(kind) ? mikoAfterTalk(kind, then) : friendAfterTalk(kind, then);
 }
 function mikoAfterTalk(kind, then) {

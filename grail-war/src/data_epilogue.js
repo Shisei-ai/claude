@@ -452,7 +452,7 @@ function startEpilogue(kind) {
   let steps = EPI[track].slice();
   // 特殊シナリオの章を、年代順に差し込む
   const insert = st => { const i = steps.findIndex(x => x.y > st.y); steps.splice(i < 0 ? steps.length - 1 : i, 0, st); };
-  if (isFuji()) { insert(EPI_FUJI); if (typeof mashEpiInsert === 'function') mashEpiInsert(insert, track); if (typeof trioDreamEligible === 'function' && trioDreamEligible()) insert(EPI_TRIO_DREAM); }   // 藤丸×オベロン／アルトリア・キャスター：レムレムの夢（data_oberon.js）
+  if (isFuji()) { insert(EPI_FUJI); if (typeof mashEpiInsert === 'function') mashEpiInsert(insert, track); if (typeof chaldeaEpiInsert === 'function') chaldeaEpiInsert(insert); if (typeof trioDreamEligible === 'function' && trioDreamEligible()) insert(EPI_TRIO_DREAM); }   // 藤丸×オベロン／アルトリア・キャスター：レムレムの夢（data_oberon.js）
   if (isShirou()) { if (track === 'kami_keeper') insert(EPI_KAMI_SHIROU); else { insert(EPI_SHIROU_A); insert(EPI_SHIROU_B); } }   // 守り人になった士郎は、冬木に帰らない
   if (typeof EPI_SV_CH !== 'undefined' && G.servant && EPI_SV_CH[G.servant.id] && !isKishi()) insert(EPI_SV_CH[G.servant.id]);
   if (typeof EPI_MELT_LOVE !== 'undefined' && isFuji() && G.servant && G.servant.id === 'meltryllis' && track === 'together_lover') insert(EPI_MELT_LOVE);   // 恋人として生きる、カルデアのメルト   // マシュ・アルトリア・キャスター・メルトリリスの章（data_three.js）
@@ -460,6 +460,7 @@ function startEpilogue(kind) {
   if (typeof friendEpiSteps === 'function') for (const st of friendEpiSteps(track, kind)) insert(st);
   if (typeof kamiEpiSteps === 'function') for (const st of kamiEpiSteps(track, kind)) insert(st);
   if (typeof mikoEpiSteps === 'function') for (const st of mikoEpiSteps(track)) insert(st);   // 雫の章（data_miko.js）
+  if (typeof mashEpiAdjust === 'function') steps = mashEpiAdjust(steps);   // 藤丸：恋人のマシュと生きる章（data_mash_love.js）
   if (typeof routeEpiCompose === 'function') steps = routeEpiCompose(kind, track, steps);   // ルートのヒロインを主役に組み直す（data_route_epi.js）
   if (typeof skEpiAdjust === 'function') skEpiAdjust(kind, steps);   // 代価の人：人生が短くなる（data_sakura.js）   // 天降の祭り（data_kami.js）   // 幼馴染の章（data_friend_epi.js）
   G.epi = { kind, track, steps, i: -1, year: 0, joy: 0, bond: 0, legacy: 0, marks: [] };

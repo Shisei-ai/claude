@@ -167,7 +167,8 @@ function ending(kind) {
       '<p>勝者の手に残ったのは、戦いの記憶と、確かに結ばれた絆だけだった。</p>'] }),
   ...(sv ? friendEndingTexts(sv) : {}), ...kamiEndingTexts(sv), ...(typeof skEndingTexts === 'function' ? skEndingTexts(sv) : {}), ...(typeof counterEndingTexts === 'function' ? counterEndingTexts(sv) : {}), ...(typeof mashEndingTexts === 'function' ? mashEndingTexts() : {}) }[kind]();
   if (G.flags.lastTalkDone === kind && sv) { const fw = `<p class="quote">${farewellLine(sv)}</p>`; E.text = E.text.filter(t => t !== fw); }   // 最後の言葉は、会話の中で交わした
-  if (typeof mashEndAdjust === 'function') mashEndAdjust(kind, E);   // 藤丸のマシュは消えない（data_mash.js）
+  if (typeof mashEndAdjust === 'function') mashEndAdjust(kind, E);
+  if (typeof chaldeaEndAdjust === 'function') chaldeaEndAdjust(kind, E);   // 藤丸：管制室の様子（data_chaldea.js）   // 藤丸のマシュは消えない（data_mash.js）
   // 世界そのものが呑まれる・消える結末では、その後の人々の一文は添えない（誰も、その春を迎えていないから）
   const noAfter = ['kamiTaken', 'kamiErased', 'skSleep', 'saturated', 'sealed', 'dead'].includes(kind);
   const ep = friendEpilogueText(kind);
