@@ -67,7 +67,7 @@ function fujimaruStart() {
 
 // ---------------- 成長の節目 ----------------
 function focusList() {
-  if (isFuji()) return Object.entries(FOCUS_F);
+  if (isFuji()) return Object.entries(FOCUS_F).filter(([, f]) => !f.cond || f.cond());
   if (isKishi()) return Object.entries(FOCUS_K);
   if (isShirou()) return Object.entries(FOCUS_S);
   const b = birthOf();
@@ -100,9 +100,11 @@ function applyFocus(k) {
   if (f.friend) friend(f.friend);
   if (f.tone) tone(f.tone);
   if (f.lore) lore(f.lore);
+  G.flags.lastFocus = k;
   money(Math.max(1, Math.round(birthOf().money / 7)));   // おこづかい・仕送り
   res.push(isFuji() ? `${stageLabel()}は、「${f.name}」ひと月だった。` : isKishi() ? `${stageLabel()}の期間は、「${f.name}」ことに費やした。` : isShirou() ? `${stageLabel()}――「${f.name}」一年だった。` : `${G.master.age}歳からの数年間は、「${f.name}」日々だった。`);
   if (!isFuji() && !isKishi() && !isShirou() && focusScene(k)) res.push(focusScene(k));
+  if (f.mash && typeof mashBond === 'function') res.push('マシュと並んで、講義に出て、学食でご飯を食べて、帰り道に寄り道をした。何でもない毎日が、一日ずつ積み重なっていく。', mashBond(f.mash));
   res.push(`<span class="note">${ups.join('　')}${f.money ? `　資金+${f.money}` : ''}</span>`);
   if (f.catalyst && Math.random() < f.catalyst) { const c = giveCatalyst(); res.push(`街の古道具屋で、妙に惹かれる品を手に入れた。<b>${c}</b>だ。`); }
   addLog(`${stageLabel()}：${f.name}。`);
@@ -132,7 +134,7 @@ function growthEvent() {
     }
     if (!ev) { const pool = GROWTH_EVENTS.filter(e => !e.fixed && !e.arc && age >= e.ages[0] && age <= e.ages[1] && ok(e)); if (pool.length) ev = pick(pool); }
   }
-  const after0 = () => friendCheck(() => mikoCheck(() => alignCheck(nextStage)));   // 節目の最後に、幼馴染との出来事（data_friend.js）と「心の天秤」（data_align.js）
+  const after0 = () => (typeof mashGrowthCheck === 'function' ? mashGrowthCheck : f => f())(() => friendCheck(() => mikoCheck(() => alignCheck(nextStage))));   // 藤丸：8〜10月のマシュとの場面（data_mash.js）   // 節目の最後に、幼馴染との出来事（data_friend.js）と「心の天秤」（data_align.js）
   // 人生の転機の話が入った節目では、その頃の出来事をもう一つ見せる（一般の出来事が埋もれないように）。9〜14歳で1回、16歳で1回まで
   const slot = age >= 9 && age <= 14 ? 'mid' : age === 16 ? 'late' : null;
   const xs = (G.growth.extraAt = G.growth.extraAt || {});

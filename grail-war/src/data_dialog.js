@@ -272,7 +272,7 @@ function lastTouch() {
   if (k === 'family') return child ? `${s}は、あなたの腰にぎゅっと抱きついて、それから、ぱっと離れた。` : `${s}は、あなたの頭を、くしゃりと撫でた。`;
   return `${s}は、少しだけ笑って、あなたに背を向けた。`;
 }
-function lastTalkEligible(kind) { return LAST_TALK_KINDS.includes(kind) && !!G.servant && G.servant.hp > 0 && !G.flags.lastTalkDone; }
+function lastTalkEligible(kind) { return LAST_TALK_KINDS.includes(kind) && !!G.servant && G.servant.hp > 0 && !G.flags.lastTalkDone && !(typeof mashNoFarewell === 'function' && mashNoFarewell()); }
 function lastTalk(kind, then) {
   const k = G.servant.special; const L = myLaw(), Gd = myGood();
   const choices = [

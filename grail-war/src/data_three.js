@@ -201,7 +201,7 @@ svEv('meltryllis', 'l_sleep', '寝顔',
 // =================================================================
 //  エピローグ：三騎それぞれの章（共に生きる人生／別れた後の人生で文面が変わる）
 // =================================================================
-const together = () => /^together/.test(G.epi.track);
+const together = () => /^together|^mash_life/.test(G.epi.track) || (typeof mashIsServant === 'function' && mashIsServant());   // 藤丸のマシュは英霊の力を返しても消えないので、いつも共に生きる側
 const EPI_SV_CH = {
   mash: { y: 3, title: '世界の綺麗なもの',
     text: () => together()

@@ -67,6 +67,7 @@ function prepDayActions() {
     { label: 'アルバイト', hint: '資金↑ 交渉↑', fn: () => actResult('アルバイト', () => { const n = rand(2, 3); money(n); gain('cha', 1);
       return `駅前の喫茶店で働いた。（資金+${n}万円 交渉+1）`; }) },
     { label: '買い出し', hint: '霊薬・宝石などの道具', fn: shopMenu },
+    ...(typeof mashVisitAction === 'function' ? mashVisitAction() : []),   // 藤丸：マシュに会う（data_mash.js）
   ];
 }
 function prepNightActions() {
@@ -121,6 +122,7 @@ function warDayActions() {
     ...(isShirou() ? [{ label: 'セイバーに食事を作る', hint: '絆↑・英霊の魔力↑（魔力供給の代わり）', icon: 'bond', fn: cookForSaber },
       { label: '冬木に電話する', hint: `遠坂${heroines().rin}・桜${heroines().sakura}（絆）`, icon: 'bond', fn: callHomeMenu }] : []),
     { label: 'マスターの鍛錬', hint: '体力・魔力・知力', fn: trainMenu },
+    ...(typeof mashVisitAction === 'function' ? mashVisitAction() : []),   // 藤丸：マシュに会う（data_mash.js）
   ];
   const allyTargets = hostileRivals().filter(r => r.intel >= 1);
   if (allyTargets.length && hostileRivals().length >= 3 && !aliveRivals().some(r => r.ally) && !(G.soul && G.soul.exposed))
@@ -506,7 +508,7 @@ function doSummon(catalystId, opt = {}) {
     });
   }
   const reunion = (isFuji() && G.flags.fujiDream === sv.id) || (isKishi() && G.flags.kishiBond === sv.id) || (isShirou() && !!G.flags.saberDream);
-  G.servant = { id: sv.id, hp: 0, mp: 60 + G.ritual * 13, bond: (opt.emergency ? 15 : 5) + G.ritual * 4 + (reunion ? 15 : 0) + (isFuji() ? FUJI_MEMORY_BOND : 0) + (isKishi() ? KISHI_MEMORY_BOND : 0) + (isShirou() ? SHIROU_MEMORY_BOND : 0), special: null, exposed: false };
+  G.servant = { id: sv.id, hp: 0, mp: 60 + G.ritual * 13, bond: (opt.emergency ? 15 : 5) + G.ritual * 4 + (reunion ? 15 : 0) + (isFuji() ? FUJI_MEMORY_BOND : 0) + (typeof mashSummonBond === 'function' ? mashSummonBond(sv) : 0) + (isKishi() ? KISHI_MEMORY_BOND : 0) + (isShirou() ? SHIROU_MEMORY_BOND : 0), special: null, exposed: false };
   G.servant.hp = servantHpMax();
   if (!G.rivals.length) setupRivals();
   else fitRivalsToServant(sv);
@@ -565,6 +567,7 @@ function afterSummon() {
   if (isShirou()) return shirouAfterSummon();
   if (isFuji()) return next('聖杯戦争、開幕', [
     `<p>かつての旅の記憶を取り戻した${SV()}と、改めて契約を交わした。言葉はいらない。互いの戦い方は、もう知っている。</p>`,
+    typeof mashAfterSummonLine === 'function' ? mashAfterSummonLine() : '',
     '<p>七騎のサーヴァントと七人のマスター。そしてこの戦いの裏には、あなたを招いた『蒐集者』がいる。</p>',
     `<p class="note">歴戦のマスターであるあなたの下では、英霊は十二分に力を振るえる。対面した敵サーヴァントの真名も、一目で見抜けるだろう。期限は${WAR_DAYS}日。</p>`,
   ], startSlot, '戦いへ', '第一幕　開幕');
@@ -613,7 +616,7 @@ function pickServantScene(cls) {
     '<p>これまでの旅で結んだ、数え切れない縁。その中から、たった一騎を選ぶ。</p>',
     `<div class="pick-cls">${classes.map(c => `<button class="chip ${c === cls ? 'on' : ''}" data-pickcls="${c}" aria-pressed="${c === cls}">${emblem(c, 14)}${c}<small>${SERVANTS.filter(s => s.cls === c && summonable(s)).length}騎</small></button>`).join('')}</div>`,
   ], choices: list.map(s => ({
-    label: `${s.name}${s.chaldea ? '　★' : ''}${G.flags.fujiDream === s.id ? '　（夢）' : ''}`,
+    label: `${s.name}${s.chaldea ? '　★' : ''}${G.flags.fujiDream === s.id ? '　（夢）' : ''}${s.id === 'mash' && typeof mashArrived === 'function' && mashArrived() ? '　（隣にいる後輩）' : ''}`,
     hint: `${s.p.map((r, i) => PARAM_NAMES[i][0] + r).join(' ')}`,
     fn: () => chantScene(s.id),
   })).concat([{ label: '戻る', icon: 'flee', fn: summonScene }]) });
