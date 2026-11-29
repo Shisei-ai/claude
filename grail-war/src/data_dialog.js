@@ -131,9 +131,10 @@ function applyRelation(k) {
 function mv(key, common) { const own = typeof moonOwn === 'function' ? moonOwn(key) : null; return own != null ? own : vl(common); }
 function moonConfession() {
   const sv = servantOf(G);
+  const tied = k => k === 'lover' && typeof loveTied === 'function' && loveTied(sv);   // 原典に想い人のいる英霊（data_tied.js）
   const relChoices = Object.entries(RELATIONS).filter(([k]) => k !== 'lover' || canBeLover(sv)).map(([k, r]) => ({
-    label: relationText(k, sv).verb,
-    hint: k === 'lover' && typeof frLover === 'function' && frLover() ? `関係：${r.name}・幼馴染の${friendName()}とは別れることになる` : k === 'lover' && typeof mkLover === 'function' && mkLover() ? `関係：${r.name}・${CAST.miko}とは別れることになる` : `関係：${r.name}`,
+    label: relationText(k, sv).verb, disabled: tied(k),
+    hint: tied(k) ? `${SV()}の心には、まだ${tiedWho(sv)}がいる（絆Lv10になれば、想いを伝えられる）` : k === 'lover' && typeof frLover === 'function' && frLover() ? `関係：${r.name}・幼馴染の${friendName()}とは別れることになる` : k === 'lover' && typeof mkLover === 'function' && mkLover() ? `関係：${r.name}・${CAST.miko}とは別れることになる` : `関係：${r.name}`,
     run: () => applyRelation(k),
     reply: () => [isMute() ? '' : meSay(moonVow(k)), `<p>${fmt(relationText(k, sv).text)}</p>`, mv(k, MOON.ans[k])],
   }));

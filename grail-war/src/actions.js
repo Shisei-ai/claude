@@ -254,7 +254,7 @@ function warNightActions() {
     ...(kamiOn() && !kamiResolved() ? [{ label: '山の異変を追う', hint: '夜だけ踏み込める場所がある', icon: 'scout', fn: kamiMenu }] : []),
     ...(typeof counterOn === 'function' && counterOn() ? [{ label: '存在の楔を打つ', hint: `抑止の守護者まで・楔${wedgeCount()}/4`, icon: 'ritual', cls: 'primary', fn: wedgeMenu }] : []),
     { label: '拠点で迎え撃つ', hint: `陣地Lv${G.workshop}・罠${G.traps}で待ち構える`, fn: defendBase },
-    { label: `${SV()}と語らう`, hint: G.servant.bond >= 70 && !G.servant.special ? '何かが起きそうだ' : relationEvent() ? `絆↑・「${RELATIONS[G.servant.special].name}」の出来事が起きるかも` : '絆↑', fn: nightTalk },
+    { label: `${SV()}と語らう`, hint: (G.servant.bond >= 70 && !G.servant.special) || (typeof tiedReady === 'function' && tiedReady()) ? '何かが起きそうだ' : relationEvent() ? `絆↑・「${RELATIONS[G.servant.special].name}」の出来事が起きるかも` : '絆↑', fn: nightTalk },
     bondLinked()
       ? { label: '魔力を回復して休む', hint: '絆の繋がり：魔力・HP大回復（夜襲の危険）', icon: 'bond', fn: nightRest }
       : { label: '魔力を回復して休む', hint: '魔力・HP回復（夜襲の危険）', fn: nightRest },
@@ -405,6 +405,7 @@ function hangout(k) {
 function nightTalk() {
   const sv = G.servant;
   if (sv.bond >= 70 && !sv.special && sv.bond >= (G.flags.specialNext || 0)) return specialEvent();
+  if (typeof tiedReady === 'function' && tiedReady()) return tiedConfession();   // 原典に想い人のいる英霊：絆Lv10で、主人公から想いを告げる（data_tied.js）
   // 特別な関係になった後は、関係ごとのイベントが起きやすい（data_bond_events.js）
   const rev = relationEvent();
   if (rev && Math.random() < 0.6) return maybeRaided(() => showEvent(rev, advance));
