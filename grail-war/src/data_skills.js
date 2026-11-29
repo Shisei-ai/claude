@@ -222,7 +222,7 @@ const SKILL_DATA = {
   bb: '陣地作成A,領域外の生命B,女神の神核A|自己改造（愛）:EX:crit,黄金の豚の杯:A:charge,無貌の月:EX:insight',
   abigail: '領域外の生命EX,神性B|深淵にて光となれり:A:np,正気喪失:B:expose,セイレムの魔女:A++:drain',
   hokusai: '領域外の生命EX,道具作成B,陣地作成D,神性B|森羅万象:A+:evade,父娘の絆:A:mag,雅号・異星蛸:A:expose',
-  mash: '対魔力A,騎乗C|ブラックバレル:B:str,時に煙る白亜の壁:A:evade,パラドクス・シリンダー:C:def',
+  mash: '対魔力A,騎乗C|誉れ高き雪花の盾:B:def,時に煙る白亜の壁:A:evade,奮い断つ決意の盾:A:charge',
   oberon: '陣地作成E-,道具作成A+,騎乗A|夜のとばり:EX:np,朝のひばり:EX:charge,夢のおわり:EX:str',
 };
 
