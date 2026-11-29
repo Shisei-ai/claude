@@ -267,7 +267,7 @@ function npResisted(side, scale = 3) {
 // 1つの効果を適用する
 function npApply(side, e, log) {
   const foe = side === 'me' ? 'en' : 'me'; const meSide = side === 'me';
-  const who = meSide ? servantOf(G).short : enemyName(); const foeName = meSide ? enemyName() : servantOf(G).short;
+  const who = meSide ? bSV() : enemyName(); const foeName = meSide ? enemyName() : bSV();
   const big = B.boss || B.beast || B.enforcer;
   const heal = n => { if (meSide) shp(n); else B.r.hp = Math.min(B.r.hpMax, B.r.hp + n); };
   const out = [];
@@ -358,11 +358,11 @@ function npTick(log) {
     const dot = buffSum(side, 'dot'); const reg = buffSum(side, 'regen');
     if (dot > 0) {
       if (side === 'me') { B.r.hp -= dot; log.push(`<span class="note">宝具の傷が${enemyName()}を蝕む。（${dot}ダメージ）</span>`); }
-      else { G.servant.hp = Math.max(1, G.servant.hp - dot); log.push(`<span class="note">宝具の傷が${servantOf(G).short}を蝕む。（${dot}ダメージ）</span>`); }
+      else { G.servant.hp = Math.max(1, G.servant.hp - dot); log.push(`<span class="note">宝具の傷が${bSV()}を蝕む。（${dot}ダメージ）</span>`); }
       B.fxq.push({ type: 'hit', side: foe, dmg: dot });
     }
     if (reg > 0) {
-      if (side === 'me') { shp(reg); log.push(`<span class="note">宝具の加護が、${servantOf(G).short}の傷を癒やす。（HP+${reg}）</span>`); }
+      if (side === 'me') { shp(reg); log.push(`<span class="note">宝具の加護が、${bSV()}の傷を癒やす。（HP+${reg}）</span>`); }
       else { B.r.hp = Math.min(B.r.hpMax, B.r.hp + reg); log.push(`<span class="note">宝具の加護が、${enemyName()}の傷を癒やす。（敵HP+${reg}）</span>`); }
     }
   }

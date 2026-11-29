@@ -63,7 +63,7 @@ function startBattle(rival, opt = {}) {
   planEnemy();
   battleScene(pre);
 }
-function enemyName() { return knowsName(B.r) ? servantOf(B.r).short : `敵${B.r.cls}`; }
+function enemyName() { return knowsName(B.r) ? bName(servantOf(B.r)) : `敵${B.r.cls}`; }
 
 // 敵の次の行動を決め、「構え」として見せるかどうかを決める
 function planEnemy() {
@@ -98,7 +98,7 @@ function battleScene(extra) {
   const enFrom = an.en !== undefined ? Math.max(0, an.en / r.hpMax) * 100 : enW;
   const body = [
     `<div class="battle-field">
-      <div class="fighter" id="f-me" style="--cc:${classColor(me.cls)}"><div class="fighter-top"><span class="fighter-name">${emblem(me.cls, 18)}${me.short}</span><span>${me.cls}　HP ${sv.hp}/${servantHpMax()}　魔力 ${sv.mp}${B.charge ? `　<b>反撃+${B.charge}</b>` : ''}</span></div>
+      <div class="fighter" id="f-me" style="--cc:${classColor(me.cls)}"><div class="fighter-top"><span class="fighter-name">${emblem(me.cls, 18)}${bName(me)}</span><span>${me.cls}　HP ${sv.hp}/${servantHpMax()}　魔力 ${sv.mp}${B.charge ? `　<b>反撃+${B.charge}</b>` : ''}</span></div>
         <div class="bar hp"><i class="lag" style="width:${meFrom}%"></i><i data-w="${meW}" style="width:${meFrom}%"></i></div>
         <div class="bar mp thin"><i style="width:${sv.mp}%"></i></div>${fxBadgesHTML('me')}</div>
       <div class="vs">VS</div>
@@ -196,7 +196,7 @@ function battleRound(cmd) {
   B.round++;
   const log = [];
   B.fxq = []; B.anim = { me: sv.hp, en: r.hp };
-  const P = me.short, E = enemyName();
+  const P = bName(me), E = enemyName();
   let et = B.enemyNext;
 
   // 令呪
@@ -250,7 +250,7 @@ function battleRound(cmd) {
     if (!npFree) sv.mp -= npCost('me');
     if (!sv.exposed) { sv.exposed = true; log.push(`<span class="note">宝具の解放により、${P}の真名が敵に知られた。</span>`); }
     log.push(`<b>「${me.np}（${me.npRuby}）――！」</b>`);
-    B.fxq.push({ type: 'np', side: 'me', name: me.np, ruby: me.npRuby, who: me.short, cls: me.cls });
+    B.fxq.push({ type: 'np', side: 'me', name: me.np, ruby: me.npRuby, who: bName(me), cls: me.cls });
     npOnUse('me', log);
   }
   if (et === 'np') {
@@ -258,7 +258,7 @@ function battleRound(cmd) {
     r.mp -= npCost('en');
     const en = servantOf(r);
     log.push(`${E}が宝具を解き放つ。<b>「${en.np}（${en.npRuby}）！」</b>`);
-    B.fxq.push({ type: 'np', side: 'en', name: en.np, ruby: en.npRuby, who: en.short, cls: r.cls });
+    B.fxq.push({ type: 'np', side: 'en', name: en.np, ruby: en.npRuby, who: bName(en), cls: r.cls });
     if (!knowsName(r)) { r.intel = 3; log.push(`<span class="note">その宝具は――${en.name}！ 敵の真名が判明した。</span>`); addLog(`${r.cls}の真名「${en.name}」が判明。`); }
     npOnUse('en', log);
   }
@@ -405,7 +405,7 @@ function afterRoundCore(log) {
   const extra = [`<div class="blog">${log.map(t => `<p>${t}</p>`).join('')}</div>`];
   if (B.enforcer && G.master.hp <= 0) { B = null; return ending('sealed'); }   // 封印された
   if (r.hp <= 0 && B.guts.en > 0) { B.guts.en--; r.hp = 20; extra.push(`<p class="note">${enemyName()}は、倒れる寸前で踏みとどまった！（戦闘続行）</p>`); }
-  if (sv.hp <= 0 && B.guts.me > 0) { B.guts.me--; sv.hp = 20; extra.push(`<p class="note">${SV()}は、倒れる寸前で踏みとどまった！（戦闘続行）</p>`); }
+  if (sv.hp <= 0 && B.guts.me > 0) { B.guts.me--; sv.hp = 20; extra.push(`<p class="note">${bSV()}は、倒れる寸前で踏みとどまった！（戦闘続行）</p>`); }
   if (r.hp <= 0) return battleWin(extra);
   if (sv.hp <= 0) {
     if (sv.special && !B.miracle) {
@@ -421,17 +421,17 @@ function battleLoseChoice(extra) {
   const choices = [];
   if (G.master.seals > 0) choices.push({ label: '令呪：「立ち上がれ」', hint: `令呪-1（残${G.master.seals}）`, cls: 'danger', fn: () => {
     G.master.seals--; G.servant.hp = Math.round(servantHpMax() * 0.4); addLog('令呪で消滅寸前のサーヴァントを繋ぎ止める。');
-    planEnemy(); battleScene([`<p>令呪の魔力が${SV()}の霊基を強引に繋ぎ止めた。${SV()}は再び立ち上がる！</p>`]);
+    planEnemy(); battleScene([`<p>令呪の魔力が${bSV()}の霊基を強引に繋ぎ止めた。${bSV()}は再び立ち上がる！</p>`]);
   } });
   if (G.items.potion > 0 && !B.final) choices.push({ label: '霊薬を飲ませて退く', hint: '霊薬-1・撤退', fn: () => {
-    item('potion', -1); G.servant.hp = 15; escape([`霊薬で辛うじて霊基を保ち、${SV()}は最後の力であなたを抱えて退いた。`]);
+    item('potion', -1); G.servant.hp = 15; escape([`霊薬で辛うじて霊基を保ち、${bSV()}は最後の力であなたを抱えて退いた。`]);
   } });
-  if (B.opt && B.opt.guardian) { choices.push({ label: '……ここまでか', fn: () => guardianLose() }); sfx('lose'); return scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${SV()}が膝をつく。白い刃が、静かに振り上げられる――！</p>`], choices }); }
-  if (B.opt && B.opt.sakura) { choices.push({ label: '……ここまでか', fn: () => skLose() }); sfx('lose'); return scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${SV()}が膝をつく。降りしきる花びらが、すべてを埋めようとしている――！</p>`], choices }); }
-  if (B.opt && B.opt.kami) { choices.push({ label: '……ここまでか', fn: () => kamiLose() }); sfx('lose'); return scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${SV()}が膝をつく。黒い霧が、すべてを呑み込もうとしている――！</p>`], choices }); }
+  if (B.opt && B.opt.guardian) { choices.push({ label: '……ここまでか', fn: () => guardianLose() }); sfx('lose'); return scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${bSV()}が膝をつく。白い刃が、静かに振り上げられる――！</p>`], choices }); }
+  if (B.opt && B.opt.sakura) { choices.push({ label: '……ここまでか', fn: () => skLose() }); sfx('lose'); return scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${bSV()}が膝をつく。降りしきる花びらが、すべてを埋めようとしている――！</p>`], choices }); }
+  if (B.opt && B.opt.kami) { choices.push({ label: '……ここまでか', fn: () => kamiLose() }); sfx('lose'); return scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${bSV()}が膝をつく。黒い霧が、すべてを呑み込もうとしている――！</p>`], choices }); }
   choices.push({ label: '……ここまでか', fn: () => { const boss = B.boss, beast = B.beast, enf = B.enforcer; B = null; ending(enf ? 'sealed' : beast ? 'saturated' : boss ? 'devoured' : 'lost'); } });
   sfx('lose');
-  scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${SV()}が膝をつく。霊基が崩れ始めている――このままでは消滅する！</p>`], choices });
+  scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${bSV()}が膝をつく。霊基が崩れ始めている――このままでは消滅する！</p>`], choices });
 }
 function battleWin(extra) {
   if (B.enforcer) return enforcerWin();

@@ -116,8 +116,8 @@ function enforcerStrike(log) {
   const def = buffSum('me', 'def');
   const d = Math.max(4, (np ? 28 : rand(10, 18)) - Math.round(def / 2) - Math.round(G.master.stats.phy / 20));
   hp(-d);
-  log.push(np ? `<b>${who.short}の切り札が、${SV()}をすり抜けてあなたに届いた！</b>（あなたのHP-${d}）`
-    : pick([`${who.short}の攻撃が、${SV()}の脇をすり抜けてあなたを狙った！（あなたのHP-${d}）`, `「本命はあんただ」――${who.short}の一撃が、あなたを捉えた！（あなたのHP-${d}）`]));
+  log.push(np ? `<b>${who.short}の切り札が、${bSV()}をすり抜けてあなたに届いた！</b>（あなたのHP-${d}）`
+    : pick([`${who.short}の攻撃が、${bSV()}の脇をすり抜けてあなたを狙った！（あなたのHP-${d}）`, `「本命はあんただ」――${who.short}の一撃が、あなたを捉えた！（あなたのHP-${d}）`]));
 }
 // ---- 3. 決着 ----
 function enforcerWin() {

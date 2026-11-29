@@ -59,6 +59,16 @@ function servantOf(o) {
   return s;
 }
 function SV() { return G.servant ? servantOf(G).short : 'サーヴァント'; }
+// 戦闘での呼び名：基本はフルネーム。クラスを示す括弧（〔ランサー〕など）は省き、長すぎる名前は原作でよく呼ばれる名にする
+const BATTLE_NAME = {
+  mozart: 'アマデウス', andersen: 'アンデルセン', nightingale: 'ナイチンゲール', shakespeare: 'シェイクスピア', columbus: 'コロンブス',
+  zhuge: '諸葛孔明', artoria_alter: 'アルトリア・オルタ', jalter: 'ジャンヌ・オルタ',
+};
+function bName(sv) {
+  if (!sv) return 'サーヴァント';
+  return BATTLE_NAME[sv.id] || (sv.name || sv.short).replace(/〔(セイバー|アーチャー|ランサー|ライダー|キャスター|アサシン|バーサーカー|ルーラー|アヴェンジャー)〕/, '');
+}
+function bSV() { return G.servant ? bName(servantOf(G)) : 'サーヴァント'; }
 const SVname = SV;
 function birthOf() { return BIRTHS.find(x => x.id === G.master.birth); }
 function fmt(s) {

@@ -277,7 +277,7 @@ function buffSum(side, code) { return (B.buf[side] || []).filter(b => b.code ===
 function skillActivate(side, idx, log) {
   const sv = sideSv(side); const s = skillsOf(sv).act[idx]; if (!s || B.sk[side][idx]) return;
   B.sk[side][idx] = true;
-  const who = side === 'me' ? servantOf(G).short : enemyName(); const foe = side === 'me' ? 'en' : 'me';
+  const who = side === 'me' ? bSV() : enemyName(); const foe = side === 'me' ? 'en' : 'me';
   const resist = () => { const t = sideSv(foe); const v = classSkillV(t, '対魔力') + classSkillV(t, '領域外の生命'); return Math.random() * 100 < v * 5; };
   const t = s.codes.map((c, k) => skillApply(side, c, k ? s.v2 : s.v, resist, foe)).join('／');
   log.push(`<span class="skill-use ${side}">【スキル】${who}「${s.name}」${s.rank}――${t}</span>`);
@@ -340,7 +340,7 @@ function skillCrit(side) { return buffSum(side, 'crit') + classSkillV(sideSv(sid
 function skillPierce(side) { return buffSum(side, 'pierce') > 0; }
 // 受けるダメージの補正（回避・防御強化・狂化・女神の神核）
 function skillDamage(side, d, log) {
-  if (B.evade[side] > 0 && !B.sureHit) { B.evade[side]--; if (B.fxq) B.fxq.push({ type: 'sfx', name: 'evade' }); log.push(`<span class="note">${side === 'me' ? servantOf(G).short : enemyName()}は攻撃を見切ってかわした！</span>`); return 0; }
+  if (B.evade[side] > 0 && !B.sureHit) { B.evade[side]--; if (B.fxq) B.fxq.push({ type: 'sfx', name: 'evade' }); log.push(`<span class="note">${side === 'me' ? bSV() : enemyName()}は攻撃を見切ってかわした！</span>`); return 0; }
   const sv = sideSv(side);
   d = d + buffSum(side === 'me' ? 'en' : 'me', 'expose') - buffSum(side, 'def') + Math.ceil(classSkillV(sv, '狂化') / 4) - Math.ceil(classSkillV(sv, '女神の神核') / 4) - Math.ceil(classSkillV(sv, '領域外の生命') / 4);
   return Math.max(1, d);
@@ -362,7 +362,7 @@ function skillDaily() {
 function skillRowHTML() {
   const s = skillsOf(servantOf(G)).act; if (!s.length) return '';
   const sel = B.skill != null ? s[B.skill] : null;
-  return `<div class="mact sk"><div class="mact-head">${SV()}のスキル <span>各1回・行動と同時に発動</span></div><div class="sk-grid">` +
+  return `<div class="mact sk"><div class="mact-head">${bSV()}のスキル <span>各1回・行動と同時に発動</span></div><div class="sk-grid">` +
     s.map((x, i) => `<button class="sk-btn ${B.skill === i ? 'on' : ''}" data-skill="${i}" ${B.sk.me[i] ? 'disabled' : ''} aria-pressed="${B.skill === i}" aria-label="${x.name} ${x.rank}（${skillTag(x)}）${B.sk.me[i] ? '・使用済み' : ''}">` +
       `<span class="sk-name">${x.name}</span><span class="sk-foot"><em class="sk-rank">${x.rank}</em>${B.sk.me[i] ? '<span class="sk-used">使用済み</span>' : `<span class="sk-chips">${skillChips(x)}</span>`}</span></button>`).join('') +
     `</div><div class="skill-sel ${sel ? 'on' : ''}">${sel ? `<b>${sel.name} ${sel.rank}</b>${skillLines(sel)}<small>もう一度押すと取り消し</small>` : 'スキルを選ぶと、ここに効果が出る'}</div></div>`;

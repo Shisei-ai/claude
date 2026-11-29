@@ -20338,7 +20338,7 @@ const EPI_MASH_LOVE = [
       { label: 'マシュの方が先に、箱を出してくる', hint: '幸福↑↑', run: () => epiGain({ joy: 3 }, 'マシュと、同時に指輪を差し出し合った') || 'あなたが箱を出すより早く、マシュが、自分のポケットから同じような箱を取り出した。「あの、ダ・ヴィンチちゃんが「待っていたら一生来ないぞ」と……」二人で、雪の中で笑い転げた。指輪は、二つになった。' },
     ] },
   { y: 5, title: '小さな結婚式',
-    text: () => '天降神社の境内で、小さな結婚式を挙げた。招待状は、深見の人たちと――カルデアへ。<br>当日、境内には、見覚えのある顔が並んでいた。ハンカチを握りしめたオルガマリー所長、厨房を借りて朝から料理を作り続けるゴルドルフ司令官、花びらを撒く係を張り切る小さなダ・ヴィンチちゃん、司令官に「泣きすぎだ」と叱られながら号泣するムニエル。そして、式の一部始終を、隅の席で一行も漏らさず記録していたのは、セレシェイラだった。「……この日のことは、絶対に、間違えずに覚えておきます」',
+    text: () => '天降神社の境内で、小さな結婚式を挙げた。招待状は、深見の人たちと――カルデアへ。<br>当日、境内には、見覚えのある顔が並んでいた。ハンカチを握りしめたオルガマリー所長、厨房を借りて朝から料理を作り続けるゴルドルフ司令官、花びらを撒く係を張り切るダ・ヴィンチちゃん、司令官に「泣きすぎだ」と叱られながら号泣するムニエル。そして、式の一部始終を、隅の席で一行も漏らさず記録していたのは、セレシェイラだった。「……この日のことは、絶対に、間違えずに覚えておきます」',
     choices: [
       { label: '所長に、祝辞を頼む', hint: '幸福↑↑', run: () => epiGain({ joy: 3 }, 'カルデアの皆に祝福されて、結婚した') || '「ほ、本日はお日柄もよく……ちょっと、原稿どこ！？ ――もういいわ！ マシュを泣かせたら、承知しないわよ！ 以上！」所長の祝辞は三十秒で終わり、拍手は三分続いた。' },
       { label: '司令官の料理を、皆で囲む', hint: '絆↑↑', run: () => epiGain({ bond: 3 }, '結婚式で、司令官の料理を皆で囲んだ') || '「ふん、新郎新婦のために、私が特別に腕を振るってやったのだぞ。感謝したまえ！」司令官のビーフシチューは、カルデアの食堂の味がした。マシュは、一口食べて泣いた。' },
@@ -20371,7 +20371,7 @@ function mashEpiAdjust(steps) {
 //  data_chaldea.js … 藤丸シナリオ：カルデアとの交流
 //
 //  今のカルデアにいる人たち
-//   ・小さなダ・ヴィンチちゃん（ライダーの霊基の二代目。一人称「私」、藤丸を「マスター君／マスターちゃん」と呼ぶ。
+//   ・ダ・ヴィンチちゃん（ライダーの霊基の二代目。一人称「私」、藤丸を「マスター君／マスターちゃん」と呼ぶ。
 //       先代より少女らしく柔らかな物言いで、生徒のように学びたがる。先代に及ばない今の自分に、焦りと不安を抱えている）
 //   ・オルガマリー所長（尊大で激情家だが、根は甘く臆病で善良。強気に振る舞って弱気を隠す）
 //   ・ゴルドルフ司令官（尊大だが小心者。料理の腕は一流。所長が戻ったので、今は「司令官」と呼ばれる。
@@ -20386,8 +20386,8 @@ function mashEpiAdjust(steps) {
 //  ・聖杯戦争：カルデアからの支援の出来事（補給・解析・叱咤・天才の徹夜・オペレーターの夜・ポケットマネー・夜勤・管制室の皆）
 //  ・結末：管制室の様子の一文　・エピローグ：カルデアへの里帰りの章
 // =============================================================
-const CD = { olga: 'オルガマリー所長', gordolf: 'ゴルドルフ司令官', davinci: '小さなダ・ヴィンチちゃん', staff: 'ムニエル', cele: 'セレシェイラ' };
-const dvYou = () => gw('マスター君', 'マスターちゃん', 'マスター君');   // 小さなダ・ヴィンチちゃんの、藤丸の呼び方
+const CD = { olga: 'オルガマリー所長', gordolf: 'ゴルドルフ司令官', davinci: 'ダ・ヴィンチちゃん', staff: 'ムニエル', cele: 'セレシェイラ' };
+const dvYou = () => gw('マスター君', 'マスターちゃん', 'マスター君');   // ダ・ヴィンチちゃんの、藤丸の呼び方
 const cq = (who, t) => `<p class="quote"><small>${who}</small><br>${t}</p>`;   // カルデアの人の台詞（名前つき）
 
 // ---------------- 成長期：毎月のカルデアとの場面 ----------------
@@ -20442,13 +20442,13 @@ const CHALDEA_MONTH = {
   ] }),
   // 8月：到着の確認（マシュが来た後）
   5: then => dialog({ title: '管制室のビデオ通話', sub: '夏・8月', then, steps: [
-    { text: () => ['<p>マシュが来た夜。ノートパソコンの画面に、カルデアの管制室が映った。所長、司令官、小さなダ・ヴィンチちゃん、ムニエル、セレシェイラ――後ろには、スタッフたちが鈴なりになっている。</p>',
+    { text: () => ['<p>マシュが来た夜。ノートパソコンの画面に、カルデアの管制室が映った。所長、司令官、ダ・ヴィンチちゃん、ムニエル、セレシェイラ――後ろには、スタッフたちが鈴なりになっている。</p>',
         cq(CD.olga, '「マシュ！ 無事に着いたのね！？ 迷わなかった？ 怪我は？ ――藤丸！ マシュに何かあったら、許さないんだからね！」'),
         cq(CD.gordolf, '「キリエライト、冷蔵庫の中身を見せたまえ。……なんだその空っぽは！ 藤丸、貴様、毎日何を食べているのだ！」'),
         mq('「あの、皆さん、落ち着いてください。わたしは元気です。……それから、先輩の冷蔵庫は、明日わたしが埋めます」')],
       choices: [
         { label: '「マシュのことは、任せてください」', hint: '交渉↑・マシュとの絆↑', run: () => gain('cha', 3), reply: () => [cq(CD.olga, '「……言ったわね。所長命令よ。ちゃんと、守りなさい」'), '<p>画面の向こうで、スタッフたちが一斉に拍手をした。マシュは、真っ赤になって俯いた。</p>', '<span class="note">（交渉+3）</span>', typeof mashBond === 'function' ? mashBond(4) : ''] },
-        { label: '「皆さんも、ちゃんと食べてくださいね」', hint: '精神↑', run: () => gain('spi', 3), reply: () => [cq(CD.gordolf, '「当然だ！ 私の厨房がある限り、カルデアに飢える者はおらん！」'), '<p>画面の端で、小さなダ・ヴィンチちゃんが「昨日の夜食、私が三人分食べた」と自白していた。</p>', '<span class="note">（精神+3）</span>'] },
+        { label: '「皆さんも、ちゃんと食べてくださいね」', hint: '精神↑', run: () => gain('spi', 3), reply: () => [cq(CD.gordolf, '「当然だ！ 私の厨房がある限り、カルデアに飢える者はおらん！」'), '<p>画面の端で、ダ・ヴィンチちゃんが「昨日の夜食、私が三人分食べた」と自白していた。</p>', '<span class="note">（精神+3）</span>'] },
       ] },
   ] }),
   // 9月：セレシェイラの照合
@@ -20501,7 +20501,7 @@ EVENTS.push(
     ] },
   { id: 'cd_analysis', phase: 'war', time: 'day', once: true, get weight() { return cdW(); }, cond: () => isFuji() && aliveRivals().some(r => r.intel < 3),
     title: '管制室の解析',
-    text: () => 'スマートフォンが震えた。管制室の小さなダ・ヴィンチちゃんからだ。<br>' + cq(CD.davinci, `「${dvYou()}、敵の英霊の霊基反応、解析できたよ！ ……セレシェイラが、過去の記録を何百件も照合してくれたおかげさ。お礼は彼女に言ってね」`),
+    text: () => 'スマートフォンが震えた。管制室のダ・ヴィンチちゃんからだ。<br>' + cq(CD.davinci, `「${dvYou()}、敵の英霊の霊基反応、解析できたよ！ ……セレシェイラが、過去の記録を何百件も照合してくれたおかげさ。お礼は彼女に言ってね」`),
     choices: [
       { label: '解析結果を聞く', hint: '敵の情報↑', run: () => { const t = intelRandom(1); return [t || 'これ以上、新しい情報は無かった。', '通話の最後に、小さく「……無理しないでね」と聞こえた。']; } },
       { label: 'セレシェイラに、お礼のメッセージを送る', hint: '敵の情報↑・精神↑', run: () => { gain('spi', 2); const t = intelRandom(1); return ['しばらくして、短い返信が来た。「……あたしは、記録を見比べただけです。でも、役に立てたなら、よかった。日記に書いておきます。――無事で、いてください」（精神+2）', t || '']; } },
@@ -20544,7 +20544,7 @@ EVENTS.push(
     ] },
   { id: 'cd_staff', phase: 'war', time: 'night', once: true, get weight() { return cdW(); }, cond: () => isFuji() && G.day >= 5,
     title: '管制室の皆',
-    text: () => `${SV()}と夜の見張りをしていると、端末に一枚の画像が届いた。カルデアの管制室で、スタッフ全員が並んで撮った写真だ。<br>中央に所長と司令官、肩車された小さなダ・ヴィンチちゃん。横断幕には、手書きの文字。「藤丸、ファイト！」`,
+    text: () => `${SV()}と夜の見張りをしていると、端末に一枚の画像が届いた。カルデアの管制室で、スタッフ全員が並んで撮った写真だ。<br>中央に所長と司令官、肩車されたダ・ヴィンチちゃん。横断幕には、手書きの文字。「藤丸、ファイト！」`,
     choices: [
       { label: () => `${SV()}にも、写真を見せる`, hint: '絆↑・精神↑', run: () => { bond(4); gain('spi', 2); return `${SV()}は、写真をしばらく眺めて、「良い仲間だな」と言った。（絆+4 精神+2）`; } },
       { label: '写真を、端末の待ち受けにする', hint: '精神↑↑', run: () => { gain('spi', 4); return 'それから、端末を開くたびに、皆の顔が見えるようになった。（精神+4）'; } },
@@ -20556,7 +20556,7 @@ function chaldeaEndAdjust(kind, E) {
   if (!isFuji() || ['saturated', 'sealed', 'kamiTaken', 'kamiErased', 'skSleep'].includes(kind)) return;   // 世界ごと呑まれる・封印される結末には添えない
   if (kind === 'dead') { E.text.push('<p>カルデアの管制室では、所長が、通信の途絶えた画面の前から、いつまでも動かなかったという。</p>'); return; }
   const good = !['lost', 'wish', 'wishKnown', 'devoured', 'abstain', 'destroyPure', 'friendRuin', 'kamiFray', 'skKill'].includes(kind);   // ending.js の「良い結末」と同じ分け方
-  E.text.push(good ? '<p>カルデアの管制室では、勝利の報せに、スタッフたちが歓声を上げた。所長は泣きながら怒り、司令官は祝いの料理を作り始め、小さなダ・ヴィンチちゃんは、それを全部つまみ食いした。</p>'
+  E.text.push(good ? '<p>カルデアの管制室では、勝利の報せに、スタッフたちが歓声を上げた。所長は泣きながら怒り、司令官は祝いの料理を作り始め、ダ・ヴィンチちゃんは、それを全部つまみ食いした。</p>'
     : '<p>カルデアの管制室から、短いメッセージが届いた。「生きて帰ってきたなら、それでいいのよ。――所長より」その下に、スタッフ全員の名前が、手書きで並んでいた。</p>');
 }
 
@@ -20564,8 +20564,8 @@ function chaldeaEndAdjust(kind, E) {
 const EPI_CHALDEA = { y: 2.5, title: 'カルデアへの里帰り',
   text: () => `大学の長い休みに、カルデアを訪ねた。${typeof mashArrived === 'function' && mashArrived() ? 'マシュと一緒に。' : ''}<br>雪の山脈の向こうに、懐かしい建物が見えてくる。ゲートの前では、所長と司令官が、なぜか言い争いながら待っていた。「遅い！」「三分の遅れは誤差だと言っておろう！」`,
   choices: [
-    { label: '食堂で、司令官の料理を囲む', hint: '幸福↑↑', run: () => epiGain({ joy: 3 }, 'カルデアの食堂で、皆と食事をした') || '司令官のフルコースが、次から次へと出てきた。小さなダ・ヴィンチちゃんは三回おかわりし、ムニエルは司令官と「塩が足りない」「足りておるわ！」と言い合い、セレシェイラは隅の席で黙々と食べながら、時々日記に何かを書き付けていた。「……今日のこと、忘れたくないので」' },
-    { label: '管制室で、皆の近況を聞く', hint: '絆↑↑', run: () => epiGain({ bond: 3 }, '管制室で、カルデアの皆と語り合った') || 'ムニエルのオペレーター武勇伝、小さなダ・ヴィンチちゃんの新しい発明品、セレシェイラの分厚い記録帳（藤丸の睡眠時間の欄まである）、所長の新しい胃薬。夜が更けるまで、話は尽きなかった。帰り際、所長が小さく「……また来なさいよ」と言った。' },
+    { label: '食堂で、司令官の料理を囲む', hint: '幸福↑↑', run: () => epiGain({ joy: 3 }, 'カルデアの食堂で、皆と食事をした') || '司令官のフルコースが、次から次へと出てきた。ダ・ヴィンチちゃんは三回おかわりし、ムニエルは司令官と「塩が足りない」「足りておるわ！」と言い合い、セレシェイラは隅の席で黙々と食べながら、時々日記に何かを書き付けていた。「……今日のこと、忘れたくないので」' },
+    { label: '管制室で、皆の近況を聞く', hint: '絆↑↑', run: () => epiGain({ bond: 3 }, '管制室で、カルデアの皆と語り合った') || 'ムニエルのオペレーター武勇伝、ダ・ヴィンチちゃんの新しい発明品、セレシェイラの分厚い記録帳（藤丸の睡眠時間の欄まである）、所長の新しい胃薬。夜が更けるまで、話は尽きなかった。帰り際、所長が小さく「……また来なさいよ」と言った。' },
   ] };
 function chaldeaEpiInsert(insert) { if (isFuji()) insert(EPI_CHALDEA); }
 
@@ -24017,7 +24017,7 @@ function buffSum(side, code) { return (B.buf[side] || []).filter(b => b.code ===
 function skillActivate(side, idx, log) {
   const sv = sideSv(side); const s = skillsOf(sv).act[idx]; if (!s || B.sk[side][idx]) return;
   B.sk[side][idx] = true;
-  const who = side === 'me' ? servantOf(G).short : enemyName(); const foe = side === 'me' ? 'en' : 'me';
+  const who = side === 'me' ? bSV() : enemyName(); const foe = side === 'me' ? 'en' : 'me';
   const resist = () => { const t = sideSv(foe); const v = classSkillV(t, '対魔力') + classSkillV(t, '領域外の生命'); return Math.random() * 100 < v * 5; };
   const t = s.codes.map((c, k) => skillApply(side, c, k ? s.v2 : s.v, resist, foe)).join('／');
   log.push(`<span class="skill-use ${side}">【スキル】${who}「${s.name}」${s.rank}――${t}</span>`);
@@ -24080,7 +24080,7 @@ function skillCrit(side) { return buffSum(side, 'crit') + classSkillV(sideSv(sid
 function skillPierce(side) { return buffSum(side, 'pierce') > 0; }
 // 受けるダメージの補正（回避・防御強化・狂化・女神の神核）
 function skillDamage(side, d, log) {
-  if (B.evade[side] > 0 && !B.sureHit) { B.evade[side]--; if (B.fxq) B.fxq.push({ type: 'sfx', name: 'evade' }); log.push(`<span class="note">${side === 'me' ? servantOf(G).short : enemyName()}は攻撃を見切ってかわした！</span>`); return 0; }
+  if (B.evade[side] > 0 && !B.sureHit) { B.evade[side]--; if (B.fxq) B.fxq.push({ type: 'sfx', name: 'evade' }); log.push(`<span class="note">${side === 'me' ? bSV() : enemyName()}は攻撃を見切ってかわした！</span>`); return 0; }
   const sv = sideSv(side);
   d = d + buffSum(side === 'me' ? 'en' : 'me', 'expose') - buffSum(side, 'def') + Math.ceil(classSkillV(sv, '狂化') / 4) - Math.ceil(classSkillV(sv, '女神の神核') / 4) - Math.ceil(classSkillV(sv, '領域外の生命') / 4);
   return Math.max(1, d);
@@ -24102,7 +24102,7 @@ function skillDaily() {
 function skillRowHTML() {
   const s = skillsOf(servantOf(G)).act; if (!s.length) return '';
   const sel = B.skill != null ? s[B.skill] : null;
-  return `<div class="mact sk"><div class="mact-head">${SV()}のスキル <span>各1回・行動と同時に発動</span></div><div class="sk-grid">` +
+  return `<div class="mact sk"><div class="mact-head">${bSV()}のスキル <span>各1回・行動と同時に発動</span></div><div class="sk-grid">` +
     s.map((x, i) => `<button class="sk-btn ${B.skill === i ? 'on' : ''}" data-skill="${i}" ${B.sk.me[i] ? 'disabled' : ''} aria-pressed="${B.skill === i}" aria-label="${x.name} ${x.rank}（${skillTag(x)}）${B.sk.me[i] ? '・使用済み' : ''}">` +
       `<span class="sk-name">${x.name}</span><span class="sk-foot"><em class="sk-rank">${x.rank}</em>${B.sk.me[i] ? '<span class="sk-used">使用済み</span>' : `<span class="sk-chips">${skillChips(x)}</span>`}</span></button>`).join('') +
     `</div><div class="skill-sel ${sel ? 'on' : ''}">${sel ? `<b>${sel.name} ${sel.rank}</b>${skillLines(sel)}<small>もう一度押すと取り消し</small>` : 'スキルを選ぶと、ここに効果が出る'}</div></div>`;
@@ -24377,7 +24377,7 @@ function npResisted(side, scale = 3) {
 // 1つの効果を適用する
 function npApply(side, e, log) {
   const foe = side === 'me' ? 'en' : 'me'; const meSide = side === 'me';
-  const who = meSide ? servantOf(G).short : enemyName(); const foeName = meSide ? enemyName() : servantOf(G).short;
+  const who = meSide ? bSV() : enemyName(); const foeName = meSide ? enemyName() : bSV();
   const big = B.boss || B.beast || B.enforcer;
   const heal = n => { if (meSide) shp(n); else B.r.hp = Math.min(B.r.hpMax, B.r.hp + n); };
   const out = [];
@@ -24468,11 +24468,11 @@ function npTick(log) {
     const dot = buffSum(side, 'dot'); const reg = buffSum(side, 'regen');
     if (dot > 0) {
       if (side === 'me') { B.r.hp -= dot; log.push(`<span class="note">宝具の傷が${enemyName()}を蝕む。（${dot}ダメージ）</span>`); }
-      else { G.servant.hp = Math.max(1, G.servant.hp - dot); log.push(`<span class="note">宝具の傷が${servantOf(G).short}を蝕む。（${dot}ダメージ）</span>`); }
+      else { G.servant.hp = Math.max(1, G.servant.hp - dot); log.push(`<span class="note">宝具の傷が${bSV()}を蝕む。（${dot}ダメージ）</span>`); }
       B.fxq.push({ type: 'hit', side: foe, dmg: dot });
     }
     if (reg > 0) {
-      if (side === 'me') { shp(reg); log.push(`<span class="note">宝具の加護が、${servantOf(G).short}の傷を癒やす。（HP+${reg}）</span>`); }
+      if (side === 'me') { shp(reg); log.push(`<span class="note">宝具の加護が、${bSV()}の傷を癒やす。（HP+${reg}）</span>`); }
       else { B.r.hp = Math.min(B.r.hpMax, B.r.hp + reg); log.push(`<span class="note">宝具の加護が、${enemyName()}の傷を癒やす。（敵HP+${reg}）</span>`); }
     }
   }
@@ -24640,9 +24640,9 @@ function battleInfoHTML() {
   const me = servantOf(G); const r = B.r; const en = servantOf(r); const known = knowsName(r);
   return `
     <section class="info-sec"><h3>いま働いている効果</h3>
-      <div class="info-two"><div><h4>${me.short}</h4>${activeFxListHTML('me')}</div><div><h4>${enemyName()}</h4>${activeFxListHTML('en')}</div></div>
+      <div class="info-two"><div><h4>${bName(me)}</h4>${activeFxListHTML('me')}</div><div><h4>${enemyName()}</h4>${activeFxListHTML('en')}</div></div>
       <p class="info-note">数字は残りの手番。宝具の効果は、かけ直すと上書きになる。</p></section>
-    <section class="info-sec"><h3>${me.short}（${me.cls}）</h3>${npInfoBlockHTML(me, 'me')}${skillInfoHTML(me, B.sk.me)}</section>
+    <section class="info-sec"><h3>${bName(me)}（${me.cls}）</h3>${npInfoBlockHTML(me, 'me')}${skillInfoHTML(me, B.sk.me)}</section>
     <section class="info-sec"><h3>${enemyName()}（${r.cls}）</h3>${known && !B.boss && !B.beast ? `${npInfoBlockHTML(en, 'en')}${skillInfoHTML(en, B.sk.en)}` : known ? npInfoBlockHTML(en, 'en') : '<p class="info-empty">真名が分かると、宝具とスキルを確かめられる。（見切り・情報収集・敵の宝具で判明）</p>'}</section>
     <section class="info-sec"><h3>用語の説明</h3>${glossaryHTML()}</section>`;
 }
@@ -25119,8 +25119,8 @@ function enforcerStrike(log) {
   const def = buffSum('me', 'def');
   const d = Math.max(4, (np ? 28 : rand(10, 18)) - Math.round(def / 2) - Math.round(G.master.stats.phy / 20));
   hp(-d);
-  log.push(np ? `<b>${who.short}の切り札が、${SV()}をすり抜けてあなたに届いた！</b>（あなたのHP-${d}）`
-    : pick([`${who.short}の攻撃が、${SV()}の脇をすり抜けてあなたを狙った！（あなたのHP-${d}）`, `「本命はあんただ」――${who.short}の一撃が、あなたを捉えた！（あなたのHP-${d}）`]));
+  log.push(np ? `<b>${who.short}の切り札が、${bSV()}をすり抜けてあなたに届いた！</b>（あなたのHP-${d}）`
+    : pick([`${who.short}の攻撃が、${bSV()}の脇をすり抜けてあなたを狙った！（あなたのHP-${d}）`, `「本命はあんただ」――${who.short}の一撃が、あなたを捉えた！（あなたのHP-${d}）`]));
 }
 // ---- 3. 決着 ----
 function enforcerWin() {
@@ -26738,6 +26738,16 @@ function servantOf(o) {
   return s;
 }
 function SV() { return G.servant ? servantOf(G).short : 'サーヴァント'; }
+// 戦闘での呼び名：基本はフルネーム。クラスを示す括弧（〔ランサー〕など）は省き、長すぎる名前は原作でよく呼ばれる名にする
+const BATTLE_NAME = {
+  mozart: 'アマデウス', andersen: 'アンデルセン', nightingale: 'ナイチンゲール', shakespeare: 'シェイクスピア', columbus: 'コロンブス',
+  zhuge: '諸葛孔明', artoria_alter: 'アルトリア・オルタ', jalter: 'ジャンヌ・オルタ',
+};
+function bName(sv) {
+  if (!sv) return 'サーヴァント';
+  return BATTLE_NAME[sv.id] || (sv.name || sv.short).replace(/〔(セイバー|アーチャー|ランサー|ライダー|キャスター|アサシン|バーサーカー|ルーラー|アヴェンジャー)〕/, '');
+}
+function bSV() { return G.servant ? bName(servantOf(G)) : 'サーヴァント'; }
 const SVname = SV;
 function birthOf() { return BIRTHS.find(x => x.id === G.master.birth); }
 function fmt(s) {
@@ -28172,7 +28182,7 @@ function startBattle(rival, opt = {}) {
   planEnemy();
   battleScene(pre);
 }
-function enemyName() { return knowsName(B.r) ? servantOf(B.r).short : `敵${B.r.cls}`; }
+function enemyName() { return knowsName(B.r) ? bName(servantOf(B.r)) : `敵${B.r.cls}`; }
 
 // 敵の次の行動を決め、「構え」として見せるかどうかを決める
 function planEnemy() {
@@ -28207,7 +28217,7 @@ function battleScene(extra) {
   const enFrom = an.en !== undefined ? Math.max(0, an.en / r.hpMax) * 100 : enW;
   const body = [
     `<div class="battle-field">
-      <div class="fighter" id="f-me" style="--cc:${classColor(me.cls)}"><div class="fighter-top"><span class="fighter-name">${emblem(me.cls, 18)}${me.short}</span><span>${me.cls}　HP ${sv.hp}/${servantHpMax()}　魔力 ${sv.mp}${B.charge ? `　<b>反撃+${B.charge}</b>` : ''}</span></div>
+      <div class="fighter" id="f-me" style="--cc:${classColor(me.cls)}"><div class="fighter-top"><span class="fighter-name">${emblem(me.cls, 18)}${bName(me)}</span><span>${me.cls}　HP ${sv.hp}/${servantHpMax()}　魔力 ${sv.mp}${B.charge ? `　<b>反撃+${B.charge}</b>` : ''}</span></div>
         <div class="bar hp"><i class="lag" style="width:${meFrom}%"></i><i data-w="${meW}" style="width:${meFrom}%"></i></div>
         <div class="bar mp thin"><i style="width:${sv.mp}%"></i></div>${fxBadgesHTML('me')}</div>
       <div class="vs">VS</div>
@@ -28305,7 +28315,7 @@ function battleRound(cmd) {
   B.round++;
   const log = [];
   B.fxq = []; B.anim = { me: sv.hp, en: r.hp };
-  const P = me.short, E = enemyName();
+  const P = bName(me), E = enemyName();
   let et = B.enemyNext;
 
   // 令呪
@@ -28359,7 +28369,7 @@ function battleRound(cmd) {
     if (!npFree) sv.mp -= npCost('me');
     if (!sv.exposed) { sv.exposed = true; log.push(`<span class="note">宝具の解放により、${P}の真名が敵に知られた。</span>`); }
     log.push(`<b>「${me.np}（${me.npRuby}）――！」</b>`);
-    B.fxq.push({ type: 'np', side: 'me', name: me.np, ruby: me.npRuby, who: me.short, cls: me.cls });
+    B.fxq.push({ type: 'np', side: 'me', name: me.np, ruby: me.npRuby, who: bName(me), cls: me.cls });
     npOnUse('me', log);
   }
   if (et === 'np') {
@@ -28367,7 +28377,7 @@ function battleRound(cmd) {
     r.mp -= npCost('en');
     const en = servantOf(r);
     log.push(`${E}が宝具を解き放つ。<b>「${en.np}（${en.npRuby}）！」</b>`);
-    B.fxq.push({ type: 'np', side: 'en', name: en.np, ruby: en.npRuby, who: en.short, cls: r.cls });
+    B.fxq.push({ type: 'np', side: 'en', name: en.np, ruby: en.npRuby, who: bName(en), cls: r.cls });
     if (!knowsName(r)) { r.intel = 3; log.push(`<span class="note">その宝具は――${en.name}！ 敵の真名が判明した。</span>`); addLog(`${r.cls}の真名「${en.name}」が判明。`); }
     npOnUse('en', log);
   }
@@ -28514,7 +28524,7 @@ function afterRoundCore(log) {
   const extra = [`<div class="blog">${log.map(t => `<p>${t}</p>`).join('')}</div>`];
   if (B.enforcer && G.master.hp <= 0) { B = null; return ending('sealed'); }   // 封印された
   if (r.hp <= 0 && B.guts.en > 0) { B.guts.en--; r.hp = 20; extra.push(`<p class="note">${enemyName()}は、倒れる寸前で踏みとどまった！（戦闘続行）</p>`); }
-  if (sv.hp <= 0 && B.guts.me > 0) { B.guts.me--; sv.hp = 20; extra.push(`<p class="note">${SV()}は、倒れる寸前で踏みとどまった！（戦闘続行）</p>`); }
+  if (sv.hp <= 0 && B.guts.me > 0) { B.guts.me--; sv.hp = 20; extra.push(`<p class="note">${bSV()}は、倒れる寸前で踏みとどまった！（戦闘続行）</p>`); }
   if (r.hp <= 0) return battleWin(extra);
   if (sv.hp <= 0) {
     if (sv.special && !B.miracle) {
@@ -28530,17 +28540,17 @@ function battleLoseChoice(extra) {
   const choices = [];
   if (G.master.seals > 0) choices.push({ label: '令呪：「立ち上がれ」', hint: `令呪-1（残${G.master.seals}）`, cls: 'danger', fn: () => {
     G.master.seals--; G.servant.hp = Math.round(servantHpMax() * 0.4); addLog('令呪で消滅寸前のサーヴァントを繋ぎ止める。');
-    planEnemy(); battleScene([`<p>令呪の魔力が${SV()}の霊基を強引に繋ぎ止めた。${SV()}は再び立ち上がる！</p>`]);
+    planEnemy(); battleScene([`<p>令呪の魔力が${bSV()}の霊基を強引に繋ぎ止めた。${bSV()}は再び立ち上がる！</p>`]);
   } });
   if (G.items.potion > 0 && !B.final) choices.push({ label: '霊薬を飲ませて退く', hint: '霊薬-1・撤退', fn: () => {
-    item('potion', -1); G.servant.hp = 15; escape([`霊薬で辛うじて霊基を保ち、${SV()}は最後の力であなたを抱えて退いた。`]);
+    item('potion', -1); G.servant.hp = 15; escape([`霊薬で辛うじて霊基を保ち、${bSV()}は最後の力であなたを抱えて退いた。`]);
   } });
-  if (B.opt && B.opt.guardian) { choices.push({ label: '……ここまでか', fn: () => guardianLose() }); sfx('lose'); return scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${SV()}が膝をつく。白い刃が、静かに振り上げられる――！</p>`], choices }); }
-  if (B.opt && B.opt.sakura) { choices.push({ label: '……ここまでか', fn: () => skLose() }); sfx('lose'); return scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${SV()}が膝をつく。降りしきる花びらが、すべてを埋めようとしている――！</p>`], choices }); }
-  if (B.opt && B.opt.kami) { choices.push({ label: '……ここまでか', fn: () => kamiLose() }); sfx('lose'); return scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${SV()}が膝をつく。黒い霧が、すべてを呑み込もうとしている――！</p>`], choices }); }
+  if (B.opt && B.opt.guardian) { choices.push({ label: '……ここまでか', fn: () => guardianLose() }); sfx('lose'); return scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${bSV()}が膝をつく。白い刃が、静かに振り上げられる――！</p>`], choices }); }
+  if (B.opt && B.opt.sakura) { choices.push({ label: '……ここまでか', fn: () => skLose() }); sfx('lose'); return scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${bSV()}が膝をつく。降りしきる花びらが、すべてを埋めようとしている――！</p>`], choices }); }
+  if (B.opt && B.opt.kami) { choices.push({ label: '……ここまでか', fn: () => kamiLose() }); sfx('lose'); return scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${bSV()}が膝をつく。黒い霧が、すべてを呑み込もうとしている――！</p>`], choices }); }
   choices.push({ label: '……ここまでか', fn: () => { const boss = B.boss, beast = B.beast, enf = B.enforcer; B = null; ending(enf ? 'sealed' : beast ? 'saturated' : boss ? 'devoured' : 'lost'); } });
   sfx('lose');
-  scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${SV()}が膝をつく。霊基が崩れ始めている――このままでは消滅する！</p>`], choices });
+  scene({ title: '霊核の危機', sub: 'CRISIS', body: [...extra, `<p>${bSV()}が膝をつく。霊基が崩れ始めている――このままでは消滅する！</p>`], choices });
 }
 function battleWin(extra) {
   if (B.enforcer) return enforcerWin();

@@ -149,9 +149,9 @@ function battleInfoHTML() {
   const me = servantOf(G); const r = B.r; const en = servantOf(r); const known = knowsName(r);
   return `
     <section class="info-sec"><h3>いま働いている効果</h3>
-      <div class="info-two"><div><h4>${me.short}</h4>${activeFxListHTML('me')}</div><div><h4>${enemyName()}</h4>${activeFxListHTML('en')}</div></div>
+      <div class="info-two"><div><h4>${bName(me)}</h4>${activeFxListHTML('me')}</div><div><h4>${enemyName()}</h4>${activeFxListHTML('en')}</div></div>
       <p class="info-note">数字は残りの手番。宝具の効果は、かけ直すと上書きになる。</p></section>
-    <section class="info-sec"><h3>${me.short}（${me.cls}）</h3>${npInfoBlockHTML(me, 'me')}${skillInfoHTML(me, B.sk.me)}</section>
+    <section class="info-sec"><h3>${bName(me)}（${me.cls}）</h3>${npInfoBlockHTML(me, 'me')}${skillInfoHTML(me, B.sk.me)}</section>
     <section class="info-sec"><h3>${enemyName()}（${r.cls}）</h3>${known && !B.boss && !B.beast ? `${npInfoBlockHTML(en, 'en')}${skillInfoHTML(en, B.sk.en)}` : known ? npInfoBlockHTML(en, 'en') : '<p class="info-empty">真名が分かると、宝具とスキルを確かめられる。（見切り・情報収集・敵の宝具で判明）</p>'}</section>
     <section class="info-sec"><h3>用語の説明</h3>${glossaryHTML()}</section>`;
 }
