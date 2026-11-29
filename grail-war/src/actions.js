@@ -406,7 +406,7 @@ function hangout(k) {
 }
 function nightTalk() {
   const sv = G.servant;
-  if (sv.bond >= 70 && !sv.special && sv.bond >= (G.flags.specialNext || 0)) return specialEvent();
+  if (sv.bond >= 70 && !sv.special && sv.bond >= (G.flags.specialNext || 0) && (typeof kishiConfessGate !== 'function' || kishiConfessGate())) return specialEvent();   // 岸波：地上の初めて3章の後（data_kishi2.js）
   if (typeof tiedReady === 'function' && tiedReady()) return tiedConfession();   // 原典に想い人のいる英霊：絆Lv10で、主人公から想いを告げる（data_tied.js）
   // 特別な関係になった後は、関係ごとのイベントが起きやすい（data_bond_events.js）
   const rev = relationEvent();

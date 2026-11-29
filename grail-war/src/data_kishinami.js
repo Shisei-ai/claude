@@ -26,7 +26,7 @@ BIRTHS.push({ id: 'kishinami', name: '月の王', weight: 0, magic: true, home: 
   origin: '', text: '月の聖杯戦争を勝ち抜き、ムーンセルの主となった。',
   stats: { mag: 38, phy: 38, int: 72, spi: 78, cha: 56, luk: 50 },
   growth: { int: 1.15, spi: 1.15, cha: 1.05, mag: 0.9 },
-  money: 6, circuits: [25, 35], wish: 'この世界線の結末を、見届けること',
+  money: 6, circuits: [25, 35], wish: 'この街の人々が、呪いのない明日を迎えられること',
   perk: '月の聖杯戦争の覇者。超高レベルの戦略眼を持つ（戦闘の補正が大きく、敵の次の手を必ず読む。対面を重ねるほど敵を解析する）。' });
 
 // ---- 月で契約した英霊たち（性別で変わる） ----
@@ -74,6 +74,16 @@ const KISHI_REUNION_SV = {
   bb: '「はーい、センパイ♪ 地上なんて退屈な場所に降りるなんて、BBちゃん心配で付いてきちゃいました！」',
   emiya: '「……やれやれ。月の王になっても、君の無茶は変わらないな、マスター。いいだろう、今度も私が君の剣だ」',
   gilgamesh: '「フン。月の王などと名乗りながら、地上の小競り合いに首を突っ込むか。……よい、我が見届けてやろう。お前の物語の続きをな」',
+};
+// 月の宮廷で、深見のことを打ち明けた時の言葉（まだ地上に降りる前）
+const KISHI_COURT = {
+  nero: '「深見？ ふむ、地上の小さな街か。……奏者がそこまで気に掛けるなら、余も見てみたい。共に行くなら、余を選ぶのだぞ？」',
+  tamamo: '「地上の聖杯戦争……ご主人様、まさか行くおつもりですか？ でしたら、お供はもちろん、この玉藻で！」',
+  altera: '「地上の街……。白野が行くなら、私も行きたい。月の外を、見てみたい」',
+  charlemagne: '「並行世界の街を救いに行く？ 何だそれ、最高にかっこいいじゃないか！ 俺も連れてけよ、マスター！」',
+  bb: '「地上ですかぁ？ センパイったら、また面倒ごとに首を突っ込んで。……ま、BBちゃんが見ててあげないと、心配ですけど」',
+  emiya: '「……やれやれ。月の王になっても、君は他人の世界の面倒まで見る気か。いいだろう、話を聞こう」',
+  gilgamesh: '「ほう、並行世界の小さな聖杯戦争か。……退屈しのぎにはなろう。我を連れていくなら、相応の見世物を用意せよ」',
 };
 const KISHI_MEMORY_BOND = 35;   // 月での記憶を持つ英霊の、最初の絆の上乗せ
 function kishiReunionLine(sv) { return KISHI_REUNION_SV[sv.id] ? fmt(KISHI_REUNION_SV[sv.id]) : reunionLine(sv); }
@@ -179,7 +189,7 @@ GROWTH_EVENTS_K[0].choices = KISHI_LINEUP.m.concat(KISHI_LINEUP.f).filter((x, i,
   label: () => `${SV_BY_ID[id].id === 'emiya' ? '無銘' : SV_BY_ID[id].short}と話す`, hint: 'この英霊との縁が深まる',
   cond: () => kishiLineup().includes(id),
   run: () => { G.flags.kishiBond = id; gain('cha', 3); gain('spi', 3);
-    return [`${id === 'emiya' ? '無銘' : SV_BY_ID[id].short}に、深見の世界線のことを打ち明けた。`, `<p class="quote">${fmt(KISHI_REUNION_SV[id] || '「……分かった」')}</p>`,
+    return [`${id === 'emiya' ? '無銘' : SV_BY_ID[id].short}に、深見の世界線のことを打ち明けた。`, `<p class="quote">${fmt(KISHI_COURT[id] || '「……分かった」')}</p>`,
       '（交渉+3 精神+3）', '<span class="note">地上でこの英霊を喚ぶと、さらに絆が深い状態で始まる。</span>']; },
 }));
 
@@ -300,6 +310,7 @@ function kishiMatrix(r) {
 }
 // エピローグ
 function kishiEpilogue(kind) {
-  if (!isKishi() || kind === 'dead') return '';
-  return `<p class="note">戦いが終わり、霊子の体が、少しずつ月へと還っていく。深見の世界線は、確かに一つの結末を迎えた。<br>月の玉座に戻った${kp()}を、英霊たちが迎える。遠く、宝石翁の愉快そうな笑い声が聞こえた気がした。<br>――月の王の観測は、まだ続いていく。</p>`;
+  if (!isKishi() || ['dead', 'sealed', 'saturated', 'together'].includes(kind)) return '';   // 受肉：月か地上かは、エピローグで二人が決める
+  const s = G.servant ? SV() : '英霊';
+  return `<p class="note">戦いが終わり、霊子の体が、少しずつ月へと還っていく。深見の世界線は、確かに一つの結末を迎えた。<br>月の玉座の前で、先に還った${s}が待っていた。宮廷の英霊たちも、地上の土産話をせがんで集まってくる。遠く、宝石翁の愉快そうな笑い声が聞こえた気がした。<br>――月の王の観測は、まだ続いていく。</p>`;
 }

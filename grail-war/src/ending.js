@@ -58,7 +58,8 @@ function victoryScene() {
   { const kg = kamiGrailChoice(); if (kg) choices.push(kg); }   // 聖杯を山へ還す（data_kami.js）   // 幼馴染の願い（data_friend.js）
   const mg = typeof mashGrailChoice === 'function' ? mashGrailChoice() : null;   // 藤丸のマシュ：受肉の代わりに「マシュと、日常へ帰る」（data_mash.js）
   if (mg) choices.push(mg);
-  else if (G.servant.special) choices.push({ label: `${sv.short}の受肉を願う`, hint: `「${RELATIONS[G.servant.special].name}」として共に生きる`, cls: 'primary', fn: () => ending('together') });
+  else if (G.servant.special) choices.push(isKishi() ? { label: `${sv.short}にも、地上で生きられる体を願う`, hint: `「${RELATIONS[G.servant.special].name}」として。月へ還らない道も選べるように`, cls: 'primary', fn: () => ending('together') }
+    : { label: `${sv.short}の受肉を願う`, hint: `「${RELATIONS[G.servant.special].name}」として共に生きる`, cls: 'primary', fn: () => ending('together') });
   if (G.flags.knowWish && !G.flags.grailTruth) choices.push({ label: `${sv.short}に聖杯を託す`, hint: `「${fmt(svWish(sv)).slice(0, 18)}…」`, fn: () => ending('servantWish') });
   choices.push({ label: `「${masterWish()}」を願う`, hint: 'マスターの願い', fn: () => ending(G.flags.grailTruth ? 'wishKnown' : isCursed() ? 'wish' : 'wishPure') });
   choices.push({ label: '何も願わない', fn: () => ending('none') });
@@ -168,7 +169,8 @@ function ending(kind) {
   ...(sv ? friendEndingTexts(sv) : {}), ...kamiEndingTexts(sv), ...(typeof skEndingTexts === 'function' ? skEndingTexts(sv) : {}), ...(typeof counterEndingTexts === 'function' ? counterEndingTexts(sv) : {}), ...(typeof mashEndingTexts === 'function' ? mashEndingTexts() : {}) }[kind]();
   if (G.flags.lastTalkDone === kind && sv) { const fw = `<p class="quote">${farewellLine(sv)}</p>`; E.text = E.text.filter(t => t !== fw); }   // 最後の言葉は、会話の中で交わした
   if (typeof mashEndAdjust === 'function') mashEndAdjust(kind, E);
-  if (typeof chaldeaEndAdjust === 'function') chaldeaEndAdjust(kind, E);   // 藤丸：管制室の様子（data_chaldea.js）   // 藤丸のマシュは消えない（data_mash.js）
+  if (typeof chaldeaEndAdjust === 'function') chaldeaEndAdjust(kind, E);
+  if (typeof kishiEndAdjust === 'function') kishiEndAdjust(kind, E);   // 岸波：英霊は消えず、月へ還る（data_kishi2.js）   // 藤丸：管制室の様子（data_chaldea.js）   // 藤丸のマシュは消えない（data_mash.js）
   // 世界そのものが呑まれる・消える結末では、その後の人々の一文は添えない（誰も、その春を迎えていないから）
   const noAfter = ['kamiTaken', 'kamiErased', 'skSleep', 'saturated', 'sealed', 'dead'].includes(kind);
   const ep = friendEpilogueText(kind);

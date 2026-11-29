@@ -134,7 +134,7 @@ function growthEvent() {
     }
     if (!ev) { const pool = GROWTH_EVENTS.filter(e => !e.fixed && !e.arc && age >= e.ages[0] && age <= e.ages[1] && ok(e)); if (pool.length) ev = pick(pool); }
   }
-  const after0 = () => (typeof mashGrowthCheck === 'function' ? mashGrowthCheck : f => f())(() => (typeof chaldeaGrowthCheck === 'function' ? chaldeaGrowthCheck : f => f())(() => friendCheck(() => mikoCheck(() => alignCheck(nextStage)))));   // 藤丸：マシュ（data_mash.js）とカルデア（data_chaldea.js）の場面   // 藤丸：8〜10月のマシュとの場面（data_mash.js）   // 節目の最後に、幼馴染との出来事（data_friend.js）と「心の天秤」（data_align.js）
+  const after0 = () => (typeof mashGrowthCheck === 'function' ? mashGrowthCheck : f => f())(() => (typeof chaldeaGrowthCheck === 'function' ? chaldeaGrowthCheck : f => f())(() => (typeof kishiGrowthCheck === 'function' ? kishiGrowthCheck : f => f())(() => friendCheck(() => mikoCheck(() => alignCheck(nextStage))))));   // 岸波：月の玉座の記憶（data_kishi2.js）   // 藤丸：マシュ（data_mash.js）とカルデア（data_chaldea.js）の場面   // 藤丸：8〜10月のマシュとの場面（data_mash.js）   // 節目の最後に、幼馴染との出来事（data_friend.js）と「心の天秤」（data_align.js）
   // 人生の転機の話が入った節目では、その頃の出来事をもう一つ見せる（一般の出来事が埋もれないように）。9〜14歳で1回、16歳で1回まで
   const slot = age >= 9 && age <= 14 ? 'mid' : age === 16 ? 'late' : null;
   const xs = (G.growth.extraAt = G.growth.extraAt || {});
