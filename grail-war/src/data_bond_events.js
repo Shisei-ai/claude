@@ -19,7 +19,15 @@ function svOwn(map) { const sv = servantOf(G); return (typeof isFuji === 'functi
 const SV_PAST = { mash: 'デミ・サーヴァントになる前', artoria_caster: '妖精國を旅していた頃', meltryllis: () => (isFuji() ? 'カルデアに来る前' : 'この時代に喚ばれる前'), oberon: '妖精國にいた頃' };
 function svPast() { const v = SV_PAST[sid3()]; return (typeof v === 'function' ? v() : v) || '生前'; }
 function sid3() { return G && G.servant ? G.servant.id : ''; }
-function PV(map) { const sv = servantOf(G); return fmt(svOwn(map) || map[sv.persona] || map.knight); }
+// 性格ごとの文章を選ぶ。ただし、性格の文章の話し方（丁寧語・タメ口など）が、その英霊の話し方と合わない時は、
+// 話し方の合う性格の文章を使う（例：性格は「自由」でも丁寧語で話す沖田総司 → 「温和」の文章）
+const PERSONA_REGS = { knight: ['polite'], king: ['regal'], warrior: ['rough', 'old'], cool: ['cool'], gentle: ['polite'], free: ['bright'], dark: ['rough', 'cool'], scholar: ['cool', 'polite'], berserker: ['mute'] };
+function pvKey(sv) {
+  const reg = voiceOf(sv).reg; const p = sv.persona;
+  if (!PERSONA_REGS[p] || PERSONA_REGS[p].includes(reg) || reg === 'mute') return p;
+  return { polite: ['free', 'gentle'].includes(p) ? 'gentle' : 'knight', regal: 'king', rough: 'warrior', old: 'warrior', cool: 'cool', bright: 'free' }[reg] || p;
+}
+function PV(map) { const sv = servantOf(G); return fmt(svOwn(map) || map[pvKey(sv)] || map[sv.persona] || map.knight); }
 // 話し方ごとの台詞（言葉を話さない英霊は地の文）
 function RV(map) {
   const reg = voiceOf(servantOf(G)).reg;

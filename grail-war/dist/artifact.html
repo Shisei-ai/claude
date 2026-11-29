@@ -1806,9 +1806,79 @@ const VOICE_DEF = {
   melt:      { reg: 'regal', fp: '私', sp: 'あなた', call: 'マスター', label: '高慢なプリマドンナ' },
   oberon:    { reg: 'cool', fp: '僕', sp: '君', call: 'マスター', label: '妖精王（王子様の仮面）' },
   berserker: { reg: 'mute', fp: '', sp: '', call: 'マスター', label: '狂化（言葉なし）' },
+  bright_polite: { reg: 'polite', fp: '私', sp: 'マスター', call: 'マスター', label: '明るい丁寧語' },
+  gentle_m:  { reg: 'cool', fp: '僕', sp: '君', call: 'マスター', label: '穏やか' },
+  stern:     { reg: 'polite', fp: '私', sp: 'あなた', call: 'マスター', label: '厳格な丁寧語' },
+  sly:       { reg: 'polite', fp: '私', sp: 'あなた', call: 'マスター', label: '慇懃な策士' },
+  rebel:     { reg: 'regal', fp: '私', sp: '君', call: 'マスター', label: '叛逆の闘士' },
+  scholar_p: { reg: 'polite', fp: '私', sp: 'あなた', call: 'マスター', label: '丁寧な学究' },
+  easy_polite: { reg: 'polite', fp: 'オレ', sp: 'アンタ', call: 'マスター', label: '砕けた丁寧語' },
 };
 
 const VOICES = {
+  scholar_p: {
+    low: ['「{call}、少しお時間をいただけますか。この街の書店に、興味深い本があったのです」', '「研究の合間に、こうしてお話しするのも悪くありませんね」', '「戦術のご相談でしたら、いつでもお付き合いしますよ」'],
+    mid: ['「{m}、{you}という人は、観察するほどに興味深い方です」', '「今日の語らいは実に有意義でした。感謝します」', '「この時代の知の豊かさには、驚かされてばかりです」'],
+    high: ['「{m}。{you}に出会えたことは、{I}の生涯で最も得難い発見です」', '「{I}の知識のすべてを、{you}のために使いましょう」', '「……この感情は、どんな書物にも書かれていませんでした」'],
+    special: '「{m}。学究として、言葉を尽くして申し上げます。{you}は、{I}にとって、ただのマスターではありません」',
+    farewell: '「ありがとうございました、{m}。{you}との日々は、{I}の最良の記録です」',
+    reunion: '「おや、{call}。再びお会いできるとは。……{you}の物語の続きを、また見せていただけますね」',
+    talk: ['「カルデアの書庫を覚えていますか。あの頃は、よく夜更けまで語り合いました」', '「日常はいかがですか。{you}なら、きっと退屈とは無縁でしょう」'],
+  },
+  easy_polite: {
+    low: ['「{call}、見回りなら任せといてくださいよ。こういうのは得意なんで」', '「この街、裏道が多くていいですね。隠れるにはもってこいだ」', '「難しいことは{you}に任せますよ。オレは、汚れ仕事担当ってことで」'],
+    mid: ['「{m}、アンタ、案外やるじゃないですか」', '「今日はまあ、悪くない一日でしたね」', '「{you}の淹れた茶、意外とイケますよ」'],
+    high: ['「{m}。……柄じゃないですけど、{you}のためなら、もうちょっと真面目にやりますよ」', '「{you}みたいなお人好しは、放っておけないんですよね」', '「何があっても、{I}は{you}の味方です。……ま、覚えといてください」'],
+    special: '「{m}。……茶化さずに言いますよ。{you}は、{I}にとって、ただのマスターじゃないです」',
+    farewell: '「じゃ、元気で、{m}。……アンタなら大丈夫ですよ」',
+    reunion: '「おや、{call}じゃないですか。また{you}と組めるとはね。……ま、よろしく頼みますよ」',
+    talk: ['「カルデアの厨房、覚えてます？ あそこは賑やかでしたね」', '「日常はどうです？ 無茶してないでしょうね」'],
+  },
+  bright_polite: {
+    low: ['「{call}、今日はどこへ行きましょうか？ 案内はお任せください！」', '「戦いの合間にも、楽しいことは見つけておかないと損ですよ？」', '「何か面白いことはありませんか？ {I}、退屈なのはちょっと苦手なんです」'],
+    mid: ['「{m}と一緒にいると、毎日が楽しいです！」', '「今日もいい一日でしたね。明日はどこへ行きます？」', '「えへへ、{m}の隣は、なんだか調子がいいんですよ」'],
+    high: ['「{m}。……少しだけ、真面目なお話をしてもいいですか。{you}に会えて、本当に良かったです」', '「ずっとこうしていられたらいいのに。……なんて、言ってみたりして」', '「何があっても、{I}は{you}の味方です。覚えておいてくださいね」'],
+    special: '「{m}。今だけは、ふざけずに言わせてください。{you}は、{I}にとって、ただのマスターじゃありません」',
+    farewell: '「また会いましょうね、{m}！ ……きっと、きっとですよ！」',
+    reunion: '「えっ、{call}！？ お久しぶりです！ 日常ってどんな感じですか？ あとで全部聞かせてくださいね！」',
+    talk: ['「あの頃の皆さん、元気にしているでしょうか。{call}は会ったりしてます？」', '「日常って楽しいですか？ 今度、案内してくださいね！」'],
+  },
+  gentle_m: {
+    low: ['「やあ、{call}。いい天気だね。少し散歩でもどうだい？」', '「この街は面白いね。歩いているだけで、いろんな発見がある」', '「急がなくていいさ。{you}の判断を待つよ」'],
+    mid: ['「{m}、{you}と話していると、肩の力が抜けるよ」', '「今日は楽しかったね。こういう日も、たまにはいい」', '「{you}の淹れてくれたお茶、なかなか美味しいね」'],
+    high: ['「{m}。{you}に喚ばれて、本当に良かったと思っているよ」', '「戦いが終わっても、こうして話せたらいいのにね」', '「何があっても、{I}は{you}の味方だ。それだけは覚えておいて」'],
+    special: '「{m}。……柄にもないことを言うけど、聞いてくれるかい。{you}は、{I}にとって、ただのマスターじゃないんだ」',
+    farewell: '「楽しかったよ、{m}。……元気でね。{you}なら、きっと大丈夫だ」',
+    reunion: '「やあ、{call}。久しぶりだね。……また{you}と一緒に戦えるなんて、嬉しいよ」',
+    talk: ['「あの旅のこと、今でも時々思い出すよ。{call}は？」', '「日常はどうだい？ {you}が笑っていられるなら、それが一番だ」'],
+  },
+  stern: {
+    low: ['「{call}、睡眠と食事は足りていますか。不摂生は認めません」', '「この街の衛生状態は、おおむね良好です。……ですが、油断はできません」', '「無駄口は結構です。必要なことだけ伝えてください」'],
+    mid: ['「{m}、顔色が良くなりましたね。よろしい」', '「今日の行動は、合理的でした。評価します」', '「{you}の手当ては、まだ雑です。……ですが、上達しています」'],
+    high: ['「{m}。{you}を守ることは、{I}の務めです。たとえ{you}自身が拒んでも」', '「{I}は、{you}を必ず生かします。それが{I}の誓いです」', '「……{you}と過ごす時間は、悪くありません。治療の妨げにならない限りは」'],
+    special: '「{m}。率直に申し上げます。{you}は、{I}にとって、ただの患者でもマスターでもありません」',
+    farewell: '「どうか、健やかに。{m}、それが{I}の最後の指示です」',
+    reunion: '「……{call}。健康状態を確認します。――よろしい。また、{you}の戦いに同行します」',
+    talk: ['「カルデアの医務室を覚えていますか。あの頃の{you}は、よく無茶をしました」', '「日常は健康的ですか。睡眠は。食事は。……答えなさい」'],
+  },
+  sly: {
+    low: ['「おや、{call}。何かお困りごとでも？ ……ふふ、お手伝いいたしましょうとも」', '「この街の夜は、実に味わい深い。影が多いのは良いことです」', '「策は{I}にお任せを。……いえいえ、悪いようにはいたしませんとも」'],
+    mid: ['「{m}、{you}は実に面白い方ですねえ」', '「今日の首尾は上々。……おや、そう警戒なさらずとも」', '「{you}のそばは、存外居心地がよろしい。不思議なこともあるものです」'],
+    high: ['「{m}。……{I}がこのような気持ちになるとは。いやはや、困ったものです」', '「{you}のためならば、この身の企みのいくつかを捨ててもよろしい」', '「どうか{I}を、最後までお傍に置いてください。……本心ですとも」'],
+    special: '「{m}。冗談でも策略でもなく、申し上げます。{you}は、{I}にとって、ただのマスターではございません」',
+    farewell: '「名残惜しいですねえ、{m}。……どうか、お元気で。これは本心ですとも」',
+    reunion: '「おや、おや。{call}ではありませんか。再びお仕えできるとは、光栄の至り」',
+    talk: ['「カルデアでの日々……ふふ、あれはあれで、愉快なものでした」', '「日常とやらに、退屈してはおりませんか？ 何か、面白いことでもいたしましょうか」'],
+  },
+  rebel: {
+    low: ['「おお、{call}！ 今日も圧制に抗う良き日だ！」', '「この街にも、きっと圧制者が潜んでいる。さあ、見回りに行こう！」', '「休息？ よかろう。叛逆の前には、腹ごしらえも必要だ」'],
+    mid: ['「{m}、{you}の笑顔は、圧制に屈しない者の顔だ」', '「今日の戦いは素晴らしかった！ この傷の痛みすら愛おしい！」', '「{you}と共に歩む道は、叛逆の道だ。実に愉快だ！」'],
+    high: ['「{m}。{you}は{I}の、誇り高き同志だ」', '「たとえこの身が砕けようとも、{you}を圧制から守り抜こう」', '「{you}の自由こそ、{I}の叛逆の答えなのかもしれない」'],
+    special: '「{m}。……今だけは、叛逆の言葉ではなく、ただの言葉で語ろう。{you}は、{I}にとって特別な同志だ」',
+    farewell: '「さらばだ、{m}！ {you}が自由である限り、叛逆の炎は消えぬ！」',
+    reunion: '「おお、{call}！ 再び{you}と共に、圧制に抗えるとは！」',
+    talk: ['「あの旅は、叛逆の連続だった。素晴らしい日々だったな！」', '「日常に圧制者はいないか？ いれば、すぐに{I}を呼ぶがいい」'],
+  },
   knight: {
     low: ['「{call}、休息も戦いの内です。……ですが、{I}は得物の手入れをしている方が落ち着きます」', '「この街の地形は把握しておくべきでしょう。案内をお願いできますか」', '「{you}の判断を信じます。それが、今の{I}の務めですから」'],
     mid: ['「{m}、{you}は不思議な方です。生前に仕えた方々とは、まるで違う」', '「今日の手合わせ、悪くありませんでした。{you}は確かに強くなっています」', '「……こうして穏やかな時間を過ごすのは、いつ以来でしょうか」'],
@@ -2042,42 +2112,43 @@ const SAY = {
 const PERSONA_VOICE = { knight: 'knight', king: 'king', warrior: 'bro', cool: 'cool_m', gentle: 'lady', free: 'cheer', dark: 'dark', scholar: 'scholar', berserker: 'berserker' };
 const VOICE_OF = {
   // セイバー
+  okita: ['bright_polite', '沖田さん', 'マスター'],
   nero: ['king', '余', 'そなた'], siegfried: ['cool_m', '俺', '君'], mordred: ['bro', 'オレ', 'お前'], deon: ['knight', '私', 'あなた'],
   rama: ['cool_m', '余', 'そなた'], munenori: ['elder', 'それがし', 'お主'], tsuna: ['cool_m', '俺', 'お前'], artoria_alter: ['king', '私', '貴様'],
-  charlemagne: ['cheer', '俺', 'マスター'], muramasa: ['elder', '儂', 'お前さん'], saito: ['bro', '僕', 'マスター'],
+  charlemagne: ['cheer', '俺', 'マスター'], muramasa: ['elder', '儂', 'お前さん'], saito: ['gentle_m', '僕', 'マスター'],
   // アーチャー
-  gilgamesh: ['king', '我', 'お前'], atalante: ['cool_m', '私', '汝'], robin: ['bro', 'オレ', 'アンタ'], nobunaga: ['elder', 'ワシ', 'お主'],
+  gilgamesh: ['king', '我', 'お前'], atalante: ['cool_m', '私', '汝'], robin: ['easy_polite', 'オレ', 'アンタ'], nobunaga: ['elder', 'ワシ', 'お主'],
   arash: ['bro', '俺', 'マスター'], euryale: ['queen', '私', 'あなた'], arjuna: ['knight', '私', 'マスター'], napoleon: ['king', '余', 'マスター'],
-  ishtar: ['queen', '私', 'あなた'], tomoe: ['knight', '私', '主殿', '主殿'], billy: ['cool_m', '僕', 'マスター'], chiron: ['knight', '私', 'マスター'],
+  ishtar: ['queen', '私', 'あなた'], tomoe: ['knight', '私', '主殿', '主殿'], billy: ['gentle_m', '僕', 'マスター'], chiron: ['knight', '私', 'マスター'],
   tawara: ['bro', '俺', 'マスター'],
   // ランサー
   cuchulainn: ['bro', 'オレ', 'アンタ'], scathach: ['cool_m', '私', 'お前'], karna: ['cool_m', 'オレ', 'お前'], leonidas: ['knight', '私', 'マスター'],
   elizabeth: ['queen', 'アタシ', 'アンタ', '子イヌ'], hector: ['bro', 'おじさん', 'マスター'], inshun: ['cool_m', '拙僧', 'マスター'], shobun: ['elder', '儂', 'お主'],
-  romulus: ['king', '私', '我が子'], vlad_lancer: ['king', '余', 'マスター'], kagetora: ['cheer', '私', 'マスター'], finn: ['cool_m', '私', 'マスター'],
+  romulus: ['king', '私', '我が子'], vlad_lancer: ['king', '余', 'マスター'], kagetora: ['bright_polite', '私', 'マスター'], finn: ['cool_m', '私', 'マスター'],
   // ライダー
   medusa: ['lady', '私', 'マスター'], iskandar: ['king', '余', 'お前'], astolfo: ['cheer', 'ボク', 'キミ'], ushiwakamaru: ['knight', '私', '主殿', '主殿'],
   drake: ['bro', 'アタシ', 'アンタ'], achilles: ['bro', '俺', 'マスター'], ozymandias: ['king', '余', '貴様'], teach: ['bro', '拙者', 'マスター氏'],
-  columbus: ['bro', '俺', 'マスター'], medb: ['queen', '私', 'あなた'], boudica: ['cheer', '私', 'マスター'], taikobo: ['scholar', '僕', '君'],
-  ryoma: ['cool_m', '僕', '君', 'マスター'], nemo: ['cool_m', '僕', '君'],
+  columbus: ['bro', '俺', 'マスター'], medb: ['queen', '私', 'あなた'], boudica: ['cheer', '私', 'マスター'], taikobo: ['gentle_m', '僕', '君'],
+  ryoma: ['gentle_m', '僕', '君', 'マスター'], nemo: ['cool_m', '僕', '君'],
   // キャスター
-  medea: ['queen', '私', 'あなた'], gilles: ['dark', '私', '我が主', '我が主'], tamamo: ['lady', '私', 'ご主人様', 'ご主人様'], merlin: ['scholar', '私', 'キミ'],
-  andersen: ['scholar', '俺', 'お前'], cu_caster: ['bro', 'オレ', 'アンタ'], shakespeare: ['scholar', '吾輩', 'マスター'], nursery: ['child', 'わたし', 'マスター'],
-  blavatsky: ['cheer', '私', 'マスター'], paracelsus: ['scholar', '私', 'あなた'], skadi: ['queen', '私', 'そなた'], mozart: ['cheer', '僕', 'マスター'],
-  artoria_caster: ['castoria', 'わたし', 'マスター'], davinci: ['scholar', '私', '君'],
+  medea: ['queen', '私', 'あなた'], gilles: ['sly', '私', '我が主', '我が主'], tamamo: ['lady', '私', 'ご主人様', 'ご主人様'], merlin: ['gentle_m', '私', 'キミ'],
+  andersen: ['scholar', '俺', 'お前'], cu_caster: ['bro', 'オレ', 'アンタ'], shakespeare: ['scholar_p', '吾輩', 'マスター'], nursery: ['child', 'わたし', 'マスター'],
+  blavatsky: ['cheer', '私', 'マスター'], paracelsus: ['scholar_p', '私', 'あなた'], skadi: ['queen', '私', 'そなた'], mozart: ['cheer', '僕', 'マスター'],
+  artoria_caster: ['castoria', 'わたし', 'マスター'], davinci: ['cheer', '私', '君'],
   // アサシン
   kojiro: ['cool_m', '私', 'マスター'], hassan: ['knight', '私', '魔術師殿', '魔術師殿'], jack: ['child', 'わたしたち', 'おかあさん', 'おかあさん'],
   jingke: ['cool_m', '私', 'お前'], shiki: ['cool_m', 'オレ', 'お前'], serenity: ['lady', 'わたし', 'マスター'], hundred: ['knight', '我ら', '主殿', '主殿'],
   shuten: ['lady', 'うち', '旦那はん', '旦那はん'], kotaro: ['knight', '私', '主殿', '主殿'], danzo: ['knight', '段蔵', 'マスター'], izo: ['elder', 'わし', 'マスター'],
   yan_qing: ['bro', '俺', '主'], wu_zetian: ['king', '朕', 'お前'],
   // バーサーカー（会話ができる者）
-  kintoki: ['bro', 'オレ', '大将', '大将'], spartacus: ['king', '私', '君', '同志'], kiyohime: ['lady', 'わたくし', 'ますたぁ', 'ますたぁ'], tamamo_cat: ['cheer', 'キャット', 'ご主人', 'ご主人'],
+  kintoki: ['bro', 'オレ', '大将', '大将'], spartacus: ['rebel', '私', '君', '同志'], kiyohime: ['lady', 'わたくし', 'ますたぁ', 'ますたぁ'], tamamo_cat: ['cheer', 'キャット', 'ご主人', 'ご主人'],
   beowulf: ['bro', '俺', 'マスター'], vlad_berserker: ['dark', '余', 'お前'], ibaraki: ['child', '吾', '汝'], raikou: ['lady', '母', 'あなた'],
-  hijikata: ['bro', '俺', 'お前'], nightingale: ['cool_m', '私', 'あなた'], penthesilea: ['cool_m', '私', 'お前'],
+  hijikata: ['bro', '俺', 'お前'], nightingale: ['stern', '私', 'あなた'], penthesilea: ['cool_m', '私', 'お前'],
   // エクストラクラス
   jeanne: ['knight', '私', 'マスター'], jalter: ['dark_f', '私', 'アンタ'], edmond: ['dark', '俺', 'お前'], amakusa: ['knight', '私', 'マスター'],
   holmes: ['scholar', '私', '君'], gorgon: ['dark_f', '私', 'お前'], salieri: ['dark', '我', 'お前'], meltryllis: ['melt', '私', 'あなた'],
-  passionlip: ['lady', '私', 'マスター'], okita_alter: ['cool_f', '私', 'マスター'], doman: ['dark', '拙僧', 'マスター殿', 'マスター殿'],
-  bb: ['cheer', 'BBちゃん', 'センパイ', 'センパイ'], abigail: ['child', 'わたし', 'マスター'], hokusai: ['cheer', 'おれ', 'マスター'],
+  passionlip: ['lady', '私', 'マスター'], okita_alter: ['cool_f', '私', 'マスター'], doman: ['sly', '拙僧', 'マスター殿', 'マスター殿'],
+  bb: ['bright_polite', 'BBちゃん', 'センパイ', 'センパイ'], abigail: ['child', 'わたし', 'マスター'], hokusai: ['cheer', 'おれ', 'マスター'],
   mash: ['mash', 'わたし', '先輩', '先輩'], carmilla: ['dark_f', '私', 'あなた'], sanzang: ['cheer', '私', '弟子', '弟子'], oberon: ['oberon', '僕', '君'],
 };
 
@@ -5188,7 +5259,15 @@ function svOwn(map) { const sv = servantOf(G); return (typeof isFuji === 'functi
 const SV_PAST = { mash: 'デミ・サーヴァントになる前', artoria_caster: '妖精國を旅していた頃', meltryllis: () => (isFuji() ? 'カルデアに来る前' : 'この時代に喚ばれる前'), oberon: '妖精國にいた頃' };
 function svPast() { const v = SV_PAST[sid3()]; return (typeof v === 'function' ? v() : v) || '生前'; }
 function sid3() { return G && G.servant ? G.servant.id : ''; }
-function PV(map) { const sv = servantOf(G); return fmt(svOwn(map) || map[sv.persona] || map.knight); }
+// 性格ごとの文章を選ぶ。ただし、性格の文章の話し方（丁寧語・タメ口など）が、その英霊の話し方と合わない時は、
+// 話し方の合う性格の文章を使う（例：性格は「自由」でも丁寧語で話す沖田総司 → 「温和」の文章）
+const PERSONA_REGS = { knight: ['polite'], king: ['regal'], warrior: ['rough', 'old'], cool: ['cool'], gentle: ['polite'], free: ['bright'], dark: ['rough', 'cool'], scholar: ['cool', 'polite'], berserker: ['mute'] };
+function pvKey(sv) {
+  const reg = voiceOf(sv).reg; const p = sv.persona;
+  if (!PERSONA_REGS[p] || PERSONA_REGS[p].includes(reg) || reg === 'mute') return p;
+  return { polite: ['free', 'gentle'].includes(p) ? 'gentle' : 'knight', regal: 'king', rough: 'warrior', old: 'warrior', cool: 'cool', bright: 'free' }[reg] || p;
+}
+function PV(map) { const sv = servantOf(G); return fmt(svOwn(map) || map[pvKey(sv)] || map[sv.persona] || map.knight); }
 // 話し方ごとの台詞（言葉を話さない英霊は地の文）
 function RV(map) {
   const reg = voiceOf(servantOf(G)).reg;
