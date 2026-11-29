@@ -492,7 +492,9 @@ function doSummon(catalystId, opt = {}) {
   if (!sv) {
     const a = alignLabel().split('・');
     const taken = new Set(G.rivals.map(r => r.servantId));
-    sv = wpick(SERVANTS.filter(s => !taken.has(s.id) && summonable(s) && s !== failed), s => {
+    // 召喚前から7陣営が揃っている時（巻き込まれ）：物語の相手・幼馴染の陣営と同じクラスは応えない（その陣営は消せないので、クラスが被ってしまう）
+    const keepCls = new Set(G.rivals.length > 6 ? G.rivals.filter(r => r === G.storyRival || r.friend).map(r => r.cls) : []);
+    sv = wpick(SERVANTS.filter(s => !taken.has(s.id) && summonable(s) && s !== failed && !keepCls.has(s.cls)), s => {
       const [o, m] = s.align.split('・');
       // 属性が似ているほど応えやすい（方針・性格の両方が同じなら、とても応えやすい）
       let w = 1;
@@ -604,7 +606,12 @@ function fitRivalsToServant(sv) {
   if (dup) { const alt = SERVANTS.filter(s => s.cls === dup.cls && s.id !== sv.id && !G.rivals.some(r => r.servantId === s.id)); if (alt.length) dup.servantId = pick(alt).id; }
   if (G.rivals.length <= 6) return;
   const keep = r => r === G.storyRival || r.friend;
-  const victim = G.rivals.find(r => r.cls === sv.cls && !keep(r)) || G.rivals.find(r => !keep(r));
+  const same = G.rivals.find(r => r.cls === sv.cls);
+  let victim = same && !keep(same) ? same : G.rivals.find(r => !keep(r));
+  // 同じクラスの陣営が消せない陣営（物語の相手・幼馴染）だった時：消える陣営とクラス・英霊を入れ替えて、クラスが被らないようにする
+  if (same && keep(same) && victim) {
+    for (const k of ['cls', 'servantId', 'hp', 'hpMax']) [same[k], victim[k]] = [victim[k], same[k]];
+  }
   G.rivals.splice(G.rivals.indexOf(victim), 1);
 }
 

@@ -277,25 +277,25 @@ function lastTalkEligible(kind) { return LAST_TALK_KINDS.includes(kind) && !!G.s
 function lastTalk(kind, then) {
   const k = G.servant.special; const L = myLaw(), Gd = myGood();
   const choices = [
-    { label: '「ありがとう。君がいてくれて、よかった」', reply: () => [meSay('ありがとう。君がいてくれて、よかった'), vl(LAST.rep.thanks)] },
-    { label: '「……行かないで」', reply: () => [meSay('……行かないで'), vl(LAST.rep.stay)] },
+    { label: '「ありがとう。君がいてくれて、よかった」', reply: () => [meSay('ありがとう。君がいてくれて、よかった'), lv('thanks', LAST.rep.thanks)] },
+    { label: '「……行かないで」', reply: () => [meSay('……行かないで'), lv('stay', LAST.rep.stay)] },
   ];
   if (L === 'law' || Gd === 'good') choices.push({ label: Gd === 'good' ? '「君が守ったものを、今度は自分が守っていく」' : '「君に恥じない生き方をする。約束だ」', hint: `${Gd === 'good' ? '善' : '秩序'}の言葉`,
-    reply: () => [meSay(Gd === 'good' ? '君が守ったものを、今度は自分が守っていく' : '君に恥じない生き方をする。約束だ'), vl(LAST.rep.promise)] });
-  if (L === 'chaos') choices.push({ label: '「さよならは言わない。また、どこかで会おう」', hint: '混沌の言葉', reply: () => [meSay('さよならは言わない。また、どこかで会おう'), vl(LAST.rep.again)] });
-  if (Gd === 'evil') choices.push({ label: '「……勝手にいなくなるな。命令だ」', hint: '悪の言葉', reply: () => [meSay('……勝手にいなくなるな。命令だ'), vl(LAST.rep.order)] });
+    reply: () => [meSay(Gd === 'good' ? '君が守ったものを、今度は自分が守っていく' : '君に恥じない生き方をする。約束だ'), lv('promise', LAST.rep.promise)] });
+  if (L === 'chaos') choices.push({ label: '「さよならは言わない。また、どこかで会おう」', hint: '混沌の言葉', reply: () => [meSay('さよならは言わない。また、どこかで会おう'), lv('again', LAST.rep.again)] });
+  if (Gd === 'evil') choices.push({ label: '「……勝手にいなくなるな。命令だ」', hint: '悪の言葉', reply: () => [meSay('……勝手にいなくなるな。命令だ'), lv('order', LAST.rep.order)] });
   if (k) choices.push({ label: { lover: `「${gw('好きだ', '好き', '好きだよ')}。これからも、ずっと」`, partner: '「最高の相棒だった」', oath: '「君は、最高の英霊だった」', family: '「……いってらっしゃい」' }[k], hint: `「${RELATIONS[k].name}」として`, cls: 'primary',
-    reply: () => [meSay({ lover: `${gw('好きだ', '好き', '好きだよ')}。これからも、ずっと`, partner: '最高の相棒だった', oath: '君は、最高の英霊だった', family: '……いってらっしゃい' }[k]), vl(LAST.rep[k])] });
+    reply: () => [meSay({ lover: `${gw('好きだ', '好き', '好きだよ')}。これからも、ずっと`, partner: '最高の相棒だった', oath: '君は、最高の英霊だった', family: '……いってらっしゃい' }[k]), lv(k, LAST.rep[k])] });
   // 思い出：英霊の方から、この冬で一番覚えていることを問う
   const mem = [
-    { label: '「最初に会った、召喚の夜のこと」', reply: () => [meSay('最初に会った、召喚の夜のこと'), vl(LAST.mem.summon)] },
-    { label: () => `「${SV()}と、街を歩いた日のこと」`, reply: () => [meSay('街を、一緒に歩いた日のこと'), vl(LAST.mem.daily)] },
+    { label: '「最初に会った、召喚の夜のこと」', reply: () => [meSay('最初に会った、召喚の夜のこと'), lv('summon', LAST.mem.summon)] },
+    { label: () => `「${SV()}と、街を歩いた日のこと」`, reply: () => [meSay('街を、一緒に歩いた日のこと'), lv('daily', LAST.mem.daily)] },
   ];
-  if (k) mem.push({ label: '「あの月の夜のこと」', hint: `「${RELATIONS[k].name}」になった夜`, cls: 'primary', reply: () => [meSay('あの月の夜のこと'), vl(LAST.mem.moon)] });
-  if (G.flags.resolve) mem.push({ label: '「決戦前夜の、屋根の上のこと」', reply: () => [meSay('決戦前夜の、屋根の上のこと'), vl(LAST.mem.eve)] });
+  if (k) mem.push({ label: '「あの月の夜のこと」', hint: `「${RELATIONS[k].name}」になった夜`, cls: 'primary', reply: () => [meSay('あの月の夜のこと'), lv('moon', LAST.mem.moon)] });
+  if (G.flags.resolve) mem.push({ label: '「決戦前夜の、屋根の上のこと」', reply: () => [meSay('決戦前夜の、屋根の上のこと'), lv('eve', LAST.mem.eve)] });
   dialog({ title: '最後の会話', sub: 'FAREWELL', then, last: '結末へ', steps: [
-    { text: () => [`<p>${lastTalkLead(kind)}</p>`, vl(LAST.open)], choices },
-    { text: () => [vl(LAST.ask)], choices: mem },
+    { text: () => [`<p>${lastTalkLead(kind)}</p>`, lv('open', LAST.open)], choices },
+    { text: () => [lv('ask', LAST.ask)], choices: mem },
     { next: '結末へ', text: () => [`<p>${lastTouch()}</p>`, svSay(farewellLine()), kind === 'kamiFray' ? `<p>${SV()}は、要石に手を当てた。霊基が、光の楔になって、霊脈の奥へ沈んでいく。<br>空の亀裂が、ゆっくりと閉じていった。</p>` : `<p>光が、朝の空へ溶けていった。<br>右手の甲に残った痣だけが、まだ、ほんのりと温かかった。</p>`] },
   ] });
 }

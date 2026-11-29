@@ -165,7 +165,10 @@ function caughtPrologue(reluctant) {
 function caughtNight(how) {
   G.slot = 1;
   setupRivals();   // この時点で他の陣営はすでに動いている
-  const r = G.storyRival = G.rivals.filter(x => !x.friend).reduce((a, b) => a.aggr >= b.aggr ? a : b);
+  // 襲ってくる陣営は、持っている触媒の英霊と同じクラスにはしない（召喚した英霊とクラスが被らないように）
+  const catCls = G.catalysts.length && SV_BY_ID[G.catalysts[0]] ? SV_BY_ID[G.catalysts[0]].cls : null;
+  const cand = G.rivals.filter(x => !x.friend && x.cls !== catCls);
+  const r = G.storyRival = (cand.length ? cand : G.rivals.filter(x => !x.friend)).reduce((a, b) => a.aggr >= b.aggr ? a : b);
   r.intel = 1;
   const intro = {
     friend: `${G.friend ? friendName() : '友達'}と別れた後、近道しようと城跡公園を横切った。`,
