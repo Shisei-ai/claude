@@ -310,7 +310,7 @@ document.addEventListener('click', e => {
     else m.name = name.slice(0, 16);
     render(); return;
   }
-  if (t.dataset.skill !== undefined && B) { const i = +t.dataset.skill; B.skill = i < 0 ? null : i; battleScene(); return; }
+  if (t.dataset.skill !== undefined && B) { const i = +t.dataset.skill; B.skill = i < 0 || B.skill === i ? null : i; battleScene(); return; }
   if (t.dataset.mact) { if (B) { B.mact = t.dataset.mact; battleScene(); } return; }
   if (t.dataset.pickcls) { pickServantScene(t.dataset.pickcls); return; }
   if (t.dataset.tab) { TAB = t.dataset.tab; if (SCENE) SCENE.confirmReset = false; render(); return; }

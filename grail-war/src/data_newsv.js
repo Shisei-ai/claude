@@ -47,14 +47,14 @@ Object.assign(NP_DATA, {
   shikotei:     '支援|75|evade=1 atk=15 crit=20|統一された天下を顕現させる。そこでは、朕の定めた法が、すべてを律する',
 });
 Object.assign(SKILL_DATA, {
-  sigurd: '対魔力A,騎乗A,神性B|原初のルーン（戦士）:B:crit,竜種改造:EX:str,叡智の結晶:EX:np',
-  david: '対魔力A,単独行動A|巨いなる傲岸への警鐘:A+:charge,治癒の竪琴:B:cleanse,カリスマ:B:atk',
-  ereshkigal: '対魔力D,陣地作成A+,女神の神核B|秘められた大王冠:A+:evade,魔力放出（檻）:A+:str,冥界の護り:EX:def',
-  quetzalcoatl: '対魔力A,騎乗EX,女神の神核EX|太陽のカリスマ:EX:atk,善神の智慧:EX:guts,自由なる闘争:EX:crit',
-  nitocris: '陣地作成A,道具作成B+,神性B|冥府神の御業:A+:mag,高速神言:B:charge,天空神の寵愛:B:guts',
-  stheno: '気配遮断A+,対魔力A,女神の神核EX|吸血:C:drain,銀の鈴が如き:A+:charm,女神のきまぐれ:A:atk',
-  asterios: '狂化B|怪力:A:atk,猛る雷光:EX:str,深淵のラブリュス:C:crit',
-  shikotei: '対魔力B+,真名看破B|書は焚すべし:A:drain,儒は坑すべし:A:charm,永世帝位:EX:cleanse',
+  sigurd: '対魔力A,騎乗A,神性B|原初のルーン（戦士）:B:crit,竜種改造:EX:str+guts,叡智の結晶:EX:np+charge',
+  david: '対魔力A,単独行動A|巨いなる傲岸への警鐘:A+:charge+str,治癒の竪琴:B:cleanse+evade,カリスマ:B:atk',
+  ereshkigal: '対魔力D,陣地作成A+,女神の神核B|秘められた大王冠:A+:evade,魔力放出（檻）:A+:str+charge,冥界の護り:EX:def+charge',
+  quetzalcoatl: '対魔力A,騎乗EX,女神の神核EX|太陽のカリスマ:EX:atk,善神の智慧:EX:guts+str,自由なる闘争:EX:crit+charge',
+  nitocris: '陣地作成A,道具作成B+,神性B|冥府神の御業:A+:mag+heal,高速神言:B:charge,天空神の寵愛:B:guts+cleanse',
+  stheno: '気配遮断A+,対魔力A,女神の神核EX|吸血:C:drain+charge,銀の鈴が如き:A+:charm+agi,女神のきまぐれ:A:atk',
+  asterios: '狂化B|怪力:A:atk,猛る雷光:EX:str+def,深淵のラブリュス:C:crit+str',
+  shikotei: '対魔力B+,真名看破B|書は焚すべし:A:drain+expose,儒は坑すべし:A:charm+atk,永世帝位:EX:cleanse+charge',
 });
 Object.assign(VOICE_OF, {
   sigurd: ['cool_m', '当方', 'マスター', 'マスター'], david: ['cheer', '僕', '君', 'マスター'], ereshkigal: ['queen', '私', 'あなた', 'マスター'],

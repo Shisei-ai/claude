@@ -70,6 +70,8 @@ const GLOSSARY = [
     ['看破', '敵の次の手を確実に読み、次の攻撃の判定が上がる。'],
     ['対マスター', '3手番、「敵マスターを狙う」が成功しやすくなる。'],
     ['使い方', '保有スキルは1回の戦闘で各1回まで。行動（白兵戦・宝具など）と一緒に使い、その手番から効果が出る。ランクが高いほど強い。'],
+    ['効果が2つあるスキル', '一つのスキルに効果は2つまで。2つ目の効果は、1つ目の6割の強さ。札の色は、金＝自分を強める、緑＝守る・癒やす、赤＝敵に働く。'],
+    ['選び方', 'スキルのカードを押すと、下に効果の説明が出る。もう一度押すと取り消し。'],
   ]],
   ['クラススキル（常に働く）', [
     ['対魔力', '敵の魔術戦の判定を下げ、弱体・行動封じ・宝具封じを確率で防ぐ。'],
@@ -96,18 +98,20 @@ function glossaryHTML(open) {
 const FX_LABEL = {
   str: v => [`白兵+${v}`, 'up'], agi: v => [`機動+${v}`, 'up'], mag: v => [`魔術+${v}`, 'up'], atk: v => [`攻撃+${v}`, 'up'],
   np: v => [`宝具+${v}`, 'up'], def: v => [`被ダメ-${v}`, 'up'], crit: v => [`会心+${v}%`, 'up'], pierce: v => [`貫通+${v}`, 'up'],
-  master: v => [`対マスター+${v}`, 'up'], regen: v => [`再生+${v}`, 'up'],
+  master: v => [`対マスター+${v}`, 'up'], regen: v => [`再生+${v}`, 'up'], sure: () => ['必中', 'up'],
 };
 const FX_LABEL_FOE = { debuff: v => [`判定-${v}`, 'down'], expose: v => [`被ダメ+${v}`, 'down'], dot: v => [`継続ダメ${v}`, 'down'] };
 const FX_WORDS = {
   str: '白兵戦の判定+', agi: '機動戦の判定+', mag: '魔術戦の判定+', atk: 'すべての攻撃の判定+', np: '宝具の判定+', def: '受けるダメージ-',
-  crit: '会心率+', pierce: '防御を貫く攻撃+', master: '敵マスター狙い+', regen: '毎手番HP+', debuff: 'すべての判定-', expose: '受けるダメージ+', dot: '毎手番ダメージ',
+  crit: '会心率+', pierce: '防御を貫く攻撃+', master: '敵マスター狙い+', regen: '毎手番HP+', sure: '攻撃が必ず当たる', debuff: 'すべての判定-', expose: '受けるダメージ+', dot: '毎手番ダメージ',
 };
 function activeFx(side) {
   if (!B || !B.buf) return [];
   const foe = side === 'me' ? 'en' : 'me'; const out = [];
-  for (const b of B.buf[side]) if (FX_LABEL[b.code]) { const [t, k] = FX_LABEL[b.code](b.v); out.push({ t, k, turns: b.turns, words: `${FX_WORDS[b.code]}${b.code === 'crit' ? b.v + '%' : b.v}`, np: b.np }); }
-  for (const b of B.buf[foe]) if (FX_LABEL_FOE[b.code]) { const [t, k] = FX_LABEL_FOE[b.code](b.v); out.push({ t, k, turns: b.turns, words: `${FX_WORDS[b.code]}${b.code === 'dot' ? ` ${b.v}` : b.v}`, np: b.np }); }
+  // 同じ種類の効果は1枚にまとめる（値は合計、残りの手番は長いほう）
+  const merge = list => { const m = {}; for (const b of list) { const x = m[b.code] || (m[b.code] = { code: b.code, v: 0, turns: 0, np: false }); x.v += b.v; x.turns = Math.max(x.turns, b.turns); x.np = x.np || b.np; } return Object.values(m); };
+  for (const b of merge(B.buf[side])) if (FX_LABEL[b.code]) { const [t, k] = FX_LABEL[b.code](b.v); out.push({ t, k, turns: b.turns, words: `${FX_WORDS[b.code]}${b.code === 'crit' ? b.v + '%' : b.code === 'sure' ? '' : b.v}`, np: b.np }); }
+  for (const b of merge(B.buf[foe])) if (FX_LABEL_FOE[b.code]) { const [t, k] = FX_LABEL_FOE[b.code](b.v); out.push({ t, k, turns: b.turns, words: `${FX_WORDS[b.code]}${b.code === 'dot' ? ` ${b.v}` : b.v}`, np: b.np }); }
   if (B.evade[side] > 0) out.push({ t: `回避×${B.evade[side]}`, k: 'up', words: `次の攻撃を${B.evade[side]}回無効にする` });
   if (B.guts[side] > 0) out.push({ t: `戦闘続行${B.guts[side] > 1 ? '×' + B.guts[side] : ''}`, k: 'up', words: `HP0から${B.guts[side] > 1 ? B.guts[side] + '回まで' : '一度だけ'}踏みとどまる` });
   if (B.stun[side]) out.push({ t: '行動不能', k: 'down', words: '次の手番、身動きが取れない' });
@@ -129,7 +133,7 @@ function activeFxListHTML(side) {
 // ---- スキル一覧（戦闘中：使ったかどうか付き） ----
 function skillInfoHTML(sv, used) {
   const s = skillsOf(sv);
-  const act = s.act.map((x, i) => `<div class="${used && used[i] ? 'used' : ''}"><b>${x.name}</b><em>${x.rank}</em><span>${SKILL_FX[x.code].tag}：${skillDesc(x)}${used ? (used[i] ? '<i>使用済み</i>' : '<i class="ok">使える</i>') : ''}</span></div>`).join('');
+  const act = s.act.map((x, i) => `<div class="${used && used[i] ? 'used' : ''}"><b>${x.name}</b><em>${x.rank}</em><span class="sk-lines">${skillLines(x)}${used ? (used[i] ? '<i>使用済み</i>' : '<i class="ok">使える</i>') : ''}</span></div>`).join('');
   const cls = s.cls.map(x => `<div><b>${x.name}</b><em>${x.rank}</em><span>${classDesc(x)}</span></div>`).join('');
   return `${act ? `<h4>保有スキル${used ? '（1戦闘に各1回）' : ''}</h4><div class="skill-list">${act}</div>` : ''}${cls ? `<h4>クラススキル（常に働く）</h4><div class="skill-list cls">${cls}</div>` : ''}`;
 }
