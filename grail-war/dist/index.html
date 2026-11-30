@@ -25504,7 +25504,7 @@ function lifeProf() {
   const bondT = (G.servant && G.servant.special) || bv >= 70 ? 'deep' : bv >= 40 ? 'mid' : 'thin';
   const s = G.soul || {};
   const mk = G.masterKills || 0, st = G.sealTakes || 0;
-  const dark = mk * 3 + st * 2 + (s.ever ? 3 + Math.min(5, s.days || 0) : 0) + Math.floor((G.darkWar || 0) / 3);
+  const dark = mk * 4 + st * 2 + (s.ever ? 3 + Math.min(5, s.days || 0) : 0) + Math.floor((G.darkWar || 0) / 3);
   const evil = G.master.align.good <= -ALIGN_LINE;
   return { birth: b.id, mage, civ, rebel: !!(b.magic && f.rebel), pursue: !!f.pursue, church: !!f.churchPath, bondT,
     mk, st, soul: !!s.ever, dark, isDark: dark >= 4, cold: dark >= 4 && evil, day: G.day, kills: G.kills || 0 };
@@ -25740,7 +25740,10 @@ function lifeInsert(arr, ch) { const i = arr.findIndex(s => s.y > ch.y || s.fina
 function lifeEpiAdjust(kind, track, steps) {
   if (isKishi() || /^kishi_|^kami_|^mash_/.test(track)) return steps;
   G.lifeProf = lifeProf(); const p = G.lifeProf;
-  let out = steps.map(st => lifeFixChapter(st, track)).filter(Boolean);
+  const hero = lifeHeroine(kind);
+  let out = steps.map(st => lifeFixChapter(st, track)).filter(Boolean).map(lifeFixHeroine);
+  // ヒロインが主役の人生：その後の仕事を、ヒロインとの会話で決める（仕事の章が無い人生だけ。桜守になった人は除く）
+  if ((hero || G.route3 === 'friend' || G.route3 === 'miko') && !/^together_/.test(track) && kind !== 'skBear' && !out.some(st => ['新しい日々', '自分の道', '再起', '燻り'].includes(st.title))) lifeInsert(out, hero ? LIFE_HERO_CAREER[hero] : LIFE_CAREER_PLAIN);
   // 絆が浅いまま別れた：形見・面影・召喚陣の夢・英霊ごとの思い出の章は外し、遠い冬として振り返る
   if (p.bondT === 'thin' && !/^together_/.test(track)) {
     const svCh = typeof EPI_SV_CH !== 'undefined' && G.servant ? EPI_SV_CH[G.servant.id] : null;
@@ -25750,8 +25753,9 @@ function lifeEpiAdjust(kind, track, steps) {
   }
   // 手を汚した：後悔して背負うか、何とも思わないか
   if (p.isDark && track !== 'abstain') {
-    if (p.cold) { lifeInsert(out, LIFE_DARK.cold1); lifeInsert(out, LIFE_DARK.cold2); }
-    else { lifeInsert(out, LIFE_DARK.regret1); lifeInsert(out, LIFE_DARK.regret2); }
+    const H = LIFE_HERO_DARK;   // ヒロインが主役なら、最初に気づくのはヒロイン
+    if (p.cold) { lifeInsert(out, hero ? H[hero + 'Cold'] : LIFE_DARK.cold1); lifeInsert(out, LIFE_DARK.cold2); }
+    else { lifeInsert(out, hero ? H[hero + 'Regret'] : LIFE_DARK.regret1); lifeInsert(out, LIFE_DARK.regret2); }
   }
   return out;
 }
@@ -25777,6 +25781,75 @@ function lifeNote() {
   if (p.isDark && e.track !== 'abstain') a.push(p.cold ? '手を汚し、悔いなかった' : '手を汚し、それを悔やんだ');
   if (e.track !== 'abstain') a.push({ deep: '英霊と深い絆を結んだ', mid: '英霊と信頼を築いた', thin: '英霊との縁は短かった' }[p.bondT]);
   return `<p class="note">人生の傾向：${a.join('／')}</p>`;
+}
+
+// =============================================================
+//  ヒロインが主役のエピローグ（雫ルート・幼馴染ルート：data_route_epi.js）も、人生の傾向で直す
+//   ・その後の仕事：ヒロインに「これから、どうするの？」と聞かれる章（生まれと進路で選べる道が変わる）
+//   ・手を汚した：ヒロインが気づく。後悔していれば打ち明けるか隠すか、悔いていなければヒロインとの間に距離が生まれる
+//   ・一般人：雫の「相棒の依頼」で、魔術ではなく、自分にできるやり方で手を貸す
+//   ・英霊との縁が短かった：英霊ルートの「届かない便り」「同じ月」は外す
+//   ・早くに脱落した：雫だけは、あの冬の本当のことを信じてくれる
+// =============================================================
+LIFE_NOSTALGIC.push('届かない便り', '同じ月');
+// ヒロインが主役で、そのヒロインがあなたを覚えている人生か（'miko' / 'friend' / null）
+function lifeHeroine(kind) {
+  if (!G.route3 || isFuji() || isShirou() || isKishi()) return null;
+  if (G.route3 === 'miko' && typeof mkMet === 'function' && mkMet() && mikoHere()) return 'miko';
+  if (G.route3 === 'friend' && G.friend && ['skReturn', 'skBear'].includes(kind)) return 'friend';   // 散る桜は記憶を失い、花葬は幼馴染がいない
+  return null;
+}
+const LIFE_HERO_CAREER = {
+  miko: { y: 2, title: '自分の道',
+    text: () => `二年が過ぎた。社務所の縁側で、${SHIZUKU()}が湯呑みを両手で包みながら聞いた。<br>「${mkCall()}は、これから、どうするんですか。……わたしは、この神社で生きていきます。花嫁じゃなくて、巫女として」`,
+    choices: () => lifeCareerChoices() },
+  friend: { y: 2, title: '自分の道',
+    text: () => `二年が過ぎた。若木の桜の下で、${friendName()}が聞いた。${frTalk('「なあ。お前、これからどうすんの？」', '「ねえ。あなたは、これからどうするの？」')}<br>あの冬を越えた二人には、それぞれの「これから」がある。`,
+    choices: () => lifeCareerChoices() },
+};
+const LIFE_CAREER_PLAIN = { y: 2, title: '自分の道',   // ヒロインのいない（覚えていない）ルートの人生
+  text: () => '二年が過ぎた。あの冬を越えて、自分がこれからどう生きていくのかを、決めなければならない。',
+  choices: () => lifeCareerChoices() };
+const LIFE_HERO_DARK = {
+  mikoRegret: { y: 2, title: '巫女の前で',
+    text: () => `あの冬、あなたは${lifeDeeds()}。<br>${SHIZUKU()}は、何も聞かなかった。けれど、ある夜、` +
+      mkR({ lover: 'あなたの手を両手で包んで', sister: 'お茶を淹れながら', ally: '帳面から顔を上げずに', known: '社務所の帰り際に' }) + `、ぽつりと言った。「……${mkCall()}、時々、すごく遠い目をしますね」`,
+    choices: [
+      { label: 'すべてを、話す', hint: '遺したもの・絆↑', run: () => { G.epi.atoned = true; return epiGain({ legacy: 2, bond: 1 }, 'あの冬の罪を、雫に打ち明けた') || mkR({
+        lover: `${SHIZUKU()}は、最後まで手を離さなかった。「……一緒に、背負います。巫女は、穢れを祓えても、なかったことにはできません。だから、一緒に」`,
+        sister: `${SHIZUKU()}は、泣きそうな顔で首を振った。「……それでも、${mkCall()}は、わたしを助けてくれた人です。それは、変わりません」`,
+        ally: `${SHIZUKU()}は、帳面を閉じた。「話してくれて、ありがとうございます。……相棒ですから。重いものは、半分ずつです」`,
+        known: `${SHIZUKU()}は、深く頭を下げた。「……話してくれて、ありがとうございます。わたしに、祈らせてください。その人たちのためにも」` }); } },
+      { label: '「何でもない」と笑う', hint: '遺したもの・絆↑', run: () => epiGain({ legacy: 1, bond: 1 }, 'あの冬の罪を、雫に隠した') || `${SHIZUKU()}は、それ以上は聞かなかった。……ただ、それからは、あなたが黙り込むたびに、そっと隣に座るようになった。` },
+    ] },
+  mikoCold: { y: 2, title: '巫女の目',
+    text: () => `あの冬、あなたは${lifeDeeds()}。後悔は、ない。<br>けれど、${SHIZUKU()}は気づいていた。巫女の目は、人の纏う穢れを見てしまう。「……${mkCall()}。あなたの周りの空気、時々、ひどく冷たいです」`,
+    choices: [
+      { label: '「気のせいだ」と流す', hint: '幸福↑↑', run: () => epiGain({ joy: 2 }, '雫の問いを、はぐらかした') || mkR({ lover: `${SHIZUKU()}は、それ以上何も言わなかった。ただ、あなたの手を握る力が、少しだけ強くなった。`, known: `${SHIZUKU()}は、小さく頷いた。……それからは、前より少しだけ、距離を置くようになった。` }) },
+      { label: '「勝つためだった」と答える', hint: '遺したもの↑↑', run: () => epiGain({ legacy: 2 }, '雫に、あの冬のやり方を隠さなかった') || `${SHIZUKU()}は、長い間あなたを見つめて、それから目を伏せた。「……そうですか。わたしには、その答えを、祓うことはできません」` },
+    ] },
+  friendRegret: { y: 2, title: '同じ冬を戦った人',
+    text: () => `あの冬、あなたは${lifeDeeds()}。<br>${friendName()}も、あの冬を戦った一人だ。だから、言わなくても、分かってしまう。${frTalk('「……お前も、何か抱えてんだろ」', '「……あなたも、何か抱えてるんでしょ」')}`,
+    choices: [
+      { label: '全部、話す', hint: '遺したもの・絆↑', run: () => { G.epi.atoned = true; return epiGain({ legacy: 1, bond: 2 }, 'あの冬の罪を、幼馴染に打ち明けた') || `${friendName()}は、黙って最後まで聞いて、それから、子どもの頃みたいに、あなたの背中を叩いた。${frTalk('「……一人で背負うなよ。半分、寄越せ」', '「……一人で背負わないで。半分、ちょうだい」')}`; } },
+      { label: '「大丈夫」と笑う', hint: '幸福↑', run: () => epiGain({ joy: 2 }, '幼馴染に、あの冬の罪を隠した') || `${friendName()}は、それ以上は聞かなかった。……けれど、それからは、前より少しだけ、連絡が増えた。` },
+    ] },
+  friendCold: { y: 2, title: '変わった人',
+    text: () => `あの冬、あなたは${lifeDeeds()}。後悔は、ない。<br>${friendName()}は、時々あなたを見て、言葉を探すような顔をする。${frTalk('「……お前、変わったな」', '「……あなた、変わったね」')}`,
+    choices: [
+      { label: '「そうかもな」と答える', hint: '幸福↑↑', run: () => epiGain({ joy: 2 }, '幼馴染の言葉を、受け流した') || `${friendName()}は、寂しそうに笑った。……あの冬の前の二人には、もう戻れないのかもしれない。` },
+      { label: '「勝つためだった」と言い切る', hint: '遺したもの↑↑', run: () => epiGain({ legacy: 2 }, '幼馴染に、あの冬のやり方を隠さなかった') || `${friendName()}は、何も言い返さなかった。ただ、桜の下で、あなたの隣に座る距離が、ほんの少しだけ空いた。` },
+    ] },
+};
+// ヒロインの章を、人生の傾向に合わせて直す
+function lifeFixHeroine(st) {
+  const p = lp();
+  if (typeof RE_MK !== 'undefined' && st === RE_MK.allyJob && p.civ) return { ...st, choices: st.choices.map((c, i) => i !== 0 ? c : { ...c,
+    run: () => epiGain({ legacy: 3 }, '雫と組んで、霊脈の乱れを鎮めた') || `北の沢では、あの冬に散った魔力の澱が、小さな祟りになりかけていた。${SHIZUKU()}が鈴で道を開き、あなたは地図と懐中電灯で、澱の溜まる場所まで${SHIZUKU()}を導いた。<br>魔術は使えない。それでも、${SHIZUKU()}は言った。「……${mkCall()}が後ろにいると、怖くないんです」` }) };
+  if (typeof RE_SV !== 'undefined' && st === RE_SV.letter && p.civ) return { ...st, text: () => st.text().replace('魔術絡みの小さな事件を片付けるたびに', '小さな困りごとを片付けるたびに') };
+  if (st === EPI.lost_early[0] && G.route3 === 'miko' && mkMet() && mikoHere()) return { ...st, choices: st.choices.map(c => c.label !== '誰かに、本当のことを話そうとする' ? c
+    : { ...c, run: () => epiGain({ legacy: 1, bond: 1 }, '雫だけが、あの冬の話を信じてくれた') || `「英霊が」「聖杯が」と話すあなたを、友達は笑い、家族は心配そうな顔で見た。<br>……${SHIZUKU()}だけが、笑わずに、最後まで聞いてくれた。「信じます。わたしも、あの冬の中にいましたから」` }) };
+  return st;
 }
 
 // =============================================================
