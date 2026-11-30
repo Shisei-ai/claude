@@ -25471,6 +25471,7 @@ Object.assign(FIN_SV, {
 //  同じ結末でも、どう生きてきたか・どう戦ったかで、その後の人生は違って当然。ここでは次の傾向を見る。
 //
 //   生まれと進路  … 魔術の家の生まれか、一般人か、魔術から離れたか、代行者か（G.flags.rebel / churchPath / pursue）
+//                  一般の生まれでも、回路の目覚め・系統の修得があり、魔力50以上なら「独学の魔術師」として扱う
 //                  → 一般人が当然のように時計塔へ行ったり、街の霊脈を守り続けたりしない。選べる仕事も生まれで変わる
 //   英霊との絆    … 絆が浅いまま別れたなら、形見を磨き続けたり、三十年後に泣いたりはしない（懐かしみ方を控えめに）
 //   脱落の仕方    … 早くに脱落した → 「戦いの外で」（lost_early）：何もできないまま、聖杯戦争に翻弄された冬
@@ -25490,7 +25491,10 @@ tone = (function (orig) {
 function lifeProf() {
   const b = birthOf() || {}; const f = G.flags;
   const special = isFuji() || isShirou() || isKishi();
-  const mage = !!(b.magic && !f.rebel) || !!f.churchPath || special;   // 魔術の世界で生きていく人
+  // 一般の生まれでも、回路が目覚めたり系統を修めたりして、魔力50以上の魔術師になっていれば「独学の魔術師」
+  const schools = G.magic ? Object.keys(G.magic.schools || {}).length : 0;
+  const self = !b.magic && !special && !f.churchPath && (schools > 0 || !!f.awakened) && G.master.stats.mag >= 50;
+  const mage = !!(b.magic && !f.rebel) || !!f.churchPath || special || self;   // 魔術の世界で生きていく人
   const civ = !mage && !f.pursue;                                    // 魔術と無縁に生きてきた人（一般人・魔術から離れた人・孤児院から普通の道へ）
   const bv = G.servant ? G.servant.bond : 0;
   const bondT = (G.servant && G.servant.special) || bv >= 70 ? 'deep' : bv >= 40 ? 'mid' : 'thin';
@@ -25498,7 +25502,7 @@ function lifeProf() {
   const mk = G.masterKills || 0, st = G.sealTakes || 0;
   const dark = mk * 4 + st * 2 + (s.ever ? 3 + Math.min(5, s.days || 0) : 0) + Math.floor((G.darkWar || 0) / 3);
   const evil = G.master.align.good <= -ALIGN_LINE;
-  return { birth: b.id, mage, civ, rebel: !!(b.magic && f.rebel), pursue: !!f.pursue, church: !!f.churchPath, bondT,
+  return { birth: b.id, mage, self, civ, rebel: !!(b.magic && f.rebel), pursue: !!f.pursue, church: !!f.churchPath, bondT,
     mk, st, soul: !!s.ever, dark, isDark: dark >= 4, cold: dark >= 4 && evil, day: G.day, kills: G.kills || 0 };
 }
 function lp() { return G.lifeProf || (G.lifeProf = lifeProf()); }
@@ -25523,6 +25527,10 @@ function lifeCareerChoices() {
   if (p.church) {
     add('代行者として、教会の任務に就く', '遺したもの↑↑', { legacy: 3 }, '代行者として生きた', `${CAST.sister}に推薦状を書いてもらい、聖堂教会の任務に就いた。祈りと戦いの日々が、また始まった。`);
     add('教会を離れ、普通に暮らす', '幸福↑↑', { joy: 3 }, '教会を離れ、普通に暮らした', '祭服を畳んで、箱の奥にしまった。朝、目覚ましの音で起きる暮らしは、思っていたより悪くなかった。');
+  } else if (p.self) {
+    add('独学の魔術師として、時計塔の門を叩く', '遺したもの↑↑', { legacy: 3 }, '一般の生まれの魔術師として、時計塔に進んだ', '家の後ろ盾もない、一般の生まれの魔術師。時計塔では珍しがられ、時に見下された。それでも、あの冬を生き延びた腕は本物だった。');
+    add('表向きは便利屋、本当は街の魔術の揉め事を引き受ける', '遺したもの・幸福↑', { legacy: 2, joy: 1 }, '便利屋の看板の裏で、街の魔術の揉め事を片付けた', '看板には「便利屋」とだけ書いた。迷い猫も、雨漏りも、夜ごと鳴る古井戸も――どれも、あなたの仕事だ。');
+    add('魔術は胸にしまい、普通に働く', '幸福↑↑', { joy: 3 }, '魔術を胸にしまって、普通に働いた', '魔術は、人前では使わないと決めた。……ただ、誰かの失くし物を探す時だけ、こっそり指先に灯りをともす。');
   } else if (p.rebel) {
     add('魔術から離れて、普通に働く', '幸福↑↑', { joy: 3 }, '魔術から離れて生きた', '家の書斎には、もう何年も入っていない。満員電車に揺られる毎日が、あなたの選んだ人生だった。');
     add('……やはり、魔術の道へ戻る', '遺したもの↑↑', { legacy: 3 }, '一度離れた魔術の道へ戻った', 'あの冬で、思い知らされた。自分の血は、魔術から逃げられない。あなたは、家の工房の扉を、もう一度開けた。');
@@ -25539,6 +25547,7 @@ function lifeCareerChoices() {
   } else {
     add('大学に戻り、学び直す', '幸福・遺したもの↑', { joy: 2, legacy: 1 }, '大学で学び直した', '講義に出て、レポートに追われ、試験前に徹夜する。あの冬のことなど、誰も知らないキャンパスで。');
     add('働き始める', '幸福↑↑', { joy: 3 }, '働き始めた', '最初の給料で、家族に小さな贈り物を買った。ありふれた日々が、少しずつ自分の形になっていく。');
+    if (G.flags.awakened) add('目覚めた回路と、向き合ってみる', '遺したもの・絆↑', { legacy: 2, bond: 1 }, '目覚めた魔術回路と、少しずつ向き合った', `子どもの頃に目覚めた回路は、今も時々、熱を持つ。${CAST.sister}に頼み込んで、基礎の基礎から教わることにした。魔術師になれるかは分からない。ただ、自分の体のことを、知っておきたかった。`);
     if (p.pursue) add('あの冬の謎を、追い続ける', '遺したもの・絆↑', { legacy: 2, bond: 1 }, 'あの冬の謎を追い続けた', '郷土資料室の古い記録と、あの冬に見たものを、一つずつ照らし合わせていった。魔術師にはなれなくても、知ることはできる。');
   }
   if (!p.civ) C.push({ label: 'この街の守り手になる', hint: '遺したもの・絆↑', run: () => epiGain({ legacy: 2, bond: 1 }, '深見の守り手になった') || `${CAST.sister}${mikoHere() ? `と${CAST.miko}` : ''}に協力し、街の霊脈を見守り続けることにした。${SV()}が守った街だから。` });
@@ -25568,7 +25577,7 @@ EPI.lost_early = [
       return `${SV()}が消えたのは、聖杯戦争が始まって、まだ${Math.max(1, G.day)}日目のことだった。右手の令呪は、もう光らない。<br>` +
         (G.flags.registered ? `教会に保護されたあなたに、${CAST.sister}は「戦いが終わるまで、ここを出てはいけません」とだけ告げた。` : '傷の手当てもそこそこに、あなたは家に逃げ帰った。') +
         '<br>けれど、戦いは終わらなかった。夜ごとに遠くで爆音が響き、ニュースは「原因不明のガス爆発」「集団昏睡」を伝え続けた。' +
-        (p.mage ? '<br>魔術師の家の者が、開幕早々に脱落した――その噂は、すぐに魔術の世界に広まった。' : '<br>あなたには、もう何もできない。ただ、窓の外の夜が明けるのを待つしかなかった。');
+        (p.self ? '<br>独学で積み上げてきた魔術は、本物の聖杯戦争の前では、ほとんど役に立たなかった。' : p.mage ? '<br>魔術師の家の者が、開幕早々に脱落した――その噂は、すぐに魔術の世界に広まった。' : '<br>あなたには、もう何もできない。ただ、窓の外の夜が明けるのを待つしかなかった。');
     },
     choices: [
       { label: '布団をかぶって、冬が終わるのを待つ', hint: '幸福↑', run: () => epiGain({ joy: 2 }, '冬が終わるのを、ただ待った') || '眠れない夜を、いくつも数えた。ある朝、遠くの爆音は止んでいた。誰が勝ったのかも、知らないまま。' },
@@ -25764,7 +25773,7 @@ function lifeGrade() {
 function lifeNote() {
   const p = G.lifeProf; const e = G.epi; if (!p || !e || isKishi()) return '';
   const a = [];
-  a.push(p.church ? '代行者の道を選んだ' : p.rebel ? '魔術の家に生まれ、魔術から離れた' : p.mage ? '魔術の世界に生きた' : p.pursue ? '一般人として、街の秘密を追った' : '一般人として生きた');
+  a.push(p.church ? '代行者の道を選んだ' : p.self ? '一般の生まれから、魔術を修めた' : p.rebel ? '魔術の家に生まれ、魔術から離れた' : p.mage ? '魔術の世界に生きた' : p.pursue ? '一般人として、街の秘密を追った' : '一般人として生きた');
   if (e.track === 'lost_early') a.push(`${Math.max(1, p.day)}日目に脱落し、戦いの外で翻弄された`);
   else if (e.track === 'lost_smolder') a.push('勝利まであと一歩で脱落した');
   else if (/^lost/.test(e.track)) a.push('聖杯戦争の半ばで脱落した');
