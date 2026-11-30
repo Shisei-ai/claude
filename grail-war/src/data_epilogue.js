@@ -439,7 +439,7 @@ function epiTrackOf(kind) {
   if (kind === 'together' && rel) return 'together_' + rel;
   if (['wish', 'wishKnown', 'devoured', 'saturated', 'friendRuin'].includes(kind)) return 'ruin';
   if (kind === 'abstain') return 'abstain';
-  if (kind === 'lost') return 'lost';
+  if (kind === 'lost') return typeof lostTrack === 'function' ? lostTrack() : 'lost';   // 脱落の仕方で人生が変わる（data_epi_life.js）
   return 'parted';
 }
 function hasEpilogue(kind) { return !!epiTrackOf(kind); }
@@ -463,6 +463,7 @@ function startEpilogue(kind) {
   if (typeof mashEpiAdjust === 'function') steps = mashEpiAdjust(steps);   // 藤丸：恋人のマシュと生きる章（data_mash_love.js）
   if (typeof routeEpiCompose === 'function') steps = routeEpiCompose(kind, track, steps);   // ルートのヒロインを主役に組み直す（data_route_epi.js）
   if (typeof skEpiAdjust === 'function') skEpiAdjust(kind, steps);   // 代価の人：人生が短くなる（data_sakura.js）   // 天降の祭り（data_kami.js）   // 幼馴染の章（data_friend_epi.js）
+  if (typeof lifeEpiAdjust === 'function') steps = lifeEpiAdjust(kind, track, steps);   // 実際に歩んだ人生の傾向で、章を選び直す（data_epi_life.js）
   G.epi = { kind, track, steps, i: -1, year: 0, joy: 0, bond: 0, legacy: 0, marks: [] };
   G.phase = 'epilogue';
   chapterCard('エピローグ　その後の人生', () => epiNext());
@@ -476,7 +477,7 @@ function epiNext() {
   e.year = st.y;
   const go = () => scene({ title: st.title, sub: `エピローグ・${epiAgeLabel()}`, reveal: true,
     body: paras([fmt(st.text() + (st.kidNote ? st.kidNote() : ''))]),   // 子の有無で細部が変わる（data_family.js）
-    choices: st.choices.filter(c => !c.cond || c.cond()).map(c => ({
+    choices: (typeof st.choices === 'function' ? st.choices() : st.choices).filter(c => !c.cond || c.cond()).map(c => ({   // 選択肢が人生の傾向で変わる章もある（data_epi_life.js）
       label: typeof c.label === 'function' ? c.label() : c.label, hint: c.hint,
       fn: () => { NOTES = []; const r = [].concat(c.run()).map(x => fmt(String(x))); next(st.title, paras(r), epiNext, st.final ? '生涯を閉じる' : '時が流れる'); },
     })) });
@@ -490,7 +491,7 @@ function epiFinale() {
   const total = e.joy + e.bond + e.legacy;
   const kind = { joy: '幸福に満ちた生涯', bond: '絆に生きた生涯', legacy: '多くを遺した生涯' }[best];
   const n = Math.max(1, e.steps.length);   // 章が増えても評価が釣り合うよう、章数に比例させる
-  const grade = total >= n * 3.05 ? '――満ち足りた、と言える一生だった。' : total >= n * 2.6 ? '――悔いはある。けれど、良い一生だった。' : '――決して平坦な道ではなかった。それでも、生き抜いた。';
+  const grade = (typeof lifeGrade === 'function' && lifeGrade(total, n)) || (total >= n * 3.05 ? '――満ち足りた、と言える一生だった。' : total >= n * 2.6 ? '――悔いはある。けれど、良い一生だった。' : '――決して平坦な道ではなかった。それでも、生き抜いた。');
   const rt = typeof routeEpiTitle === 'function' ? routeEpiTitle(e.track) : null;   // ルートのヒロインが主役の人生（data_route_epi.js）
   const head = rt || EPI_TITLES[e.track] || 'その後の人生';
   const title = `${head}：${kind}`;
@@ -501,6 +502,7 @@ function epiFinale() {
       `<p>${(typeof routeEpiLead === 'function' && routeEpiLead()) || `${M()}と${SV()}の物語は、こうして幕を下ろした。`}</p>`,
       `<div class="epi-scores"><div><span>幸福</span><b>${e.joy}</b></div><div><span>絆</span><b>${e.bond}</b></div><div><span>遺したもの</span><b>${e.legacy}</b></div></div>`,
       `<p><b>${kind}</b>${grade}</p>`,
+      typeof lifeNote === 'function' ? lifeNote() : '',   // 人生の傾向（data_epi_life.js）
       e.mkSpouse || e.frSpouse ? `<p class="note">生涯の伴侶：${partnerName()}${e.mkSpouse ? '――山の花嫁になるはずだった少女は、あなたの花嫁として生きた。' : '――桜の木の下で始まった二人の時間は、最後まで続いた。'}</p>` : '',
       e.child ? `<p class="note">子：${e.child.name}――その血と想いは、次の世代へ受け継がれていく。</p>` : e.twoOnly ? '<p class="note">二人きりで歩み抜いた、穏やかな一生だった。</p>' : '',
       `<h3>生涯の記録</h3><ul class="clue-list">${e.marks.map(m => `<li>${m}</li>`).join('')}</ul>`,

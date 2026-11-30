@@ -351,7 +351,8 @@ function assaultPlan(r) {
     { label: '敵マスターを暗殺する', hint: `${asn ? '気配遮断・' : ''}敏捷判定 目標${asn ? 58 : 78}・悪`, cls: 'danger', fn: () => {
       NOTES = []; tone('evil'); const c = schk(2, asn ? 58 : 78);
       if (c.ok) {
-        r.alive = false; r.hp = 0; r.masterDead = true; r.killed = true; G.kills++; G.lastKill = { day: G.day, slot: G.slot }; addLog(`${rivalLabel(r)}陣営のマスターを暗殺。`);
+        r.alive = false; r.hp = 0; r.masterDead = true; r.killed = true; G.kills++; G.masterKills = (G.masterKills || 0) + 1;   // 人生の傾向（data_epi_life.js）
+        G.lastKill = { day: G.day, slot: G.slot }; addLog(`${rivalLabel(r)}陣営のマスターを暗殺。`);
         return next('暗殺', paras([c.text, `${SV()}の刃が、眠る${esc(r.master)}に届いた。マスターを失った${rivalLabel(r)}は、魔力の供給を断たれ消えていった。`,
           '<span class="note">戦わずに一陣営を落とした。だが、手は血に濡れた。</span>', ...takeNotes()]), advanceOrVictory);
       }

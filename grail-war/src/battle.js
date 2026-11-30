@@ -319,7 +319,7 @@ function battleRound(cmd) {
     const guardS = Math.round(rivalParam(r, 2) * 0.5) + r.power * 3 + rand(1, 40) + (guardT(et) ? 15 : 0);
     log.push(`<span class="note">${P}：敵マスターへ（${mine}）　対　${E}：護衛（${guardS}）</span>`);
     if (mine >= guardS && (isAssassin() || r.hp <= r.hpMax * 0.4)) {
-      r.hp = 0; r.masterDead = true; r.killed = true;
+      r.hp = 0; r.masterDead = true; r.killed = true; G.masterKills = (G.masterKills || 0) + 1;   // 人生の傾向（data_epi_life.js）
       log.push(`${P}の刃が${E}の脇をすり抜け、マスターの${esc(r.master)}を捉えた。供給を断たれた${E}が崩れ落ちる。`);
       log.push(...takeNotes()); return afterRound(log);
     }
@@ -457,7 +457,7 @@ function battleWin(extra) {
   const choices = [
     { label: 'マスターを教会へ送る', hint: '秩序・善', fn: () => { NOTES = []; tone('law'); tone('good'); r.churched = true;
       next('戦いの後', paras([pickFresh('church', VAR_CHURCH)(r), ...takeNotes()]), finish); } },
-    { label: '残った令呪を奪う', hint: '悪 / 令呪+1', disabled: r.seals < 1, fn: () => { NOTES = []; tone('evil'); G.master.seals++; r.masterDead = true;
+    { label: '残った令呪を奪う', hint: '悪 / 令呪+1', disabled: r.seals < 1, fn: () => { NOTES = []; tone('evil'); G.master.seals++; r.masterDead = true; G.sealTakes = (G.sealTakes || 0) + 1;
       next('戦いの後', paras([pickFresh('sealtake', VAR_SEAL)(r), ...takeNotes()]), finish); } },
     { label: '何も言わず立ち去る', hint: '混沌', fn: () => { NOTES = []; tone('chaos');
       next('戦いの後', paras([pickFresh('leave', VAR_LEAVE)(), ...takeNotes()]), finish); } },
