@@ -23,7 +23,7 @@ function lastOwn(key, sv) {
   sv = sv || (G && G.servant ? servantOf(G) : null);
   const a = sv && LAST_SV[sv.id]; if (!a) return null;
   const t = a[LAST_KEYS.indexOf(key)]; if (!t) return null;
-  return svSay(applyTic(fmt(t), sv));
+  return svSay(fmt(t));   // 英霊ごとの台詞は口癖まで書いてあるので、口癖（TICS）は足さない
 }
 // 英霊ごとの台詞があればそれを、無ければ話し方ごとの共通の台詞を
 function lv(key, common) { return lastOwn(key) || vl(common); }

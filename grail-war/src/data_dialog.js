@@ -355,12 +355,12 @@ function eveClose() {
 function eveTalk(ev, after) {
   G.used[ev.id] = true;
   const L = myLaw(), Gd = myGood();
-  const first = [{ label: '「怖くないって言ったら、嘘になる」', reply: () => [vl(EVE.rep.fear)] },
-    { label: L === 'law' ? '「最後まで、筋は通す」' : L === 'chaos' ? '「明日のことは、明日考える。今夜は、ここにいよう」' : '「……月、きれいだね」', hint: L === 'mid' ? '' : `${L === 'law' ? '秩序' : '混沌'}の言葉`, reply: () => [vl(EVE.rep[L])] }];
-  if (Gd !== 'mid') first.push({ label: Gd === 'good' ? '「明日、誰も泣かずに済むようにしたい」' : '「明日、全部手に入れる」', hint: `${Gd === 'good' ? '善' : '悪'}の言葉`, reply: () => [vl(EVE.rep[Gd])] });
+  const first = [{ label: '「怖くないって言ったら、嘘になる」', reply: () => [fv('e_fear', EVE.rep.fear)] },
+    { label: L === 'law' ? '「最後まで、筋は通す」' : L === 'chaos' ? '「明日のことは、明日考える。今夜は、ここにいよう」' : '「……月、きれいだね」', hint: L === 'mid' ? '' : `${L === 'law' ? '秩序' : '混沌'}の言葉`, reply: () => [fv('e_' + L, EVE.rep[L])] }];
+  if (Gd !== 'mid') first.push({ label: Gd === 'good' ? '「明日、誰も泣かずに済むようにしたい」' : '「明日、全部手に入れる」', hint: `${Gd === 'good' ? '善' : '悪'}の言葉`, reply: () => [fv('e_' + Gd, EVE.rep[Gd])] });
   const resolve = ev.choices.map(c => ({ ...c, reply: () => { const r = c.run(); return [/^「/.test(c.label) ? meSay(c.label.replace(/^「|」$/g, '')) : '', ...[].concat(r && r.text !== undefined ? r.text : r)]; }, run: undefined }));
   dialog({ title: ev.title, sub: ev.chapter, then: after, steps: [
-    { text: () => [`天降山の頂が、夜空にうっすらと光っている。聖杯の降臨が近い。<br>拠点の屋根の上で、${SV()}が月を見上げていた。隣に座ると、${SV()}はぽつりと言った。`, svSay(tierLine()), vl(EVE.open)], choices: first },
+    { text: () => [`天降山の頂が、夜空にうっすらと光っている。聖杯の降臨が近い。<br>拠点の屋根の上で、${SV()}が月を見上げていた。隣に座ると、${SV()}はぽつりと言った。`, svSay(tierLine()), fv('e_open', EVE.open)], choices: first },
     { text: () => [say('askResolve') || `<p>${SV()}が、あなたを見た。――覚悟を、問われている。</p>`], choices: resolve },
     { text: () => [`<p>${eveClose()}</p>`] },
   ] });
@@ -417,14 +417,14 @@ function grailTalk(then) {
   G.flags.grailTalkDone = true;
   const k = G.servant.special; const rel = k ? RELATIONS[k].name : '';
   const choices = [
-    { label: '「ずっと決めていた願いがある」', reply: () => [meSay(`ずっと決めていた願いがある。――『${masterWish()}』`), vl(GRAIL.rep.wish)] },
-    { label: '「……正直、迷ってる」', reply: () => [meSay('……正直、迷ってる'), vl(GRAIL.rep.doubt)] },
+    { label: '「ずっと決めていた願いがある」', reply: () => [meSay(`ずっと決めていた願いがある。――『${masterWish()}』`), fv('g_wish', GRAIL.rep.wish)] },
+    { label: '「……正直、迷ってる」', reply: () => [meSay('……正直、迷ってる'), fv('g_doubt', GRAIL.rep.doubt)] },
   ];
-  if (k) choices.push({ label: '「願いより先に、君に聞きたい。君は、どうしたい？」', hint: `「${rel}」として`, cls: 'primary', reply: () => [meSay('願いより先に、君に聞きたい。君は、どうしたい？'), vl(Object.fromEntries(Object.entries(GRAIL.rep.you).map(([r, t]) => [r, t.replaceAll('{rel}', rel)])))] });
-  if (G.flags.knowWish && !G.flags.grailTruth) choices.push({ label: '「君の願いを、叶えたい」', hint: 'あの夜に聞いた願い', reply: () => [meSay('君の願いを、叶えたい'), vl(GRAIL.rep.yours)] });
-  if (G.flags.grailTruth) choices.push({ label: '「この杯は、呪われている」', hint: '真実を知っている', reply: () => [meSay('この杯は、呪われている'), vl(GRAIL.rep.curse)] });
+  if (k) choices.push({ label: '「願いより先に、君に聞きたい。君は、どうしたい？」', hint: `「${rel}」として`, cls: 'primary', reply: () => [meSay('願いより先に、君に聞きたい。君は、どうしたい？'), fv('g_you', Object.fromEntries(Object.entries(GRAIL.rep.you).map(([r, t]) => [r, t.replaceAll('{rel}', rel)])), rel)] });
+  if (G.flags.knowWish && !G.flags.grailTruth) choices.push({ label: '「君の願いを、叶えたい」', hint: 'あの夜に聞いた願い', reply: () => [meSay('君の願いを、叶えたい'), fv('g_yours', GRAIL.rep.yours)] });
+  if (G.flags.grailTruth) choices.push({ label: '「この杯は、呪われている」', hint: '真実を知っている', reply: () => [meSay('この杯は、呪われている'), fv('g_curse', GRAIL.rep.curse)] });
   dialog({ title: '聖杯降臨', sub: '第三幕　降臨', then, last: '杯の前へ', steps: [
-    { text: () => ['最後の敵が消え、天降山の頂に、黄金の杯が降りてきた。万能の願望機――聖杯。<br>七騎の英霊が命を懸け、七人のマスターが願いを懸けたものが、今、目の前にある。', vl(GRAIL.open), vl(GRAIL.ask)], choices },
+    { text: () => ['最後の敵が消え、天降山の頂に、黄金の杯が降りてきた。万能の願望機――聖杯。<br>七騎の英霊が命を懸け、七人のマスターが願いを懸けたものが、今、目の前にある。', fv('g_open', GRAIL.open), fv('g_ask', GRAIL.ask)], choices },
   ] });
 }
 
@@ -453,11 +453,11 @@ function togetherTalk(then) {
   const k = G.servant.special;
   const relLabel = { lover: '「これからは、ずっと一緒だね」', partner: '「これからも、背中は任せた」', oath: '「令呪がなくても、主従は続く？」', family: '「家に、帰ろう」' }[k];
   dialog({ title: '夜明けの石段', sub: 'ENDING', then, last: '結末へ', steps: [
-    { text: () => [`<p>――あの夜明け。聖杯の光が収まった時、${SV()}は、自分の手を不思議そうに見つめていた。指先に、冬の冷たさが沁みる。英霊の霊基ではない――生身の、手だった。</p>`, vl(TOG.open)],
+    { text: () => [`<p>――あの夜明け。聖杯の光が収まった時、${SV()}は、自分の手を不思議そうに見つめていた。指先に、冬の冷たさが沁みる。英霊の霊基ではない――生身の、手だった。</p>`, fv('t_open', TOG.open)],
       choices: [
-        { label: '「おかえり」', reply: () => [meSay('おかえり'), vl(TOG.rep.home)] },
-        { label: '「まず、何がしたい？」', reply: () => [meSay('まず、何がしたい？'), vl(TOG.rep.want)] },
-        ...(k ? [{ label: relLabel, hint: `「${RELATIONS[k].name}」として`, cls: 'primary', reply: () => [meSay(relLabel.replace(/^「|」$/g, '')), vl(TOG.rep[k])] }] : []),
+        { label: '「おかえり」', reply: () => [meSay('おかえり'), fv('t_home', TOG.rep.home)] },
+        { label: '「まず、何がしたい？」', reply: () => [meSay('まず、何がしたい？'), fv('t_want', TOG.rep.want)] },
+        ...(k ? [{ label: relLabel, hint: `「${RELATIONS[k].name}」として`, cls: 'primary', reply: () => [meSay(relLabel.replace(/^「|」$/g, '')), fv('t_' + k, TOG.rep[k])] }] : []),
       ] },
     { next: '結末へ', text: () => [`<p>${togetherClose()}</p>`] },
   ] });
