@@ -20,6 +20,7 @@ const UI = {
   shopMsg: '',
   prevHp: null,        // 前回描いたときの灯火（増減の演出用）
   prevEnergy: null,    // 前回描いたときの燐（増えた点を光らせる）
+  lastFloor: null,     // 前回描いたときの階（階が変わったら移行の演出）
 };
 
 // ---------- 小道具 ----------
@@ -303,13 +304,18 @@ SCREENS.map = () => {
       <div class="panel-h"><b>宿した術 ${R.equipped.length}/${R.slots}</b><span class="link">付け替える ›</span></div>
       <div class="chips">${equipped || '<span class="muted">なし</span>'}${sets}${combos}</div>
     </div>
-    <div class="panel" data-act="go" data-to="bag" role="button">
-      <div class="panel-h"><b>持ち物</b><span class="link">見る ›</span></div>
+    <div class="panel relic-panel" data-act="go" data-to="relics" role="button">
+      <div class="panel-h"><b>光の遺物 ${R.relics.length}</b><span class="link">効果を見る ›</span></div>
       <div class="chips">
-        ${R.relics.map(id => `<span class="chip relic">${RELICS[id].name}</span>`).join('')}
+        ${R.relics.map(id => `<span class="chip relic"><i class="gem"></i>${RELICS[id].name}</span>`).join('') || '<span class="muted">まだない（深い闇・楔の番人・光の遺物の部屋で手に入る）</span>'}
+      </div>
+    </div>
+    <div class="panel" data-act="go" data-to="bag" role="button">
+      <div class="panel-h"><b>持ち物 ${R.items.length}/${R.itemCap}</b><span class="link">見る・使う ›</span></div>
+      <div class="chips">
         ${R.items.map(id => `<span class="chip item">${ITEMS[id].name}</span>`).join('')}
         ${R.curses.map(id => `<span class="chip curse">${CURSES[id].name}</span>`).join('')}
-        ${!R.relics.length && !R.items.length && !R.curses.length ? '<span class="muted">なし</span>' : ''}
+        ${!R.items.length && !R.curses.length ? '<span class="muted">なし</span>' : ''}
       </div>
     </div>
     <div class="bottom-btns">
@@ -363,17 +369,35 @@ SCREENS.loadout = () => {
   </div>`;
 };
 
+// 光の遺物：持っているだけで効く宝。道具（使うと消える）とは性質が違うので画面を分ける
+function relicCards(R) {
+  return R.relics.map((id, k) => `<div class="relic-card" style="--k:${k}">
+    <span class="relic-gem" aria-hidden="true"></span>
+    <div><b>${RELICS[id].name}</b><p>${esc(RELICS[id].desc)}</p></div>
+  </div>`).join('');
+}
+
+SCREENS.relics = () => {
+  const R = G.run;
+  return `<div class="screen relics">
+    ${topBar()}
+    <h2>光の遺物 <small>${R.relics.length}</small></h2>
+    <p class="note">光の時代に作られた品。持っているだけで、ずっと効き続ける。</p>
+    <div class="relic-list">${relicCards(R) || '<p class="muted">まだ遺物はない。深い闇・楔の番人・光の遺物の部屋・油売り・囁きで手に入る。</p>'}</div>
+    <div class="bottom-btns sticky"><button class="btn primary" data-act="go" data-to="map">戻る</button></div>
+  </div>`;
+};
+
 SCREENS.bag = () => {
   const R = G.run;
-  const relics = R.relics.map(id => `<div class="card relic"><div class="card-h"><span class="badge" style="--c:#7fd8ff">遺</span><b>${RELICS[id].name}</b></div><p>${esc(RELICS[id].desc)}</p></div>`).join('');
   const items = R.items.map((id, i) => `<div class="card item"><div class="card-h"><span class="badge" style="--c:#e3c07a">品</span><b>${ITEMS[id].name}</b>
     ${ITEMS[id].anywhere ? `<button class="btn tiny" data-act="mapItem" data-i="${i}">使う</button>` : ''}</div><p>${esc(ITEMS[id].desc)}</p></div>`).join('');
   const curses = R.curses.map(id => `<div class="card curse"><div class="card-h"><span class="badge" style="--c:#9b6bff">呪</span><b>${CURSES[id].name}</b></div><p>${esc(CURSES[id].desc)}</p></div>`).join('');
   return `<div class="screen">
     ${topBar()}
     <h2>持ち物</h2>
-    <h3>光の遺物</h3><div class="cards">${relics || '<p class="muted">まだない</p>'}</div>
-    <h3>アイテム（${R.items.length}/${R.itemCap}）</h3><div class="cards">${items || '<p class="muted">まだない</p>'}</div>
+    <p class="note">道具は使うとなくなる。光の遺物は<button class="linkbtn" data-act="go" data-to="relics">遺物の一覧</button>から確認できる。</p>
+    <h3>道具（${R.items.length}/${R.itemCap}）</h3><div class="cards">${items || '<p class="muted">まだない</p>'}</div>
     ${curses ? `<h3>呪い</h3><div class="cards">${curses}</div>` : ''}
     <div class="bottom-btns sticky"><button class="btn primary" data-act="go" data-to="map">戻る</button></div>
   </div>`;
@@ -498,14 +522,15 @@ SCREENS.stage = () => {
     </div>
     <div class="board-wrap">
       <div class="board ${targeting ? 'targeting' : ''} ${actEv && actEv.kind !== 'tap' ? 'fx-skill' : ''}" style="--w:${b.w};--h:${b.h};--fx:${actEv && actEv.el && ELEMENTS[actEv.el] ? ELEMENTS[actEv.el].color : '#bfeaff'}">${cells}</div>
-      ${S.clearing ? `<div class="clear-banner"><span>${S.clearing === 'wave' ? '闇が退いた' : '全灯'}</span></div>` : ''}
+      ${S.clearing ? `<div class="clear-banner"><span>${S.clearing === 'wave' ? '闇が退いた' : S.kind === 'boss' && G.run.floor >= TOTAL_FLOORS ? '頂に、灯' : '全灯'}</span></div>` : ''}
     </div>
     ${info}
     <div class="skills">${skillBtns || '<span class="muted">使える術なし</span>'}</div>
     ${passiveChips || itemBtns ? `<div class="sub-row">${passiveChips}${itemBtns}</div>` : ''}
     <div class="stage-foot">
-      <button class="btn ghost small" data-act="reset">盤面リセット</button>
-      <button class="btn ghost small" data-act="retreat">退く（灯火-${S.kind === 'boss' ? BALANCE.retreatHpBoss : BALANCE.retreatHp}）</button>
+      <button class="btn ghost small" data-act="reset">リセット</button>
+      ${R.relics.length ? `<button class="btn ghost small" data-act="relicInfo">遺物 ${R.relics.length}</button>` : ''}
+      <button class="btn ghost small" data-act="retreat">退く<small>灯火-${S.kind === 'boss' ? BALANCE.retreatHpBoss : BALANCE.retreatHp}</small></button>
     </div>
   </div>`;
 };
@@ -631,7 +656,8 @@ SCREENS.over = () => {
     </div>
     <h3>最後に宿していた術</h3>
     <div class="chips">${R.equipped.map(uid => R.skills.find(s => s.uid === uid)).filter(Boolean).map(s => `<span class="chip">${elBadge(SKILLS[s.id].el)}${SKILLS[s.id].name}<small>${s.lv}</small></span>`).join('')}
-      ${R.relics.map(id => `<span class="chip relic">${RELICS[id].name}</span>`).join('')}</div>
+</div>
+    ${R.relics.length ? `<h3>持っていた光の遺物</h3><div class="chips">${R.relics.map(id => `<span class="chip relic"><i class="gem"></i>${RELICS[id].name}</span>`).join('')}</div>` : ''}
     <div class="bottom-btns">
       <button class="btn" data-act="go" data-to="lab">残り火の里へ</button>
       <button class="btn primary" data-act="go" data-to="chars">もう一度、塔へ</button>
@@ -759,7 +785,7 @@ function render() {
     else if (p === 'stage' && G.stage) UI.screen = 'stage';
     else if (['reward', 'shop', 'rest', 'event'].includes(p)) {
       if (!(UI.screen === 'loadout' && p === 'shop')) UI.screen = p;
-    } else if (p === 'map' && !['map', 'loadout', 'bag', 'title'].includes(UI.screen)) UI.screen = 'map';
+    } else if (p === 'map' && !['map', 'loadout', 'bag', 'relics', 'title'].includes(UI.screen)) UI.screen = 'map';
   }
   const fn = SCREENS[UI.screen] || SCREENS.title;
   app.innerHTML = fn();
@@ -775,6 +801,11 @@ function render() {
     UI.prevHp = G.run.hp;
   } else UI.prevHp = null;
   UI.prevEnergy = UI.screen === 'stage' && G.stage ? G.stage.energy : null;
+  // 階が変わった（＝次の階・次の層へ進んだ）ら、移行の演出を出す
+  if (G.run && G.run.phase !== 'over') {
+    if (UI.lastFloor != null && G.run.floor !== UI.lastFloor) FX.floorChange(G.run.floor);
+    UI.lastFloor = G.run.floor;
+  }
   FX.afterRender();
 
   // クリア演出のあと、自動で次へ進む
@@ -785,7 +816,7 @@ function render() {
       continueAfterClear();
       render();
       window.scrollTo(0, 0);
-    }, G.stage.clearing === 'wave' ? 900 : 1300);
+    }, G.stage.clearing === 'wave' ? 900 : G.stage.kind === 'boss' && G.run.floor >= TOTAL_FLOORS ? 2200 : 1300);
   }
 }
 
@@ -814,11 +845,12 @@ const ACTIONS = {
     const saved = loadRun();
     if (!saved) return;
     G.run = saved;
+    UI.lastFloor = saved.floor; // 続きからは演出なし
     if (saved.phase === 'stage') beginStage();
     go(saved.phase === 'stage' ? 'stage' : saved.phase);
   },
   daily: () => {
-    const start = () => { newRun({ charId: 'apprentice', asc: 0, daily: true }); go('map'); };
+    const start = () => { newRun({ charId: 'apprentice', asc: 0, daily: true }); UI.lastFloor = 0; go('map'); };
     if (loadRun()) {
       openModal({ title: '今宵の塔', body: '<p>進行中の冒険は失われます。よろしいですか？</p>', buttons: [{ label: 'やめる' }, { label: '挑戦する', primary: true, fn: start }] });
     } else start();
@@ -826,7 +858,7 @@ const ACTIONS = {
   pickChar: d => { UI.charId = d.id; render(); },
   pickAsc: d => { UI.asc = Number(d.i); render(); },
   startRun: () => {
-    const start = () => { newRun({ charId: UI.charId, asc: UI.asc, daily: false }); go('map'); };
+    const start = () => { newRun({ charId: UI.charId, asc: UI.asc, daily: false }); UI.lastFloor = 0; go('map'); };
     if (loadRun()) {
       openModal({ title: '塔へ挑む', body: '<p>進行中の冒険は失われます。よろしいですか？</p>', buttons: [{ label: 'やめる' }, { label: '塔へ', primary: true, fn: start }] });
     } else start();
@@ -956,6 +988,11 @@ const ACTIONS = {
     render();
   },
   codexTab: d => { UI.codexTab = d.tab; render(); },
+  relicInfo: () => openModal({
+    title: `光の遺物（${G.run.relics.length}）`,
+    body: `<div class="relic-list">${relicCards(G.run)}</div>`,
+    buttons: [{ label: '閉じる', primary: true }],
+  }),
   prologueDone: () => {
     // 初めての人は、物語のあと遊び方へ
     if (!G.meta.seenHowto) { G.meta.seenHowto = true; saveMeta(); go('howto'); } else go('title');

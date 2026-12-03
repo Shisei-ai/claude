@@ -157,9 +157,64 @@ const FX = (() => {
     }
   }
 
+  // ---------- 階層移行 ----------
+  const KANJI = ['一', '二', '三', '四', '五'];
+
+  /** 画面全体を覆う幕を出す。一定時間で消える。tapToSkip ならタップで早送りできる */
+  function veil(cls, html, life, tapToSkip) {
+    document.querySelectorAll('.veil').forEach(v => v.remove());
+    const v = document.createElement('div');
+    v.className = 'veil ' + cls;
+    v.setAttribute('aria-live', 'polite');
+    v.innerHTML = html;
+    document.body.appendChild(v);
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      v.classList.add('out');
+      setTimeout(() => v.remove(), 450);
+    };
+    if (tapToSkip) v.addEventListener('click', close);
+    setTimeout(close, life);
+  }
+
+  /** 次の階へ：古い階数が上へ抜け、新しい階数が下から昇ってくる */
+  function floorCard(floor) {
+    const act = actOf(floor);
+    const local = localOf(floor);
+    const boss = local === BALANCE.floorsPerAct;
+    veil(`floor-veil ${boss ? 'boss' : ''}`, `
+      <div class="fv-in">
+        <i class="fv-line"></i>
+        <small>第${act}層 ・ ${ACTS[act - 1].name}</small>
+        <div class="fv-num"><span class="roll"><span>${local - 1}</span><span>${local}</span></span><em>階</em></div>
+        ${boss ? '<p class="fv-boss">楔の番人が、待っている</p>' : ''}
+      </div>`, boss ? 1700 : 1250, false);
+    sfx('ascend');
+  }
+
+  /** 新しい層へ：暗転して、層の名前と情景が浮かび上がる */
+  function actCard(act) {
+    veil('act-veil', `
+      <div class="av-in">
+        <i class="av-light"></i>
+        <small>第${KANJI[act - 1]}層</small>
+        <b>${ACTS[act - 1].name}</b>
+        <p>${ACTS[act - 1].text}</p>
+        <span class="av-skip">タップで進む</span>
+      </div>`, 3600, true);
+    sfx('act');
+  }
+
   return {
     reduce,
     delayOf,
+    /** 階が変わったときに呼ぶ。層の始まりなら大きな演出、それ以外は小さな演出 */
+    floorChange(floor) {
+      if (localOf(floor) === 1) actCard(actOf(floor));
+      else if (!reduce) floorCard(floor);
+    },
     /** render() のあとに呼ぶ。たまった演出イベントを処理する */
     afterRender() {
       const S = G.stage;

@@ -354,6 +354,15 @@ function onStageCleared(movesLeft) {
   if (hasSet('shadow', 3) && kind !== 'battle') { R.maxHp += 1; R.hp += 1; lines.push('影の加護：最大灯火+1'); }
 
   R.stats.clears += 1;
+
+  // 最後の楔の番人：この先に塔はないので、報酬は選ばせずにそのまま結末へ
+  if (kind === 'boss' && R.floor >= TOTAL_FLOORS) {
+    R.stats.bosses += 1;
+    R.stageData = null;
+    endRun(true);
+    return;
+  }
+
   const steps = [];
   const extra = hasRelic('sageStone') ? 1 : 0;
   if (kind === 'battle') {

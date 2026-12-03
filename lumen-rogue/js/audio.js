@@ -74,6 +74,14 @@ function sfx(kind, arg) {
       case 'ui':
         tone(660, 0.05, 'sine', 0.03);
         break;
+      case 'ascend': // 次の階へ：やわらかく上っていく2音
+        tone(PENTA[1], 0.18, 'sine', 0.05);
+        tone(PENTA[3], 0.28, 'sine', 0.05, 0.12);
+        break;
+      case 'act': // 新しい層へ：低い響きの上に、ゆっくり開く和音
+        tone(130, 1.2, 'sine', 0.07, 0, 98);
+        [0, 2, 4, 7].forEach((k, j) => tone(PENTA[k], 0.9, 'triangle', 0.045, 0.25 + j * 0.18));
+        break;
     }
   } catch (e) { /* 音が出なくてもゲームは続ける */ }
 }
