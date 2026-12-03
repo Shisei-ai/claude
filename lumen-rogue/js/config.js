@@ -14,21 +14,21 @@ const BALANCE = {
   itemCap: 3,           // アイテム所持上限（道具袋で増える）
 
   // --- ステージ（パズル）中 ---
-  startEnergy: 3,       // ステージ開始時のエナジー(◆)
-  maxEnergy: 9,         // エナジーの上限
-  chainEvery: 3,        // チェインがこの数に達するたびに◆を得る
-  chainEnergy: 1,       // チェイン達成で得る◆
-  overtimeHp: 1,        // 手数切れ後にタップするたびに失うHP
-  retreatHp: 3,         // 撤退時に失うHP
-  retreatHpBoss: 5,     // ボスから撤退したときに失うHP
+  startEnergy: 3,       // ステージ開始時の燐(◆)
+  maxEnergy: 9,         // 燐の上限
+  chainEvery: 3,        // 連灯がこの数に達するたびに燐を得る
+  chainEnergy: 1,       // 連灯達成で得る燐
+  overtimeHp: 1,        // 手数切れ後にタップするたびに削られる灯火(HP)
+  retreatHp: 3,         // 撤退時に削られる灯火
+  retreatHpBoss: 5,     // 楔の番人から撤退したときに削られる灯火
 
   // 手数の余裕（最短手数 + この値 が手数上限になる）。層ごと。
   slack: [3, 3, 2],
 
   // --- 報酬 ---
-  restHealRate: 0.4,    // 休憩所での回復割合（最大HPに対して）
-  bossHealRate: 0.25,   // ボス撃破時の回復割合
-  skipGold: 10,         // 報酬をスキップしたときのゴールド
+  restHealRate: 0.4,    // 灯の間での回復割合（最大灯火に対して）
+  bossHealRate: 0.25,   // 楔の番人を退けたときの回復割合
+  skipGold: 10,         // 報酬を見送ったときにもらえる油
 
   // レア度ごとの出現重み（層ごと）
   rarityWeights: [
@@ -37,7 +37,7 @@ const BALANCE = {
     { common: 40, uncommon: 42, rare: 18 },
   ],
 
-  // ショップの価格
+  // 油売りの値段
   prices: { common: 50, uncommon: 80, rare: 120, item: 35, relic: 150, heal: 35, cleanse: 60 },
 };
 
@@ -46,7 +46,7 @@ const ELEMENTS = {
   fire:    { name: '炎', color: '#ff6a3d' },
   ice:     { name: '氷', color: '#7fd4ff' },
   thunder: { name: '雷', color: '#ffd84a' },
-  light:   { name: '光', color: '#fff0c2' },
+  light:   { name: '光', color: '#e9f6ff' },
   time:    { name: '時', color: '#86e0c4' },
   shadow:  { name: '影', color: '#b9a2ff' },
   none:    { name: '無', color: '#c9b9a6' },

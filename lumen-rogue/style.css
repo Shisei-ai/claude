@@ -1,24 +1,27 @@
 /*
-  VOICE  : 夜の塔。静かで、灯りだけが温かい。
-  IDEA   : 漆塗りの盆に並んだ行灯（あんどん）。灯りを一つずつ吹き消していく。
-  PICTURE: 盤面そのもの。点灯マスは和紙越しの灯り、消灯マスは漆の黒。
-  COLOUR : 漆の黒赤 #140b0a を地に、和紙の白 #fff4dc、朱 #e5482d、金 #e9b949。
+  VOICE  : 太陽を失った世界。静かで冷たい闇の中、蒼い灯だけが希望。
+  IDEA   : 手にした蒼いランタンで、闇のマスを一つずつ灯していく。
+  PICTURE: 盤面そのもの。闇のマスは墨のような黒、灯ったマスは蒼白い炎。
+  COLOUR : 夜の黒 #05070c を地に、蒼 #4cc3ff / 深蒼 #2b7fff、灯の白 #e9f7ff、
+           油の金 #d9b26a（お金だけは温かい色）、危険の赤 #ff6b5e。
   TYPE   : 見出しは しっぽり明朝、本文は Zen 角ゴシック。
-  LAYOUT : スマホ縦持ち。上に状態、中央に盤面、下に親指で押すスキル。
+  LAYOUT : スマホ縦持ち。上に状態、中央に盤面、下に親指で押す術。
 */
 :root {
   color-scheme: dark;
-  --bg: #140b0a;
-  --bg2: #1f1210;
-  --panel: #2a1815;
-  --line: #4a2c25;
-  --ink: #f6ead8;
-  --muted: #b39d89;
-  --shu: #e5482d;     /* 朱 */
-  --gold: #e9b949;
-  --paper: #fff4dc;
-  --danger: #ff5a4a;
-  --ice: #7fd4ff;
+  --bg: #05070c;
+  --bg2: #0b111c;
+  --panel: #101828;
+  --line: #1f2b42;
+  --ink: #e6eef8;
+  --muted: #8796ae;
+  --ao: #4cc3ff;      /* 蒼：主役の色 */
+  --ao2: #2b7fff;     /* 深い蒼 */
+  --flame: #e9f7ff;   /* 灯の白 */
+  --oil: #d9b26a;     /* 油（お金） */
+  --seal: #9d6bff;    /* 封じられた闇 */
+  --danger: #ff6b5e;
+  --ice: #a8f0ff;
   --radius: 14px;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -29,9 +32,10 @@ body {
   font: 15px/1.55 "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
   min-height: 100dvh;
   overflow-x: clip;
+  /* 上空にかすかな蒼い光、足元はほぼ真っ暗 */
   background:
-    radial-gradient(120% 60% at 50% -10%, #3a1a12 0%, transparent 60%),
-    repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0 2px, transparent 2px 46px),
+    radial-gradient(110% 55% at 50% -12%, #0f2440 0%, transparent 62%),
+    radial-gradient(60% 40% at 50% 110%, #0a1220 0%, transparent 70%),
     var(--bg);
   background-attachment: fixed;
 }
@@ -39,13 +43,13 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 h1, h2, h3 { font-family: "Shippori Mincho B1", "Hiragino Mincho ProN", serif; font-weight: 800; margin: 0; }
 h2 { font-size: 24px; line-height: 1.2; margin: 14px 0 10px; text-wrap: balance; }
 h2 small { font-size: 14px; color: var(--muted); font-family: inherit; }
-h3 { font-size: 16px; color: var(--gold); margin: 18px 0 8px; }
+h3 { font-size: 16px; color: var(--ao); margin: 18px 0 8px; }
 p { margin: 6px 0; }
 .muted { color: var(--muted); font-size: 13px; }
 .note { color: var(--muted); font-size: 13px; }
 .center { text-align: center; }
 .warn-t { color: var(--danger); font-weight: 700; }
-.gold-t { color: var(--gold); }
+.gold-t { color: var(--oil); }
 .loading { text-align: center; margin-top: 40vh; color: var(--muted); }
 
 #app {
@@ -53,7 +57,7 @@ p { margin: 6px 0; }
   margin: 0 auto;
   padding: calc(var(--safe-t) + 8px) 14px calc(var(--safe-b) + 18px);
 }
-.screen.enter { animation: fadein .25s ease; }
+.screen.enter { animation: fadein .3s ease; }
 @keyframes fadein { from { opacity: 0; transform: translateY(6px); } }
 
 /* ---------- ボタン ---------- */
@@ -66,13 +70,17 @@ p { margin: 6px 0; }
 }
 .btn small { font-weight: 400; color: var(--muted); font-size: 12px; }
 .btn:active { transform: scale(.97); }
-.btn.primary { background: linear-gradient(180deg, #f0603f, var(--shu)); border-color: #ff7d5e; color: #fff; box-shadow: 0 4px 14px rgba(229,72,45,.35); }
-.btn.primary small { color: #ffe1d6; }
+.btn.primary {
+  background: linear-gradient(180deg, #3aa8f0, var(--ao2));
+  border-color: #6fd0ff; color: #fff;
+  box-shadow: 0 4px 18px rgba(43,127,255,.38), inset 0 1px 0 rgba(255,255,255,.25);
+}
+.btn.primary small { color: #d8f1ff; }
 .btn.ghost { background: transparent; }
 .btn.small { min-height: 40px; padding: 6px 12px; font-size: 14px; }
 .btn.tiny { min-height: 32px; padding: 2px 10px; font-size: 13px; margin-left: auto; }
 .btn:disabled { opacity: .4; cursor: default; }
-.btn:focus-visible, .cell:focus-visible, .sk:focus-visible, .room:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.btn:focus-visible, .cell:focus-visible, .sk:focus-visible, .room:focus-visible { outline: 2px solid var(--ao); outline-offset: 2px; }
 .bottom-btns { display: flex; gap: 10px; justify-content: center; margin: 20px 0 6px; flex-wrap: wrap; }
 .bottom-btns .btn { flex: 1 1 140px; }
 .bottom-btns.sticky {
@@ -86,7 +94,7 @@ p { margin: 6px 0; }
   display: inline-grid; place-items: center; flex: none;
   width: 22px; height: 22px; border-radius: 50%;
   font: 800 12px/1 "Shippori Mincho B1", serif;
-  color: #1a0e0c; background: var(--c);
+  color: #061019; background: var(--c);
   box-shadow: 0 0 10px color-mix(in srgb, var(--c) 45%, transparent);
 }
 .badge.big { width: 30px; height: 30px; font-size: 16px; }
@@ -94,44 +102,72 @@ p { margin: 6px 0; }
 .chip {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 4px 9px 4px 5px; border-radius: 999px;
-  background: #24140f; border: 1px solid var(--line); font-size: 13px;
+  background: #0d1522; border: 1px solid var(--line); font-size: 13px;
 }
-.chip small { color: var(--gold); font-weight: 700; }
-.chip.set { border-color: var(--gold); }
-.chip.combo { border-color: var(--shu); color: #ffb3a1; padding-left: 9px; }
-.chip.relic { border-color: #ff9b6a; padding-left: 9px; }
-.chip.item { border-color: var(--gold); padding-left: 9px; }
-.chip.curse { border-color: #9b6bff; color: #cdb8ff; padding-left: 9px; }
+.chip small { color: var(--ao); font-weight: 700; }
+.chip.set { border-color: var(--ao); }
+.chip.combo { border-color: var(--ao2); color: #a9dcff; padding-left: 9px; }
+.chip.relic { border-color: #7fd8ff; padding-left: 9px; }
+.chip.item { border-color: var(--oil); padding-left: 9px; }
+.chip.curse { border-color: var(--seal); color: #cdb8ff; padding-left: 9px; }
 .chip.pas { cursor: pointer; }
-.tag { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 12px; background: #3a221c; color: var(--muted); white-space: nowrap; }
-.tag.up { background: var(--gold); color: #1a0e0c; font-weight: 700; }
-.tag.mod { background: #3b2a50; color: #dccbff; }
-.tag.mod.warn { background: #5a2018; color: #ffc4b5; }
-.tag.buff { background: #4b3b12; color: #ffe7a3; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 12px; background: #162033; color: var(--muted); white-space: nowrap; }
+.tag.up { background: var(--ao); color: #061019; font-weight: 700; }
+.tag.mod { background: #24204a; color: #dccbff; }
+.tag.mod.warn { background: #3d1418; color: #ffc4bd; }
+.tag.buff { background: #0f2c45; color: #bfe9ff; }
 
 /* ---------- タイトル ---------- */
-.title-screen { text-align: center; padding-top: 4vh; }
-.tower { margin: 0 auto; width: 140px; filter: drop-shadow(0 0 30px rgba(255,170,90,.25)); }
-.tower .tw { fill: #2a1613; stroke: #4e2a22; stroke-width: 1.5; }
-.tower .won { fill: #ffd9a0; animation: flicker 4s infinite; }
-.tower .woff { fill: #1a0d0b; }
-@keyframes flicker { 0%, 100% { opacity: 1; } 45% { opacity: .55; } 50% { opacity: 1; } 80% { opacity: .2; } 85% { opacity: 1; } }
-h1 { font-size: clamp(40px, 12vw, 56px); line-height: 1.05; margin-top: 8px; letter-spacing: .06em;
-  text-shadow: 0 0 24px rgba(255,190,110,.45); }
-h1 small { display: block; font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; color: var(--gold); letter-spacing: .3em; margin-top: 8px; }
+.title-screen { text-align: center; padding-top: 3vh; }
+.tower { margin: 0 auto; width: 180px; }
+.tower .tw, .pro-lantern .tw { fill: #0c1320; stroke: #1c2a44; stroke-width: 1.5; }
+.won { fill: var(--ao); animation: flicker 5s infinite; filter: drop-shadow(0 0 3px var(--ao)); }
+.woff { fill: #03050a; }
+@keyframes flicker { 0%, 100% { opacity: 1; } 45% { opacity: .55; } 50% { opacity: 1; } 80% { opacity: .25; } 85% { opacity: 1; } }
+/* 蒼いランタン：ゆっくり揺れて、光の輪が呼吸する */
+/* 振り子のように、取っ手（上の輪）を支点に揺らす */
+.lantern { animation: sway 4s ease-in-out infinite; transform-box: view-box; transform-origin: 0 0; }
+.lantern .halo { animation: breathe 3s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.ln-h { fill: none; stroke: #5d7598; stroke-width: 1.5; }
+.ln-f { fill: #3a4d6c; }
+.ln-g { fill: rgba(150,220,255,.18); stroke: #7fb6e6; stroke-width: 1; }
+.ln-fire { fill: #e9f7ff; filter: drop-shadow(0 0 4px #4cc3ff) drop-shadow(0 0 10px #2b7fff); animation: fire 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes sway { 0%, 100% { transform: translate(40px, 124px) rotate(-4deg) translate(0, 26px); } 50% { transform: translate(40px, 124px) rotate(4deg) translate(0, 26px); } }
+@keyframes breathe { 50% { transform: scale(1.15); opacity: .75; } }
+@keyframes fire { 50% { transform: scaleY(1.18) scaleX(.9); } }
+h1 {
+  font-size: clamp(48px, 15vw, 68px); line-height: 1.05; margin-top: 4px; letter-spacing: .14em;
+  color: #eaf7ff; text-shadow: 0 0 18px rgba(76,195,255,.65), 0 0 46px rgba(43,127,255,.45);
+}
+h1 small { display: block; font: 700 12px/1 "Zen Kaku Gothic New", sans-serif; color: var(--ao); letter-spacing: .28em; margin-top: 10px; }
 .lead { color: var(--muted); margin: 10px 0 22px; }
 .menu { display: grid; gap: 10px; max-width: 360px; margin: 0 auto; }
 .menu .btn { width: 100%; justify-content: space-between; }
+.menu > .btn.small { justify-content: center; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .stats { color: var(--muted); font-size: 12px; margin-top: 22px; }
 
-/* ---------- キャラ選択 ---------- */
+/* ---------- 物語（プロローグ・結末） ---------- */
+.prologue { min-height: 92dvh; display: grid; align-content: center; text-align: center; }
+.pro-lantern { margin: 0 auto 8px; width: 180px; opacity: .9; }
+.lore { display: grid; gap: 10px; margin: 8px auto 6px; max-width: 30em; }
+.lore p {
+  margin: 0; font: 700 16px/1.9 "Shippori Mincho B1", serif; color: #d6e6f7;
+  animation: rise 1.4s ease both;
+}
+.lore p:nth-last-child(2) { color: var(--flame); text-shadow: 0 0 14px rgba(76,195,255,.55); }
+.prologue .btn { animation: rise 1s ease both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+.over .lore { text-align: center; padding: 6px 0 2px; }
+.over .lore p { font-size: 15px; }
+
+/* ---------- 灯芯選択 ---------- */
 .chars { display: grid; gap: 10px; }
 .char {
   text-align: left; padding: 12px 14px; border-radius: var(--radius);
   background: var(--bg2); border: 1px solid var(--line); cursor: pointer;
 }
-.char.sel { border-color: var(--shu); box-shadow: 0 0 0 1px var(--shu), 0 6px 20px rgba(229,72,45,.2); background: #2b1511; }
+.char.sel { border-color: var(--ao); box-shadow: 0 0 0 1px var(--ao), 0 6px 22px rgba(76,195,255,.18); background: #0c1a2b; }
 .char.locked { opacity: .45; }
 .char-h { display: flex; justify-content: space-between; align-items: baseline; }
 .char-h b { font-family: "Shippori Mincho B1", serif; font-size: 18px; }
@@ -139,7 +175,7 @@ h1 small { display: block; font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; c
 .char p { color: var(--muted); font-size: 13px; margin: 4px 0 8px; }
 .pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .pill { min-height: 38px; padding: 4px 14px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--line); cursor: pointer; }
-.pill.sel { background: var(--shu); border-color: var(--shu); color: #fff; font-weight: 700; }
+.pill.sel { background: var(--ao2); border-color: var(--ao); color: #fff; font-weight: 700; }
 
 /* ---------- 上部バー ---------- */
 .top {
@@ -149,55 +185,76 @@ h1 small { display: block; font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; c
   background: linear-gradient(var(--bg) 70%, transparent);
 }
 .hp { display: flex; align-items: center; gap: 8px; }
-.hp .lbl { font-size: 12px; color: var(--muted); }
+/* 灯火のアイコン（小さな蒼い炎） */
+.flame {
+  width: 12px; height: 16px; flex: none;
+  background: radial-gradient(circle at 50% 70%, #fff 0 18%, var(--ao) 45%, var(--ao2) 75%);
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  box-shadow: 0 0 10px rgba(76,195,255,.7);
+}
 .hp b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .hp b small { color: var(--muted); font-weight: 400; }
-.bar { flex: 1; height: 8px; border-radius: 99px; background: #3a1f1a; overflow: hidden; max-width: 140px; }
-.bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--shu), #ff8a5c); border-radius: 99px; transition: width .3s; }
+.bar { flex: 1; height: 8px; border-radius: 99px; background: #111a2a; overflow: hidden; max-width: 140px; }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--ao2), var(--ao), #c9f0ff); border-radius: 99px; transition: width .3s; box-shadow: 0 0 8px rgba(76,195,255,.6); }
 .bar.long { max-width: none; height: 10px; margin-top: 6px; }
-.bar.long i { background: linear-gradient(90deg, #c99a2e, var(--gold)); }
-.gold { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--gold); font-variant-numeric: tabular-nums; }
-.coin { width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff1b8, var(--gold) 60%, #a77a16); box-shadow: inset 0 0 0 3px transparent; position: relative; }
-.coin::after { content: ""; position: absolute; inset: 4px; border: 1.5px solid #7a5810; border-radius: 2px; }
+.bar.long i { background: linear-gradient(90deg, #b88a3a, #ffe4a0); box-shadow: 0 0 8px rgba(255,220,150,.5); }
+.gold { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--oil); font-variant-numeric: tabular-nums; }
+/* 油のしずく */
+.coin {
+  width: 11px; height: 14px; flex: none;
+  background: radial-gradient(circle at 40% 65%, #fff3cf, var(--oil) 55%, #8a6526);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  transform: rotate(180deg);
+}
 .floor { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.floor small { font-size: 12px; }
 .floor b { color: var(--ink); font-size: 16px; }
 
 /* ---------- マップ ---------- */
 .track { display: flex; gap: 3px; margin: 12px 0 4px; }
-.track i { flex: 1; height: 6px; border-radius: 3px; background: #33201b; }
-.track i.boss { background: #5a2a20; height: 10px; margin-top: -2px; }
-.track i.done { background: #6e4a3a; }
-.track i.now { background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+.track i { flex: 1; height: 6px; border-radius: 3px; background: #111a29; }
+.track i.boss { background: #2a1d4a; height: 10px; margin-top: -2px; }
+.track i.done { background: #2c5f8c; box-shadow: 0 0 6px rgba(76,195,255,.35); }
+.track i.now { background: var(--flame); box-shadow: 0 0 12px var(--ao); }
+.act-intro {
+  margin: 14px 0 4px; padding: 14px 16px; border-radius: var(--radius); text-align: center;
+  background: radial-gradient(120% 100% at 50% 0%, #0f2440, var(--bg2) 70%);
+  border: 1px solid #1d3556;
+}
+.act-intro small { color: var(--muted); font-size: 12px; letter-spacing: .2em; }
+.act-intro b { display: block; font: 800 24px/1.3 "Shippori Mincho B1", serif; color: var(--flame); text-shadow: 0 0 14px rgba(76,195,255,.5); }
+.act-intro p { color: #b9cbe2; font-size: 13px; margin-top: 6px; }
 .rooms { display: grid; gap: 10px; }
 .room {
   display: flex; align-items: center; gap: 14px; text-align: left;
   padding: 14px; min-height: 72px; border-radius: var(--radius); cursor: pointer;
-  background: linear-gradient(180deg, #2c1814, #221210); border: 1px solid var(--line);
+  background: linear-gradient(180deg, #0e1626, #0a101b); border: 1px solid var(--line);
   transition: transform .08s;
 }
 .room:active { transform: scale(.98); }
 .room .mark {
   flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 10px;
-  font: 800 24px/1 "Shippori Mincho B1", serif; background: #3a211b; color: var(--paper);
+  font: 800 24px/1 "Shippori Mincho B1", serif; background: #030509; color: #6d7f9c;
+  box-shadow: inset 0 0 0 1px #1a2438;
 }
 .room-t { display: grid; }
 .room-t b { font-size: 17px; }
 .room-t small { color: var(--muted); font-size: 13px; }
-.room-elite .mark { background: #5a1f15; color: #ffb39e; }
-.room-boss { border-color: var(--shu); box-shadow: 0 0 24px rgba(229,72,45,.25); }
-.room-boss .mark { background: var(--shu); color: #fff; }
-.room-shop .mark { color: var(--gold); }
-.room-rest .mark { color: #9fe0c8; }
-.room-event .mark { color: #cdb8ff; }
-.room-treasure .mark { color: var(--gold); background: #4a3612; }
+.room-elite .mark { color: #b7a3ff; box-shadow: inset 0 0 0 1px #3b2d6b; }
+.room-boss { border-color: var(--seal); box-shadow: 0 0 26px rgba(157,107,255,.22); }
+.room-boss .mark { background: #1c1236; color: #e3d6ff; }
+.room-shop .mark { color: var(--oil); }
+.room-rest .mark { color: var(--flame); background: #0d2236; text-shadow: 0 0 10px var(--ao); }
+.room-event .mark { color: #9fc4e8; }
+.room-treasure .mark { color: var(--flame); background: #0d2236; text-shadow: 0 0 10px var(--ao); }
 .panel {
   margin-top: 14px; padding: 12px 14px; border-radius: var(--radius);
   background: var(--bg2); border: 1px solid var(--line); cursor: pointer;
 }
 .panel-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.link { color: var(--gold); font-size: 13px; }
+.link { color: var(--ao); font-size: 13px; }
 
-/* ---------- カード（スキル・アイテム・秘宝） ---------- */
+/* ---------- カード（術・道具・遺物） ---------- */
 .cards, .picks, .stocks, .wares { display: grid; gap: 10px; }
 .card {
   text-align: left; padding: 12px; border-radius: 12px;
@@ -206,33 +263,33 @@ h1 small { display: block; font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; c
 }
 .card-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .card-h b { font-size: 16px; font-family: "Shippori Mincho B1", serif; }
-.card .lv { color: var(--gold); font-size: 13px; font-weight: 700; }
+.card .lv { color: var(--ao); font-size: 13px; font-weight: 700; }
 .card-meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
 .card p { font-size: 14px; margin: 6px 0 0; }
 .card .diff { color: var(--muted); font-size: 12px; }
-.card.r-rare { background: linear-gradient(135deg, #2b1a10, #201110 60%); box-shadow: inset 0 0 0 1px rgba(233,185,73,.35); }
-.card.relic { border-left-color: #ff9b6a; }
-.card.item { border-left-color: var(--gold); }
-.card.curse { border-left-color: #9b6bff; }
-.card.combo { border-left-color: var(--shu); }
+.card.r-rare { background: linear-gradient(135deg, #0f2238, #0b111c 60%); box-shadow: inset 0 0 0 1px rgba(76,195,255,.35); }
+.card.relic { border-left-color: #7fd8ff; }
+.card.item { border-left-color: var(--oil); }
+.card.curse { border-left-color: var(--seal); }
+.card.combo { border-left-color: var(--ao2); }
 .card.unknown { opacity: .5; }
 .pick, .stock { display: block; width: 100%; padding: 0; background: none; border: 0; text-align: left; cursor: pointer; position: relative; }
 .pick:active .card, .stock:active .card { transform: scale(.98); }
 .pick:disabled { opacity: .45; }
-.stock.eq .card { box-shadow: 0 0 0 1px var(--gold); }
+.stock.eq .card { box-shadow: 0 0 0 1px var(--ao); }
 .stock-tag { position: absolute; right: 10px; top: 10px; font-size: 11px; color: var(--muted); }
-.stock.eq .stock-tag { color: var(--gold); }
+.stock.eq .stock-tag { color: var(--ao); }
 .ware { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
 .ware .btn { min-width: 84px; }
 
-/* ---------- 装備 ---------- */
+/* ---------- 付け替え ---------- */
 .slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .slot {
   display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 8px 10px;
   border-radius: 12px; background: var(--bg2); border: 1px dashed var(--line); text-align: left;
 }
-.slot.filled { border: 1px solid var(--c); cursor: pointer; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 14%, #221210), #221210); }
-.slot small { margin-left: auto; color: var(--gold); }
+.slot.filled { border: 1px solid var(--c); cursor: pointer; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 14%, #0b111c), #0b111c); }
+.slot small { margin-left: auto; color: var(--ao); }
 .slot.empty { justify-content: center; color: var(--muted); }
 .sets, .combos { display: grid; gap: 6px; }
 .setrow, .comborow {
@@ -241,11 +298,11 @@ h1 small { display: block; font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; c
 }
 .setrow small { grid-column: 3; color: var(--muted); }
 .setrow small:first-of-type { grid-row: 1; }
-.setrow small.hit { color: var(--gold); font-weight: 700; }
-.setrow.on { opacity: 1; box-shadow: inset 0 0 0 1px var(--gold); }
+.setrow small.hit { color: var(--ao); font-weight: 700; }
+.setrow.on { opacity: 1; box-shadow: inset 0 0 0 1px var(--ao); }
 .comborow { grid-template-columns: auto 1fr; }
-.comborow.on { opacity: 1; box-shadow: inset 0 0 0 1px var(--shu); }
-.comborow b { color: #ffb3a1; }
+.comborow.on { opacity: 1; box-shadow: inset 0 0 0 1px var(--ao2); }
+.comborow b { color: #a9dcff; }
 .comborow small { color: var(--muted); }
 
 /* ---------- ステージ ---------- */
@@ -254,15 +311,16 @@ h1 small { display: block; font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; c
 .moves, .chain { text-align: center; line-height: 1; }
 .moves b, .chain b { font: 800 34px/1 "Shippori Mincho B1", serif; font-variant-numeric: tabular-nums; }
 .moves small:last-child, .chain small:last-child { display: inline; font-size: 13px; }
-.moves.low b { color: var(--gold); }
+.moves.low b { color: var(--oil); }
 .moves.over b { color: var(--danger); animation: throb 1s infinite; }
 @keyframes throb { 50% { opacity: .5; } }
-.chain.on b { color: var(--gold); text-shadow: 0 0 12px rgba(233,185,73,.6); }
+.chain.on b { color: var(--flame); text-shadow: 0 0 12px var(--ao), 0 0 24px var(--ao2); }
 .energy { text-align: center; }
+/* 燐：小さな蒼い火の粉 */
 .pips { display: inline-flex; gap: 3px; align-items: center; margin-top: 4px; }
-.pips i { width: 11px; height: 11px; transform: rotate(45deg); background: #3a2420; border-radius: 2px; }
-.pips i.on { background: linear-gradient(135deg, #fff1c2, var(--gold)); box-shadow: 0 0 8px rgba(233,185,73,.7); }
-.pips b { margin-left: 6px; font-size: 16px; color: var(--gold); }
+.pips i { width: 10px; height: 10px; transform: rotate(45deg); background: #121b2b; border-radius: 2px; }
+.pips i.on { background: linear-gradient(135deg, #fff, var(--ao)); box-shadow: 0 0 8px rgba(76,195,255,.8); }
+.pips b { margin-left: 6px; font-size: 16px; color: var(--ao); }
 .stage-sub { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin: 8px 0 6px; font-size: 13px; }
 .stage-name { color: var(--muted); }
 
@@ -277,66 +335,79 @@ h1 small { display: block; font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; c
   aspect-ratio: var(--w) / var(--h);
   padding: clamp(6px, 2vw, 12px);
   border-radius: 18px;
-  background: linear-gradient(160deg, #2a1310, #180b09);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 18px 40px rgba(0,0,0,.5), 0 0 0 1px #3a1d17;
+  background: linear-gradient(160deg, #0b1220, #04060b);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 18px 40px rgba(0,0,0,.6), 0 0 0 1px #17223a;
 }
+/* 闇のマス：墨のような黒。ほんの少しだけ縁が見える */
 .cell {
   position: relative; padding: 0; border: 0; cursor: pointer;
   border-radius: 22%;
-  background: linear-gradient(160deg, #2d1814, #1d0f0c);
-  box-shadow: inset 0 0 0 1px #432620, inset 0 -3px 6px rgba(0,0,0,.4);
-  transition: background .18s, box-shadow .18s, transform .1s;
+  background: radial-gradient(circle at 50% 40%, #0c121e, #030509 80%);
+  box-shadow: inset 0 0 0 1px #18233a, inset 0 -3px 6px rgba(0,0,0,.6);
+  transition: background .22s, box-shadow .22s, transform .1s;
 }
 .cell:active { transform: scale(.93); }
-.cell.on {
-  background:
-    repeating-linear-gradient(0deg, rgba(160,90,40,.10) 0 1px, transparent 1px 25%),
-    radial-gradient(circle at 50% 42%, #fffdf6 0%, #ffe9bd 42%, #f6b46a 100%);
-  box-shadow: 0 0 18px rgba(255,190,110,.55), inset 0 0 0 1px rgba(255,255,255,.5), inset 0 -4px 8px rgba(190,90,30,.35);
+/* 灯ったマス：蒼白い炎の光 */
+.cell.lit {
+  background: radial-gradient(circle at 50% 46%, #ffffff 0%, #d9f3ff 30%, #6ccfff 68%, #2b7fff 100%);
+  box-shadow: 0 0 18px rgba(76,195,255,.6), 0 0 34px rgba(43,127,255,.25), inset 0 0 0 1px rgba(255,255,255,.55), inset 0 -4px 8px rgba(20,80,180,.35);
 }
+/* 灯ったマスの中の小さな炎 */
+.flm {
+  position: absolute; left: 50%; top: 50%; width: 22%; height: 32%;
+  transform: translate(-50%, -58%);
+  background: radial-gradient(circle at 50% 72%, #fff 0 30%, rgba(255,255,255,.4) 60%, transparent 72%);
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  animation: flm 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes flm { 50% { transform: translate(-50%, -62%) scale(.9, 1.15); } }
 .cell.wall { background: transparent; box-shadow: none; cursor: default; }
 .cell.lock::after {
   content: ""; position: absolute; right: 8%; bottom: 8%; width: 26%; height: 22%;
-  border-radius: 3px; background: #8a6a3a;
+  border-radius: 3px; background: #5d7598;
 }
 .cell.lock .lock-m {
   position: absolute; right: 13%; bottom: 26%; width: 16%; height: 16%;
-  border: 2px solid #8a6a3a; border-bottom: 0; border-radius: 6px 6px 0 0;
+  border: 2px solid #5d7598; border-bottom: 0; border-radius: 6px 6px 0 0;
 }
-.cell.on.lock::after, .cell.on.lock .lock-m { border-color: #7a4a1e; background-color: #7a4a1e; }
-.cell.on.lock .lock-m { background: none; }
-.cell.seal { box-shadow: 0 0 14px rgba(229,72,45,.6), inset 0 0 0 2px var(--shu); }
+.cell.lit.lock::after { background: #1b4f8f; }
+.cell.lit.lock .lock-m { border-color: #1b4f8f; }
+/* 封じられた闇：紫の結界 */
+.cell.seal { box-shadow: 0 0 14px rgba(157,107,255,.55), inset 0 0 0 2px var(--seal); }
 .seal-m {
   position: absolute; inset: 18% 30%; display: grid; place-items: center;
-  background: #fff8ea; color: var(--shu); border: 1px solid var(--shu); border-radius: 2px;
+  background: #120b24; color: #d9c8ff; border: 1px solid var(--seal); border-radius: 2px;
   font: 800 clamp(10px, 3.4vw, 16px)/1 "Shippori Mincho B1", serif;
+  text-shadow: 0 0 6px var(--seal);
 }
-.cell.frozen { box-shadow: inset 0 0 0 2px var(--ice), 0 0 12px rgba(127,212,255,.45); }
+.cell.frozen { box-shadow: inset 0 0 0 2px var(--ice), 0 0 12px rgba(168,240,255,.45); }
 .cell.frozen::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit;
-  background: linear-gradient(135deg, rgba(200,240,255,.45), rgba(127,212,255,.1) 60%);
+  background: linear-gradient(135deg, rgba(230,250,255,.5), rgba(168,240,255,.1) 60%);
 }
-.cell.shatter::before { background: repeating-linear-gradient(45deg, rgba(200,240,255,.5) 0 3px, rgba(127,212,255,.1) 3px 8px); }
+.cell.shatter::before { background: repeating-linear-gradient(45deg, rgba(230,250,255,.55) 0 3px, rgba(168,240,255,.1) 3px 8px); }
 .frz { position: absolute; top: 3px; right: 5px; font-size: 11px; font-weight: 700; color: #04324a; background: var(--ice); border-radius: 6px; padding: 0 4px; line-height: 1.4; }
 .cell.hint::after {
   content: ""; position: absolute; inset: -3px; border-radius: 26%;
-  border: 3px solid #ffffff; box-shadow: 0 0 14px #fff, 0 0 4px var(--shu);
+  border: 3px solid #ffffff; box-shadow: 0 0 14px #fff, 0 0 6px var(--ao);
   animation: hint 1s ease-in-out infinite;
 }
 @keyframes hint { 50% { opacity: .25; transform: scale(.92); } }
 .cell.fix::after {
   content: ""; position: absolute; inset: -3px; border-radius: 26%;
-  border: 2px dashed var(--gold); animation: hint 1.4s ease-in-out infinite;
+  border: 2px dashed var(--ao); animation: hint 1.4s ease-in-out infinite;
 }
-.cell.pop { animation: pop .32s ease; }
-@keyframes pop { 0% { transform: scale(.78); filter: brightness(1.8); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
-.board.targeting .cell:not(.wall) { outline: 1px dashed rgba(255,255,255,.35); outline-offset: -4px; }
-.clearing .board { animation: glowout 1.2s ease forwards; }
-@keyframes glowout { 30% { box-shadow: 0 0 60px rgba(255,200,120,.6), 0 0 0 1px #3a1d17; } 100% { box-shadow: 0 0 0 rgba(0,0,0,0), 0 0 0 1px #3a1d17; } }
+.cell.pop { animation: pop .34s ease; }
+@keyframes pop { 0% { transform: scale(.78); filter: brightness(1.9); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.board.targeting .cell:not(.wall) { outline: 1px dashed rgba(170,220,255,.4); outline-offset: -4px; }
+/* 全灯：盤面全体が蒼く燃え上がる */
+.clearing .board { animation: glowup 1.2s ease forwards; }
+@keyframes glowup { 30% { box-shadow: 0 0 70px rgba(76,195,255,.7), 0 0 0 1px #4cc3ff; } 100% { box-shadow: 0 0 30px rgba(76,195,255,.25), 0 0 0 1px #17223a; } }
 .clear-banner {
   position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
-  font: 800 clamp(34px, 11vw, 52px)/1 "Shippori Mincho B1", serif; color: var(--paper);
-  text-shadow: 0 0 20px rgba(255,190,110,.9), 0 2px 0 #000; letter-spacing: .1em;
+  font: 800 clamp(36px, 12vw, 56px)/1 "Shippori Mincho B1", serif; color: #fff;
+  text-shadow: 0 0 20px var(--ao), 0 0 40px var(--ao2), 0 2px 0 #000; letter-spacing: .2em;
   animation: banner 1.2s ease;
 }
 @keyframes banner { 0% { opacity: 0; transform: scale(1.4); } 25% { opacity: 1; transform: scale(1); } }
@@ -348,11 +419,11 @@ h1 small { display: block; font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; c
 }
 .info > div { flex: 1; }
 .info b { font-size: 14px; }
-.info.sel { border-color: var(--c, var(--gold)); background: linear-gradient(180deg, color-mix(in srgb, var(--c, var(--gold)) 10%, var(--bg2)), var(--bg2)); }
-.info.danger { border-color: var(--danger); background: #2e1210; }
+.info.sel { border-color: var(--c, var(--ao)); background: linear-gradient(180deg, color-mix(in srgb, var(--c, var(--ao)) 10%, var(--bg2)), var(--bg2)); }
+.info.danger { border-color: var(--danger); background: #1f0c10; }
 .info.muted { color: var(--muted); }
-.info .x { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #3a221c; cursor: pointer; font-size: 18px; }
-.hint-t { flex: none; color: var(--gold); font-weight: 700; font-size: 12px; text-align: center; max-width: 5.5em; }
+.info .x { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; background: #162033; cursor: pointer; font-size: 18px; }
+.hint-t { flex: none; color: var(--ao); font-weight: 700; font-size: 12px; text-align: center; max-width: 5.5em; }
 .info .warn-t { flex: none; font-size: 12px; max-width: 6em; text-align: center; }
 
 .skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(31%, 120px), 1fr)); gap: 8px; }
@@ -360,32 +431,32 @@ h1 small { display: block; font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; c
   position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 0 8px;
   align-items: center; text-align: left;
   min-height: 58px; padding: 8px 10px; border-radius: 12px; cursor: pointer;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 16%, #2a1714), #1f110f);
-  border: 1px solid color-mix(in srgb, var(--c) 45%, #3a221c);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c) 14%, #0e1626), #090e18);
+  border: 1px solid color-mix(in srgb, var(--c) 45%, #1f2b42);
   transition: transform .08s;
 }
 .sk:active { transform: scale(.96); }
 .sk-el {
   grid-row: span 2; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
-  font: 800 15px/1 "Shippori Mincho B1", serif; color: #1a0e0c; background: var(--c);
+  font: 800 15px/1 "Shippori Mincho B1", serif; color: #061019; background: var(--c);
   box-shadow: 0 0 12px color-mix(in srgb, var(--c) 50%, transparent);
 }
 .sk-n { font-weight: 700; font-size: 13px; line-height: 1.25; }
-.sk-n small { color: var(--gold); margin-left: 3px; font-size: 11px; }
-.sk-c { font-size: 12px; color: var(--gold); }
+.sk-n small { color: var(--ao); margin-left: 3px; font-size: 11px; }
+.sk-c { font-size: 12px; color: var(--ao); }
 .sk .uses { position: absolute; top: 4px; right: 6px; font-size: 10px; color: var(--muted); }
 .sk.sel { box-shadow: 0 0 0 2px var(--c), 0 0 18px color-mix(in srgb, var(--c) 45%, transparent); }
 .sk.dim { opacity: .45; }
 .sub-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .it {
   min-height: 36px; padding: 4px 12px; border-radius: 999px; cursor: pointer;
-  background: #2f2310; border: 1px solid #6b5420; color: #ffe7a3; font-size: 13px;
+  background: #1d1810; border: 1px solid #5e4a24; color: #f3dca8; font-size: 13px;
 }
-.it.sel { background: var(--gold); color: #1a0e0c; font-weight: 700; }
+.it.sel { background: var(--oil); color: #1a1206; font-weight: 700; }
 .stage-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
 
-/* ---------- 報酬・イベント・休憩 ---------- */
-.glow { text-align: center; font-size: 28px; text-shadow: 0 0 18px rgba(255,190,110,.5); margin-top: 18px; }
+/* ---------- 報酬・イベント・灯の間 ---------- */
+.glow { text-align: center; font-size: 28px; color: var(--flame); text-shadow: 0 0 18px rgba(76,195,255,.55); margin-top: 18px; }
 .lines { list-style: none; padding: 0; margin: 6px 0; text-align: center; color: var(--muted); font-size: 14px; }
 .lines li { padding: 2px 0; }
 .choices { display: grid; gap: 10px; margin-top: 16px; }
@@ -396,21 +467,22 @@ h1 small { display: block; font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; c
 .choice b { font-size: 16px; }
 .choice span { color: var(--muted); font-size: 13px; }
 .choice:disabled { opacity: .4; }
-.story { font-size: 16px; line-height: 1.8; padding: 14px; border-left: 3px solid var(--line); color: #e9dcc8; }
+.story { font-size: 16px; line-height: 1.85; padding: 14px; border-left: 3px solid #1d3556; color: #cfdeef; }
 .result { font-size: 16px; padding: 14px; border-radius: 12px; background: var(--bg2); text-align: center; }
+.rest .note { font-size: 14px; color: #b9cbe2; }
 
-/* ---------- 結果 ---------- */
-.over.win h2 { color: var(--paper); }
-.over.lose h2 { color: #ffb3a1; }
+/* ---------- 結末 ---------- */
+.over.win h2 { color: #fff; }
+.over.lose h2 { color: #9fb3cc; text-shadow: none; }
 .over .lead { text-align: center; }
 .result-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
 .result-grid div { text-align: center; padding: 10px 4px; border-radius: 12px; background: var(--bg2); }
 .result-grid small { display: block; color: var(--muted); font-size: 11px; }
 .result-grid b { font: 800 26px/1.2 "Shippori Mincho B1", serif; }
 
-/* ---------- 研究所 ---------- */
+/* ---------- 残り火の里 ---------- */
 .big-num { font-size: 15px; }
-.big-num b { font: 800 30px/1 "Shippori Mincho B1", serif; color: var(--gold); margin-left: 6px; }
+.big-num b { font: 800 30px/1 "Shippori Mincho B1", serif; color: #ffe4a0; margin-left: 6px; text-shadow: 0 0 12px rgba(255,220,150,.4); }
 .labrows { display: grid; gap: 8px; }
 .labrow {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -422,12 +494,12 @@ h1 small { display: block; font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; c
 .labrow .btn { flex: none; min-width: 84px; }
 
 /* ---------- 遊び方 ---------- */
-.how p { color: #e9dcc8; }
-.how b { color: var(--paper); }
+.how p { color: #cfdeef; }
+.how b { color: var(--flame); }
 .mini { display: flex; align-items: center; gap: 12px; justify-content: center; margin: 10px 0; font-size: 13px; color: var(--muted); }
 .minib { display: grid; grid-template-columns: repeat(3, 22px); gap: 3px; }
-.minib i { width: 22px; height: 22px; border-radius: 5px; background: #2d1814; box-shadow: inset 0 0 0 1px #432620; }
-.minib i.on { background: radial-gradient(circle, #fffdf6, #f6b46a); box-shadow: 0 0 8px rgba(255,190,110,.6); }
+.minib i { width: 22px; height: 22px; border-radius: 5px; background: #04060b; box-shadow: inset 0 0 0 1px #18233a; }
+.minib i.lit { background: radial-gradient(circle, #fff, #6ccfff 70%, #2b7fff); box-shadow: 0 0 8px rgba(76,195,255,.7); }
 
 /* ---------- トースト・モーダル ---------- */
 #toasts {
@@ -436,27 +508,27 @@ h1 small { display: block; font: 700 13px/1 "Zen Kaku Gothic New", sans-serif; c
 }
 .toast {
   padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 700;
-  background: rgba(30,16,13,.95); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.4);
+  background: rgba(8,13,22,.95); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.5);
   animation: toast 1.9s ease forwards;
 }
-.toast.energy { color: var(--gold); border-color: #6b5420; }
+.toast.energy { color: var(--ao); border-color: #1d4a72; }
 .toast.moves { color: #9fe0c8; }
-.toast.good { color: #ffe7a3; border-color: var(--gold); }
-.toast.warn { color: #ffc4b5; border-color: #7a2a1f; }
-.toast.big { font: 800 22px/1.2 "Shippori Mincho B1", serif; padding: 10px 22px; color: var(--paper); }
+.toast.good { color: var(--flame); border-color: var(--ao); }
+.toast.warn { color: #ffc4bd; border-color: #6b2228; }
+.toast.big { font: 800 22px/1.2 "Shippori Mincho B1", serif; padding: 10px 22px; color: #fff; text-shadow: 0 0 10px var(--ao); }
 @keyframes toast { 0% { opacity: 0; transform: translateY(-8px); } 10%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
 #modal { position: fixed; inset: 0; z-index: 60; display: none; }
 #modal.show { display: block; }
-.modal-bg { position: absolute; inset: 0; background: rgba(8,4,3,.7); }
+.modal-bg { position: absolute; inset: 0; background: rgba(2,4,8,.75); }
 .modal-card {
   position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
   width: min(100%, 560px); max-height: 82dvh; overflow: auto;
   padding: 18px 16px calc(var(--safe-b) + 16px); border-radius: 20px 20px 0 0;
-  background: #22120f; border-top: 1px solid var(--line);
+  background: #0b1220; border-top: 1px solid #1d3556;
   animation: sheet .2s ease;
 }
 @keyframes sheet { from { transform: translate(-50%, 30px); opacity: 0; } }
-.modal-card h3 { margin-top: 0; font-size: 18px; color: var(--paper); }
+.modal-card h3 { margin-top: 0; font-size: 18px; color: var(--flame); }
 .modal-btns { display: flex; gap: 10px; margin-top: 14px; }
 .modal-btns .btn { flex: 1; }
 .modal-list { display: grid; gap: 8px; }

@@ -1,19 +1,20 @@
 // ============================================================
 // stage.js — パズル（ステージ）中のルール
 // ------------------------------------------------------------
+// 目的：盤面の「闇」をすべて灯すこと。
 // プレイヤーの行動は3種類だけです。
 //   1. マスをタップ（手数を1使う）
-//   2. スキルを使う（エナジー◆を使う。手数は使わない）
+//   2. スキルを使う（燐◆を使う。手数は使わない）
 //   3. アイテムを使う（何も消費しない。使い切り）
 // どの行動も doAction() を通ります。doAction は
 //   ・巻き戻し用に状態を保存
-//   ・チェイン（連続で光を減らした回数）の計算
+//   ・連灯（連続で闇を減らした回数）の計算
 //   ・パッシブスキルの発動
 //   ・クリア判定
 // をまとめて面倒見てくれる「共通の入口」です。
 // ============================================================
 
-let ACT = null; // 今まさに処理中の行動の記録（何マス消えたか など）
+let ACT = null; // 今まさに処理中の行動の記録（何マス灯ったか など）
 
 // ---------- 開始 ----------
 function beginStage() {
@@ -77,38 +78,38 @@ function runHooks(name, arg) {
 }
 
 // ---------- マスを変化させる基本操作（ACT に記録する） ----------
-function record(i, turnedOn) {
+function record(i, becameDark) {
   if (!ACT) return;
   ACT.changed = true;
   ACT.cells.push(i);
-  if (turnedOn) ACT.on++; else ACT.off++;
+  if (becameDark) ACT.darkened++; else ACT.lit++;
 }
 
 /** 反転（凍結・封印されていれば何もしない） */
 function cellToggle(i) {
   const c = G.stage.board.cells[i];
   if (c.wall || c.seal || c.frozen > 0) return false;
-  c.on = !c.on;
-  record(i, c.on);
+  c.dark = !c.dark;
+  record(i, c.dark);
   return true;
 }
 
-/** 強制的に消灯（封印も解く。凍結していても消せる） */
-function cellOff(i) {
+/** 強制的に灯す（封印も解く。凍結していても灯せる）— 蒼いランタンの力 */
+function cellLight(i) {
   const c = G.stage.board.cells[i];
   if (c.wall) return false;
   c.seal = false;
-  if (!c.on) return false;
-  c.on = false;
+  if (!c.dark) return false;
+  c.dark = false;
   record(i, false);
   return true;
 }
 
-/** 強制的に点灯 */
-function cellOn(i) {
+/** 強制的に闇に戻す */
+function cellDarken(i) {
   const c = G.stage.board.cells[i];
-  if (c.wall || c.on) return false;
-  c.on = true;
+  if (c.wall || c.dark) return false;
+  c.dark = true;
   record(i, true);
   return true;
 }
@@ -122,24 +123,26 @@ function freezeCell(i, n, shatter) {
   if (ACT) { ACT.cells.push(i); ACT.changed = ACT.changed || false; }
 }
 
-function randomLit(n) {
+/** ランダムな闇マスを n 個 */
+function randomDark(n) {
   const b = G.stage.board;
-  const lit = b.cells.map((c, i) => i).filter(i => !b.cells[i].wall && b.cells[i].on);
+  const dark = b.cells.map((c, i) => i).filter(i => !b.cells[i].wall && b.cells[i].dark);
+  return rshuffle(G.run.rng, dark).slice(0, n);
+}
+
+/** ランダムな灯っているマスを n 個（凍結中は除く） */
+function randomLitCells(n, exclude = []) {
+  const b = G.stage.board;
+  const ex = new Set(exclude);
+  const lit = b.cells.map((c, i) => i)
+    .filter(i => !ex.has(i) && !b.cells[i].wall && !b.cells[i].dark && b.cells[i].frozen === 0);
   return rshuffle(G.run.rng, lit).slice(0, n);
 }
 
-function randomOffCells(n, exclude = []) {
+/** 闇マス t からつながっている闇マスを最大 n 個（幅優先探索） */
+function connectedDark(t, n) {
   const b = G.stage.board;
-  const ex = new Set(exclude);
-  const offs = b.cells.map((c, i) => i)
-    .filter(i => !ex.has(i) && !b.cells[i].wall && !b.cells[i].on && b.cells[i].frozen === 0);
-  return rshuffle(G.run.rng, offs).slice(0, n);
-}
-
-/** 点灯マス t からつながっている点灯マスを最大 n 個（幅優先探索） */
-function connectedLit(t, n) {
-  const b = G.stage.board;
-  if (!b.cells[t].on) return [];
+  if (!b.cells[t].dark) return [];
   const seen = new Set([t]);
   const queue = [t];
   const out = [];
@@ -149,7 +152,7 @@ function connectedLit(t, n) {
     const [x, y] = xyOf(b, i);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const j = idxOf(b, x + dx, y + dy);
-      if (j >= 0 && !seen.has(j) && !b.cells[j].wall && b.cells[j].on) {
+      if (j >= 0 && !seen.has(j) && !b.cells[j].wall && b.cells[j].dark) {
         seen.add(j);
         queue.push(j);
       }
@@ -163,7 +166,7 @@ function gainEnergy(n, src) {
   const S = G.stage;
   const before = S.energy;
   S.energy = Math.min(BALANCE.maxEnergy, S.energy + n);
-  if (S.energy > before) toast(`${src ? src + ' ' : ''}◆+${S.energy - before}`, 'energy');
+  if (S.energy > before) toast(`${src ? src + ' ' : ''}燐+${S.energy - before}`, 'energy');
 }
 
 function addMoves(n, alsoMax) {
@@ -192,9 +195,9 @@ function addChain(k) {
     S.bestChain = Math.max(S.bestChain, S.chain);
     G.run.stats.bestChain = Math.max(G.run.stats.bestChain, S.chain);
     if (S.chain % chainEvery() === 0) {
-      gainEnergy(chainGain(), `${S.chain}チェイン！`);
+      gainEnergy(chainGain(), `${S.chain}連灯！`);
       sfx('chain');
-      if (hasCombo('thunderfire')) randomLit(1).forEach(i => cellOff(i));
+      if (hasCombo('thunderfire')) randomDark(1).forEach(i => cellLight(i));
     }
   }
 }
@@ -204,7 +207,7 @@ function runDamage(n, canNegate = true) {
   const R = G.run;
   for (let k = 0; k < n; k++) {
     if (canNegate && hasSet('shadow', 2) && rchance(R.rng, 0.5)) {
-      toast('影の加護：ダメージ無効', 'good');
+      toast('影の加護：灯火は揺らがなかった', 'good');
       continue;
     }
     R.hp -= 1;
@@ -214,7 +217,7 @@ function runDamage(n, canNegate = true) {
     if (hasRelic('phoenix')) {
       R.relics = R.relics.filter(r => r !== 'phoenix');
       R.hp = Math.min(5, R.maxHp);
-      toast('不死鳥の羽が燃え尽き、よみがえった！', 'good');
+      toast('不死鳥の羽が燃え、灯火がふたたび燃え上がった！', 'good');
       return false;
     }
     R.hp = 0;
@@ -237,19 +240,19 @@ function showHints(n, silent) {
     S.hints = [];
     b.cells.forEach((c, i) => {
       if (c.wall || c.seal) return;
-      c.on = !c.on;
+      c.dark = !c.dark;
       if (solveBoard(b).parityOk) S.fixes.push(i);
-      c.on = !c.on;
+      c.dark = !c.dark;
     });
     if (!silent) {
       toast(S.fixes.length
-        ? '普通のタップでは解けない形。点線のマスを1つだけ反転/消灯すれば解ける形に戻る'
-        : '普通のタップでは解けない形。スキルで光を減らそう', 'warn');
+        ? 'このままでは灯しきれない形。点線のマスを1つだけ反転すれば解ける形に戻る'
+        : 'このままでは灯しきれない形。スキルで闇を減らそう', 'warn');
     }
     return;
   }
   S.hints = sol.presses.slice(0, n);
-  if (sol.reason === 'seal' && !silent) toast('封印を解かないとクリアできない', 'warn');
+  if (sol.reason === 'seal' && !silent) toast('封じられた闇を解かないと灯しきれない', 'warn');
   if (!silent && !S.hints.length && sol.reason !== 'seal') toast('タップ不要：スキルで仕上げよう', 'warn');
 }
 
@@ -291,13 +294,13 @@ const API = {
   area: (i, shape) => areaCells(G.stage.board, i, shape),
   allCells: () => G.stage.board.cells.map((c, i) => i).filter(i => !G.stage.board.cells[i].wall),
   mirror: i => mirrorIndex(G.stage.board, i),
-  off: i => cellOff(i),
-  on: i => cellOn(i),
+  light: i => cellLight(i),
+  darken: i => cellDarken(i),
   toggle: i => cellToggle(i),
   freeze: (i, n, shatter) => freezeCell(i, n, shatter),
-  randomLit: n => randomLit(n),
-  randomOff: (n, exclude) => randomOffCells(n, exclude),
-  connectedLit: (t, n) => connectedLit(t, n),
+  randomDark: n => randomDark(n),
+  randomLit: (n, exclude) => randomLitCells(n, exclude),
+  connectedDark: (t, n) => connectedDark(t, n),
   gainEnergy: (n, src) => gainEnergy(n, src),
   addMoves: (n, alsoMax) => addMoves(n, alsoMax),
   addMod: (k, n) => { G.stage.mods[k] += n; },
@@ -306,7 +309,7 @@ const API = {
   rewind: () => rewindOnce(),
   historyLength: () => G.stage.history.length,
   damage: n => stageDamage(n),
-  heal: (n, src) => { healRun(n); toast(`${src ? src + ' ' : ''}HP+${n}`, 'good'); },
+  heal: (n, src) => { healRun(n); toast(`${src ? src + ' ' : ''}灯火+${n}`, 'good'); },
   hp: () => G.run.hp,
   moves: () => G.stage.moves,
   hasCombo: id => hasCombo(id),
@@ -322,15 +325,15 @@ function doAction(kind, info, fn) {
   const S = G.stage;
   if (!S || S.done || S.clearing) return false;
   const snap = info.noHistory ? null : makeSnap();
-  const litBefore = litCount(S.board);
-  ACT = { kind, off: 0, on: 0, changed: false, cells: [], skipChain: false, stopped: false };
+  const darkBefore = darkCount(S.board);
+  ACT = { kind, lit: 0, darkened: 0, changed: false, cells: [], skipChain: false, stopped: false };
 
   if (fn() === false) { ACT = null; return false; }
   if (kind === 'tap') afterTap();
 
-  // チェイン：光の数が減ったら+1、減らなかったら0に戻る
+  // 連灯：闇の数が減ったら+1、減らなかったら0に戻る
   if (!ACT.skipChain && ACT.changed) {
-    if (litCount(S.board) < litBefore) addChain(1);
+    if (darkCount(S.board) < darkBefore) addChain(1);
     else S.chain = 0;
   }
   if (ACT.changed) {
@@ -342,7 +345,7 @@ function doAction(kind, info, fn) {
     S.history.push(snap);
     if (S.history.length > 40) S.history.shift();
   }
-  runHooks('afterAction', { off: ACT.off, kind });
+  runHooks('afterAction', { lit: ACT.lit, kind });
   S.lastCells = ACT.cells;
   ACT = null;
 
@@ -361,11 +364,11 @@ function afterTap() {
   S.taps++;
   G.run.stats.taps++;
 
-  // 凍結の残り時間を1減らす。氷葬のマスは解けると同時に砕けて消える
+  // 凍結の残り時間を1減らす。氷葬のマスは解けると同時に砕けて灯る
   b.cells.forEach((c, i) => {
     if (c.frozen > 0) {
       c.frozen--;
-      if (c.frozen === 0 && c.shatter) { c.shatter = false; cellOff(i); }
+      if (c.frozen === 0 && c.shatter) { c.shatter = false; cellLight(i); }
     }
   });
 
@@ -376,27 +379,27 @@ function afterTap() {
     const every = [5, 4, 3][st - 1];
     while (S.staticCount >= every) {
       S.staticCount -= every;
-      const t = randomLit(1);
-      t.forEach(i => cellOff(i));
-      if (t.length) toast('静電気', 'energy');
+      const t = randomDark(1);
+      t.forEach(i => cellLight(i));
+      if (t.length) toast('静電気が闇を照らした', 'energy');
     }
   }
 
-  // 侵蝕：このタップでクリアしていなければ、見えない手がどこかのマスを押す。
-  // 1マスだけ点けると「解けない形」になりうるので、必ず「押す」ことで解ける状態を保つ。
+  // 侵蝕：このタップで灯しきっていなければ、闇の手がどこかのマスを押す。
+  // 1マスだけ闇に戻すと「解けない形」になりうるので、必ず「押す」ことで解ける状態を保つ。
   if (S.spec.erosion && !isCleared(b, hasSet('ice', 3))) {
     S.erosionCount++;
     if (S.erosionCount % S.spec.erosion === 0) {
       const p = erosionPress();
       if (p >= 0) {
         patternCells(b, p, [b.pattern]).forEach(j => cellToggle(j));
-        toast('侵蝕……見えない手がマスを押した', 'warn');
+        toast('闇の手が、どこかのマスを押した……', 'warn');
       }
     }
   }
 }
 
-/** 侵蝕が押すマス：押すと灯りが増えるマスの中からランダムに選ぶ */
+/** 侵蝕が押すマス：押すと闇が増えるマスの中からランダムに選ぶ */
 function erosionPress() {
   const b = G.stage.board;
   const cands = b.cells.map((c, i) => i).filter(i => !b.cells[i].wall && !b.cells[i].lock);
@@ -405,7 +408,7 @@ function erosionPress() {
     for (const j of patternCells(b, i, [b.pattern])) {
       const c = b.cells[j];
       if (c.seal || c.frozen > 0) continue;
-      d += c.on ? -1 : 1;
+      d += c.dark ? -1 : 1;
     }
     return d > 0;
   });
@@ -475,7 +478,7 @@ function tapCell(i) {
     if (S.hints.includes(i)) S.hints = S.hints.filter(h => h !== i);
     else S.hints = [];
   });
-  if (ok) sfx('tap', litCount(S.board));
+  if (ok) sfx('tap', darkCount(S.board));
   return ok;
 }
 
@@ -500,7 +503,7 @@ function skillBlockReason(inst) {
   if (def.kind !== 'active') return '常時発動のスキル';
   const limit = def.limit ? def.limit[inst.lv - 1] : 0;
   if (limit && (S.uses[inst.uid] || 0) >= limit) return '今回はもう使えない';
-  if (skillCost(inst) > S.energy) return '◆が足りない';
+  if (skillCost(inst) > S.energy) return '燐が足りない';
   if (def.canUse) return def.canUse(API, inst.lv);
   return null;
 }
@@ -515,8 +518,8 @@ function useSkill(uid, target) {
   if (def.target === 'cell') {
     const c = S.board.cells[target];
     if (!c || c.wall) return false;
-    if (inst.id === 'chainBolt' && !c.on) { toast('点灯しているマスを選んでください', 'warn'); return false; }
-    if (inst.id === 'pinpoint' && c.seal) { toast('封印されたマスには効かない', 'warn'); return false; }
+    if (inst.id === 'chainBolt' && !c.dark) { toast('闇のマスを選んでください', 'warn'); return false; }
+    if (inst.id === 'pinpoint' && c.seal) { toast('封じられた闇には効かない', 'warn'); return false; }
   }
   const cost = skillCost(inst);
   const ok = doAction('skill', { skillId: inst.id, cost, noHistory: def.noHistory }, () => {
@@ -524,9 +527,9 @@ function useSkill(uid, target) {
     S.uses[uid] = (S.uses[uid] || 0) + 1;
     G.run.stats.skills++;
     def.use(API, inst.lv, target);
-    if (def.el === 'fire' && hasSet('fire', 2) && ACT.off >= 3) gainEnergy(1, '炎の加護');
-    if (def.el === 'fire' && hasSet('fire', 3)) randomLit(1).forEach(i => cellOff(i));
-    if (def.el === 'thunder' && hasSet('thunder', 3) && ACT.off > 0) addChain(1);
+    if (def.el === 'fire' && hasSet('fire', 2) && ACT.lit >= 3) gainEnergy(1, '炎の加護');
+    if (def.el === 'fire' && hasSet('fire', 3)) randomDark(1).forEach(i => cellLight(i));
+    if (def.el === 'thunder' && hasSet('thunder', 3) && ACT.lit > 0) addChain(1);
   });
   if (ok) sfx('skill', def.el);
   return ok;
@@ -563,7 +566,7 @@ function resetBoard() {
   S.lastCells = S.board.cells.map((c, i) => i);
 }
 
-/** 撤退：HPを払って報酬なしで次の階へ */
+/** 撤退：灯火を削って報酬なしで次の階へ */
 function retreatStage() {
   const S = G.stage;
   const cost = S.kind === 'boss' ? BALANCE.retreatHpBoss : BALANCE.retreatHp;

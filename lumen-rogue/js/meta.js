@@ -2,18 +2,19 @@
 // meta.js — セーブデータ（localStorage）
 // ------------------------------------------------------------
 // 2種類のデータを保存します。
-//   meta : ランをまたいで残るもの（星の欠片、解放状況、図鑑、記録）
+//   meta : ランをまたいで残るもの（陽の欠片、解放状況、図鑑、記録）
 //   run  : 進行中の冒険（アプリを閉じても続きから遊べるように）
 // ブラウザによっては保存が禁止されていることもあるので、
 // 失敗しても落ちないように必ず try/catch で囲みます。
 // ============================================================
 
 const META_KEY = 'lumen_rogue_meta_v1';
-const RUN_KEY = 'lumen_rogue_run_v1';
+// v2: 盤面が「闇(dark)を灯す」仕様に変わったので、古い途中セーブとは互換性がない
+const RUN_KEY = 'lumen_rogue_run_v2';
 
 function defaultMeta() {
   return {
-    shards: 0,          // 星の欠片（研究所で使う通貨）
+    shards: 0,          // 陽の欠片（残り火の里で使う通貨）
     totalShards: 0,
     unlocked: [],       // 解放済み UNLOCKS の id
     maxAsc: 0,          // 選べる最高深度
@@ -25,6 +26,7 @@ function defaultMeta() {
     daily: { date: '', best: 0, tries: 0 },
     settings: { sound: true, vibrate: true },
     seenHowto: false,
+    seenPrologue: false,
   };
 }
 

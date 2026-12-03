@@ -44,8 +44,8 @@ function toast(text, kind = '') {
 function hpBar() {
   const R = G.run;
   const pct = Math.max(0, R.hp / R.maxHp) * 100;
-  return `<div class="hp" aria-label="HP ${R.hp}/${R.maxHp}">
-    <span class="lbl">HP</span>
+  return `<div class="hp" aria-label="灯火 ${R.hp}/${R.maxHp}">
+    <span class="lbl flame" aria-hidden="true"></span>
     <span class="bar"><i style="width:${pct}%"></i></span>
     <b>${R.hp}<small>/${R.maxHp}</small></b></div>`;
 }
@@ -56,8 +56,8 @@ function topBar() {
   const local = localOf(Math.min(R.floor, TOTAL_FLOORS));
   return `<header class="top">
     ${hpBar()}
-    <div class="gold"><span class="coin"></span>${R.gold}</div>
-    <div class="floor">第${act}層 <b>${local}</b>/${BALANCE.floorsPerAct}</div>
+    <div class="gold" aria-label="油 ${R.gold}"><span class="coin" aria-hidden="true"></span>${R.gold}</div>
+    <div class="floor"><small>${ACTS[act - 1].name}</small> <b>${local}</b>/${BALANCE.floorsPerAct}</div>
   </header>`;
 }
 
@@ -71,7 +71,7 @@ function skillCard(id, lv, opts = {}) {
       <span class="lv">Lv${showLv}</span>
       ${upgrade ? '<span class="tag up">強化</span>' : ''}
     </div>
-    <div class="card-meta">${def.kind === 'active' ? `◆${def.cost[showLv - 1]}` : '常時'} ・ ${RARITY_NAME[def.rarity]}${def.target === 'cell' ? ' ・ マス指定' : ''}</div>
+    <div class="card-meta">${def.kind === 'active' ? `燐${def.cost[showLv - 1]}` : '常時'} ・ ${RARITY_NAME[def.rarity]}${def.target === 'cell' ? ' ・ マス指定' : ''}</div>
     <p>${esc(def.desc(showLv))}</p>
     ${upgrade && showLv !== lv ? `<p class="diff">現在 Lv${owned.lv}：${esc(def.desc(owned.lv))}</p>` : ''}
   </div>`;
@@ -81,10 +81,10 @@ function optionCard(opt) {
   if (opt.kind === 'skill') return skillCard(opt.id, 1, { showUpgrade: true });
   if (opt.kind === 'item') {
     const it = ITEMS[opt.id];
-    return `<div class="card item"><div class="card-h"><span class="badge" style="--c:#e9b949">品</span><b>${it.name}</b><span class="tag">アイテム</span></div><p>${esc(it.desc)}</p></div>`;
+    return `<div class="card item"><div class="card-h"><span class="badge" style="--c:#e3c07a">品</span><b>${it.name}</b><span class="tag">アイテム</span></div><p>${esc(it.desc)}</p></div>`;
   }
   const r = RELICS[opt.id];
-  return `<div class="card relic"><div class="card-h"><span class="badge" style="--c:#ff9b6a">宝</span><b>${r.name}</b><span class="tag">秘宝</span></div><p>${esc(r.desc)}</p></div>`;
+  return `<div class="card relic"><div class="card-h"><span class="badge" style="--c:#7fd8ff">遺</span><b>${r.name}</b><span class="tag">遺物</span></div><p>${esc(r.desc)}</p></div>`;
 }
 
 // ============================================================
@@ -99,38 +99,55 @@ SCREENS.title = () => {
   const dailyDone = M.daily.date === todayStr() ? `今日の最高 ${M.daily.best}階` : '未挑戦';
   return `<div class="screen title-screen">
     <div class="tower" aria-hidden="true">${titleTower()}</div>
-    <h1>消灯の塔<small>LUMEN ROGUE</small></h1>
-    <p class="lead">灯りを消せ。法則を、力ずくで曲げてでも。</p>
+    <h1>蒼灯<small>AZURE LANTERN ─ 楔の塔へ</small></h1>
+    <p class="lead">闇に沈んだ世界で、ただ一人「灯す」者。</p>
     <div class="menu">
       ${canContinue ? `<button class="btn primary" data-act="continue">続きから <small>第${actOf(saved.floor)}層 ${localOf(saved.floor)}階</small></button>` : ''}
-      <button class="btn ${canContinue ? '' : 'primary'}" data-act="go" data-to="chars">新しく塔に登る</button>
-      <button class="btn" data-act="daily">今日の塔 <small>${dailyDone}</small></button>
+      <button class="btn ${canContinue ? '' : 'primary'}" data-act="go" data-to="chars">塔へ挑む</button>
+      <button class="btn" data-act="daily">今宵の塔 <small>${dailyDone}</small></button>
       <div class="row2">
-        <button class="btn" data-act="go" data-to="lab">研究所 <small>欠片 ${M.shards}</small></button>
+        <button class="btn" data-act="go" data-to="lab">残り火の里 <small>陽の欠片 ${M.shards}</small></button>
         <button class="btn" data-act="go" data-to="codex">図鑑</button>
       </div>
       <div class="row2">
         <button class="btn ghost" data-act="go" data-to="howto">遊び方</button>
-        <button class="btn ghost" data-act="sound">音 ${M.settings.sound ? 'オン' : 'オフ'}</button>
+        <button class="btn ghost" data-act="go" data-to="prologue">はじまり</button>
       </div>
+      <button class="btn ghost small" data-act="sound">音 ${M.settings.sound ? 'オン' : 'オフ'}</button>
     </div>
-    <p class="stats">挑戦 ${M.runs}回 ・ 踏破 ${M.wins}回 ・ 最高到達 ${M.bestFloor}階 ・ 最大チェイン ${M.bestChain}</p>
+    <p class="stats">挑戦 ${M.runs}回 ・ 踏破 ${M.wins}回 ・ 最高到達 ${M.bestFloor}階 ・ 最大連灯 ${M.bestChain}</p>
   </div>`;
 };
 
 function titleTower() {
-  // 塔のシルエットと窓の灯り（SVG）。窓はランダムに点灯
+  // 塔（世界の楔）のシルエットと、手前で揺れる蒼いランタン（SVG）
+  // 塔の窓は「まだ灯っていない闇」。ところどころ蒼く灯りはじめている
   let wins = '';
-  for (let y = 0; y < 6; y++) {
+  for (let y = 0; y < 7; y++) {
     for (let x = 0; x < 3; x++) {
-      const on = (x * 7 + y * 3 + y * x) % 3 !== 0;
-      wins += `<rect x="${44 + x * 14}" y="${40 + y * 20}" width="8" height="11" rx="2" class="${on ? 'won' : 'woff'}" style="animation-delay:${(x + y) * 0.4}s"/>`;
+      const on = (x * 5 + y * 3 + x * y) % 4 === 0;
+      wins += `<rect x="${80 + x * 9}" y="${44 + y * 19}" width="6" height="9" rx="3" class="${on ? 'won' : 'woff'}" style="animation-delay:${(x + y) * 0.5}s"/>`;
     }
   }
-  return `<svg viewBox="0 0 140 180" width="140" height="180">
-    <path d="M70 6 L98 30 L94 30 L96 170 L44 170 L46 30 L42 30 Z" class="tw"/>
-    <rect x="30" y="168" width="80" height="8" rx="2" class="tw"/>
-    ${wins}</svg>`;
+  return `<svg viewBox="0 0 180 210" width="180" height="210">
+    <defs>
+      <radialGradient id="lg" cx="50%" cy="50%" r="50%">
+        <stop offset="0" stop-color="#bfeaff" stop-opacity=".9"/>
+        <stop offset=".35" stop-color="#4cc3ff" stop-opacity=".35"/>
+        <stop offset="1" stop-color="#2b7fff" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <path d="M90 4 L92 20 L110 34 L106 34 L112 196 L68 196 L74 34 L70 34 L88 20 Z" class="tw"/>
+    <path d="M30 200 Q90 186 150 200 L150 206 L30 206 Z" class="tw"/>
+    ${wins}
+    <g class="lantern" transform="translate(40 150)">
+      <circle r="34" fill="url(#lg)" class="halo"/>
+      <path d="M-6 -22 Q0 -30 6 -22" class="ln-h"/>
+      <rect x="-9" y="-20" width="18" height="4" rx="1.5" class="ln-f"/>
+      <rect x="-8" y="-16" width="16" height="24" rx="4" class="ln-g"/>
+      <path d="M0 -10 Q5 -3 0 4 Q-5 -3 0 -10 Z" class="ln-fire"/>
+      <rect x="-9" y="8" width="18" height="4" rx="1.5" class="ln-f"/>
+    </g></svg>`;
 }
 
 SCREENS.chars = () => {
@@ -139,23 +156,24 @@ SCREENS.chars = () => {
     const unlocked = isCharUnlocked(id);
     const sel = UI.charId === id;
     return `<button class="char ${sel ? 'sel' : ''} ${unlocked ? '' : 'locked'}" data-act="pickChar" data-id="${id}" ${unlocked ? '' : 'disabled'}>
-      <div class="char-h"><b>${c.name}</b><span>HP ${c.hp}</span></div>
+      <div class="char-h"><b>${c.name}</b><span>灯火 ${c.hp}</span></div>
       ${unlocked ? `<p>${esc(c.desc)}</p>
       <div class="chips">${c.skills.map(s => `<span class="chip">${elBadge(SKILLS[s].el)}${SKILLS[s].name}</span>`).join('')}</div>`
-        : `<p>研究所で解放（星の欠片 ${UNLOCKS.find(u => u.target === id).cost}）</p>`}
+        : `<p>残り火の里で解放（陽の欠片 ${UNLOCKS.find(u => u.target === id).cost}）</p>`}
     </button>`;
   }).join('');
   const ascOpts = ASCENSIONS.slice(0, M.maxAsc + 1).map((a, i) =>
-    `<button class="pill ${UI.asc === i ? 'sel' : ''}" data-act="pickAsc" data-i="${i}">${i === 0 ? '通常' : '深度' + i}</button>`).join('');
+    `<button class="pill ${UI.asc === i ? 'sel' : ''}" data-act="pickAsc" data-i="${i}">${i === 0 ? '宵' : '夜深' + i}</button>`).join('');
   return `<div class="screen">
-    <h2>灯守を選ぶ</h2>
+    <h2>灯芯を選ぶ</h2>
+    <p class="note">蒼いランタンに挿す芯によって、はじめに宿る術が変わる。</p>
     <div class="chars">${list}</div>
-    <h3>難しさ</h3>
+    <h3>夜の深さ</h3>
     <div class="pills">${ascOpts}</div>
-    <p class="note">${esc(ASCENSIONS[UI.asc])}${UI.asc > 1 ? '（それ以下の深度の効果もすべて含む）' : ''}${M.maxAsc === 0 ? ' ・ 塔を踏破すると深度が解放されます' : ''}</p>
+    <p class="note">${esc(ASCENSIONS[UI.asc])}${UI.asc > 1 ? '（それより浅い夜の効果もすべて含む）' : ''}${M.maxAsc === 0 ? ' ・ 塔の頂に灯をともすと、より深い夜に挑めます' : ''}</p>
     <div class="bottom-btns">
       <button class="btn ghost" data-act="go" data-to="title">戻る</button>
-      <button class="btn primary" data-act="startRun">出発する</button>
+      <button class="btn primary" data-act="startRun">塔へ</button>
     </div>
   </div>`;
 };
@@ -175,7 +193,7 @@ SCREENS.map = () => {
       const s = room.spec;
       const parts = [`${s.w}×${s.h}`];
       s.mods.forEach(m => parts.push(MODIFIERS[m].name));
-      if (s.seals) parts.push(`封印${s.seals}`);
+      if (s.seals) parts.push(`封じ${s.seals}`);
       if (s.locks) parts.push(`錠${s.locks}`);
       detail = `${parts.join(' ・ ')}`;
     }
@@ -188,13 +206,18 @@ SCREENS.map = () => {
   const equipped = equippedSkills().map(s => `<span class="chip">${elBadge(SKILLS[s.id].el)}${SKILLS[s.id].name}<small>${s.lv}</small></span>`).join('');
   const sets = activeSets().map(s => `<span class="chip set">${elBadge(s.el)}${s.n}セット</span>`).join('');
   const combos = activeCombos().map(c => `<span class="chip combo">${c.name}</span>`).join('');
+  // 各層の1階目では、その層の情景を語る
+  const act = actOf(R.floor);
+  const actIntro = localOf(R.floor) === 1
+    ? `<div class="act-intro"><small>第${act}層</small><b>${ACTS[act - 1].name}</b><p>${esc(ACTS[act - 1].text)}</p></div>` : '';
   return `<div class="screen map">
     ${topBar()}
     <div class="track" aria-label="進行状況">${track.join('')}</div>
-    <h2 class="center">次の部屋を選ぶ</h2>
+    ${actIntro}
+    <h2 class="center">ランタンが照らす先</h2>
     <div class="rooms">${rooms}</div>
     <div class="panel" data-act="go" data-to="loadout" role="button">
-      <div class="panel-h"><b>装備スキル ${R.equipped.length}/${R.slots}</b><span class="link">付け替える ›</span></div>
+      <div class="panel-h"><b>宿した術 ${R.equipped.length}/${R.slots}</b><span class="link">付け替える ›</span></div>
       <div class="chips">${equipped || '<span class="muted">なし</span>'}${sets}${combos}</div>
     </div>
     <div class="panel" data-act="go" data-to="bag" role="button">
@@ -208,7 +231,7 @@ SCREENS.map = () => {
     </div>
     <div class="bottom-btns">
       <button class="btn ghost small" data-act="go" data-to="title">中断する</button>
-      <button class="btn ghost small" data-act="abandon">あきらめる</button>
+      <button class="btn ghost small" data-act="abandon">灯を手放す</button>
     </div>
   </div>`;
 };
@@ -246,12 +269,12 @@ SCREENS.loadout = () => {
     }).join('');
   return `<div class="screen">
     ${topBar()}
-    <h2>スキルの付け替え</h2>
+    <h2>術の付け替え</h2>
     <div class="slots">${slots.join('')}</div>
     <h3>セット効果（同じ属性を2つ・3つ装備）</h3>
     <div class="sets">${sets}</div>
     ${combos ? `<h3>コンボ</h3><div class="combos">${combos}</div>` : ''}
-    <h3>所持スキル（${R.skills.length}）</h3>
+    <h3>覚えた術（${R.skills.length}）</h3>
     <div class="stocks">${stock}</div>
     <div class="bottom-btns sticky"><button class="btn primary" data-act="go" data-to="map">決定</button></div>
   </div>`;
@@ -259,14 +282,14 @@ SCREENS.loadout = () => {
 
 SCREENS.bag = () => {
   const R = G.run;
-  const relics = R.relics.map(id => `<div class="card relic"><div class="card-h"><span class="badge" style="--c:#ff9b6a">宝</span><b>${RELICS[id].name}</b></div><p>${esc(RELICS[id].desc)}</p></div>`).join('');
-  const items = R.items.map((id, i) => `<div class="card item"><div class="card-h"><span class="badge" style="--c:#e9b949">品</span><b>${ITEMS[id].name}</b>
+  const relics = R.relics.map(id => `<div class="card relic"><div class="card-h"><span class="badge" style="--c:#7fd8ff">遺</span><b>${RELICS[id].name}</b></div><p>${esc(RELICS[id].desc)}</p></div>`).join('');
+  const items = R.items.map((id, i) => `<div class="card item"><div class="card-h"><span class="badge" style="--c:#e3c07a">品</span><b>${ITEMS[id].name}</b>
     ${ITEMS[id].anywhere ? `<button class="btn tiny" data-act="mapItem" data-i="${i}">使う</button>` : ''}</div><p>${esc(ITEMS[id].desc)}</p></div>`).join('');
   const curses = R.curses.map(id => `<div class="card curse"><div class="card-h"><span class="badge" style="--c:#9b6bff">呪</span><b>${CURSES[id].name}</b></div><p>${esc(CURSES[id].desc)}</p></div>`).join('');
   return `<div class="screen">
     ${topBar()}
     <h2>持ち物</h2>
-    <h3>秘宝</h3><div class="cards">${relics || '<p class="muted">まだない</p>'}</div>
+    <h3>光の遺物</h3><div class="cards">${relics || '<p class="muted">まだない</p>'}</div>
     <h3>アイテム（${R.items.length}/${R.itemCap}）</h3><div class="cards">${items || '<p class="muted">まだない</p>'}</div>
     ${curses ? `<h3>呪い</h3><div class="cards">${curses}</div>` : ''}
     <div class="bottom-btns sticky"><button class="btn primary" data-act="go" data-to="map">戻る</button></div>
@@ -286,7 +309,7 @@ SCREENS.stage = () => {
 
   const cells = b.cells.map((c, i) => {
     if (c.wall) return '<div class="cell wall"></div>';
-    const cls = ['cell', c.on ? 'on' : 'off'];
+    const cls = ['cell', c.dark ? 'dark' : 'lit'];
     if (c.lock) cls.push('lock');
     if (c.seal) cls.push('seal');
     if (c.frozen > 0) cls.push('frozen');
@@ -295,17 +318,17 @@ SCREENS.stage = () => {
     if (fixes.has(i)) cls.push('fix');
     if (pop.has(i)) cls.push('pop');
     if (targeting) cls.push('target');
-    return `<button class="${cls.join(' ')}" data-act="cell" data-i="${i}" aria-label="マス${i + 1} ${c.on ? '点灯' : '消灯'}">
-      ${c.seal ? '<span class="seal-m">封</span>' : ''}${c.lock ? '<span class="lock-m"></span>' : ''}${c.frozen > 0 ? `<span class="frz">${c.frozen}</span>` : ''}</button>`;
+    return `<button class="${cls.join(' ')}" data-act="cell" data-i="${i}" aria-label="マス${i + 1} ${c.dark ? '闇' : '灯'}">
+      ${c.seal ? '<span class="seal-m">封</span>' : ''}${!c.dark && !c.wall ? '<span class="flm"></span>' : ''}${c.lock ? '<span class="lock-m"></span>' : ''}${c.frozen > 0 ? `<span class="frz">${c.frozen}</span>` : ''}</button>`;
   }).join('');
   S.lastCells = [];
 
-  const lit = litCount(b);
+  const dark = darkCount(b);
   const over = S.moves === 0 && S.mods.stopwatch === 0;
   const tags = [];
   if (b.pattern === 'x') tags.push(`<span class="tag mod">${MODIFIERS.x.name}</span>`);
   if (b.wrap) tags.push(`<span class="tag mod">${MODIFIERS.wrap.name}</span>`);
-  if (S.spec.erosion) tags.push(`<span class="tag mod warn">侵蝕 ${S.spec.erosion - (S.erosionCount % S.spec.erosion)}手後</span>`);
+  if (S.spec.erosion) tags.push(`<span class="tag mod warn">闇の手 ${S.spec.erosion - (S.erosionCount % S.spec.erosion)}手後</span>`);
   if (S.mods.diagonal) tags.push(`<span class="tag buff">斜光×${S.mods.diagonal}</span>`);
   if (S.mods.lance) tags.push(`<span class="tag buff">光槍×${S.mods.lance}</span>`);
   if (S.mods.mirror) tags.push(`<span class="tag buff">影写し×${S.mods.mirror}</span>`);
@@ -324,7 +347,7 @@ SCREENS.stage = () => {
     return `<button class="sk ${sel ? 'sel' : ''} ${block ? 'dim' : ''}" data-act="skill" data-uid="${s.uid}" style="--c:${ELEMENTS[def.el].color}">
       <span class="sk-el">${ELEMENTS[def.el].name}</span>
       <span class="sk-n">${def.name}<small>${s.lv > 1 ? 'Lv' + s.lv : ''}</small></span>
-      <span class="sk-c">◆${cost}</span>${left}</button>`;
+      <span class="sk-c">燐${cost}</span>${left}</button>`;
   }).join('');
   const passiveChips = passives.map(s => `<button class="chip pas" data-act="passiveInfo" data-uid="${s.uid}">${elBadge(SKILLS[s.id].el)}${SKILLS[s.id].name}${s.lv > 1 ? s.lv : ''}</button>`).join('');
   const itemBtns = R.items.map((id, i) => {
@@ -337,7 +360,7 @@ SCREENS.stage = () => {
   if (selSkill) {
     const def = SKILLS[selSkill.id];
     const block = skillBlockReason(selSkill);
-    info = `<div class="info sel" style="--c:${ELEMENTS[def.el].color}"><div><b>${def.name} Lv${selSkill.lv}</b>（◆${skillCost(selSkill)}）<br>${esc(def.desc(selSkill.lv))}</div>
+    info = `<div class="info sel" style="--c:${ELEMENTS[def.el].color}"><div><b>${def.name} Lv${selSkill.lv}</b>（燐${skillCost(selSkill)}）<br>${esc(def.desc(selSkill.lv))}</div>
       ${block ? `<span class="warn-t">${esc(block)}</span>` : def.target === 'cell' ? '<span class="hint-t">対象のマスをタップ</span>' : '<button class="btn small primary" data-act="fireSel">発動</button>'}
       <button class="x" data-act="cancelSel" aria-label="選択解除">×</button></div>`;
   } else if (selItem) {
@@ -347,34 +370,34 @@ SCREENS.stage = () => {
   } else if (UI.info) {
     info = `<div class="info"><div><b>${esc(UI.info.title)}</b><br>${esc(UI.info.text)}</div><button class="x" data-act="cancelSel" aria-label="閉じる">×</button></div>`;
   } else if (over) {
-    info = `<div class="info danger"><div><b>手数切れ</b><br>この先はタップするたびにHPを${BALANCE.overtimeHp}失う。スキルで決めるか、撤退も考えよう。</div></div>`;
+    info = `<div class="info danger"><div><b>手数切れ</b><br>この先は灯すたびに、ランタンの灯火が${BALANCE.overtimeHp}ずつ削れる。術で決めるか、退くことも考えよう。</div></div>`;
   } else if (R.floor === 1 && G.meta.runs <= 1) {
-    info = `<div class="info"><div><b>遊び方</b><br>マスをタップすると、そのマスと上下左右が反転する。すべての灯りを消せばクリア。光を減らし続けると「チェイン」で◆が貯まる。</div></div>`;
+    info = `<div class="info"><div><b>灯し方</b><br>マスをタップすると、そのマスと上下左右の「灯/闇」が入れ替わる。すべてのマスを灯せばクリア。闇を減らし続けると「連灯」となり、燐が貯まる。</div></div>`;
   } else {
-    info = `<div class="info muted"><div>スキルを選ぶと説明が出ます。◆はチェイン（${chainEvery()}回連続で光を減らす）で回復。</div></div>`;
+    info = `<div class="info muted"><div>術を選ぶと説明が出ます。燐は連灯（${chainEvery()}回続けて闇を減らす）で回復。</div></div>`;
   }
 
   return `<div class="screen stage ${S.clearing ? 'clearing' : ''}">
     ${topBar()}
     <div class="stage-h">
       <div class="moves ${over ? 'over' : S.moves <= 2 ? 'low' : ''}"><small>手数</small><b>${S.moves}</b><small>/${S.movesMax}</small></div>
-      <div class="energy"><small>エナジー</small><span class="pips">${pips(S.energy)}</span></div>
-      <div class="chain ${S.chain ? 'on' : ''}"><small>チェイン</small><b>${S.chain}</b><small>/${chainEvery()}</small></div>
+      <div class="energy"><small>燐</small><span class="pips">${pips(S.energy)}</span></div>
+      <div class="chain ${S.chain ? 'on' : ''}"><small>連灯</small><b>${S.chain}</b><small>/${chainEvery()}</small></div>
     </div>
     <div class="stage-sub">
-      <span class="stage-name">${esc(S.name)}${S.waves > 1 ? ` ・ WAVE ${S.wave + 1}/${S.waves}` : ''} ・ 残り${lit}灯</span>
+      <span class="stage-name">${esc(S.name)}${S.waves > 1 ? ` ・ 第${S.wave + 1}幕/${S.waves}` : ''} ・ 闇 残り${dark}</span>
       ${tags.join('')}
     </div>
     <div class="board-wrap">
       <div class="board ${targeting ? 'targeting' : ''}" style="--w:${b.w};--h:${b.h}">${cells}</div>
-      ${S.clearing ? `<div class="clear-banner">${S.clearing === 'wave' ? 'WAVE CLEAR' : '消灯'}</div>` : ''}
+      ${S.clearing ? `<div class="clear-banner">${S.clearing === 'wave' ? '闇が退いた' : '全灯'}</div>` : ''}
     </div>
     ${info}
-    <div class="skills">${skillBtns || '<span class="muted">アクティブスキルなし</span>'}</div>
+    <div class="skills">${skillBtns || '<span class="muted">使える術なし</span>'}</div>
     ${passiveChips || itemBtns ? `<div class="sub-row">${passiveChips}${itemBtns}</div>` : ''}
     <div class="stage-foot">
       <button class="btn ghost small" data-act="reset">盤面リセット</button>
-      <button class="btn ghost small" data-act="retreat">撤退（HP-${S.kind === 'boss' ? BALANCE.retreatHpBoss : BALANCE.retreatHp}）</button>
+      <button class="btn ghost small" data-act="retreat">退く（灯火-${S.kind === 'boss' ? BALANCE.retreatHpBoss : BALANCE.retreatHp}）</button>
     </div>
   </div>`;
 };
@@ -398,7 +421,7 @@ SCREENS.reward = () => {
     <h2 class="glow">${esc(rw.title)}</h2>
     ${rw.step === 0 ? `<ul class="lines">${rw.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
     ${step ? `<h3>${esc(step.title)}</h3><div class="picks">${opts}</div>
-      <div class="bottom-btns"><button class="btn ghost" data-act="skipPick">スキップ（+${BALANCE.skipGold}ゴールド）</button></div>`
+      <div class="bottom-btns"><button class="btn ghost" data-act="skipPick">見送る（油+${BALANCE.skipGold}）</button></div>`
       : `<div class="bottom-btns"><button class="btn primary" data-act="rewardDone">進む</button></div>`}
   </div>`;
 };
@@ -407,19 +430,19 @@ SCREENS.shop = () => {
   const R = G.run;
   const S = R.shop;
   const buyBtn = (kind, i, price, sold) =>
-    `<button class="btn small ${R.gold >= price && !sold ? 'primary' : ''}" data-act="buy" data-kind="${kind}" data-i="${i}" ${sold ? 'disabled' : ''}>${sold ? '売り切れ' : `${price}G`}</button>`;
+    `<button class="btn small ${R.gold >= price && !sold ? 'primary' : ''}" data-act="buy" data-kind="${kind}" data-i="${i}" ${sold ? 'disabled' : ''}>${sold ? '売り切れ' : `油${price}`}</button>`;
   const skills = S.skills.map((e, i) => `<div class="ware">${skillCard(e.id, 1, { showUpgrade: true })}${buyBtn('skill', i, e.price, e.sold)}</div>`).join('');
   const items = S.items.map((e, i) => `<div class="ware">${optionCard({ kind: 'item', id: e.id })}${buyBtn('item', i, e.price, e.sold)}</div>`).join('');
   const relic = S.relic ? `<div class="ware">${optionCard({ kind: 'relic', id: S.relic.id })}${buyBtn('relic', 0, S.relic.price, S.relic.sold)}</div>` : '';
   return `<div class="screen shop">
     ${topBar()}
-    <h2>灯具屋</h2>
-    <p class="note">「いらっしゃい。灯りを消すための道具なら、なんでもあるよ」 ${UI.shopMsg ? `<b class="warn-t">${esc(UI.shopMsg)}</b>` : ''}</p>
-    <h3>スキル</h3><div class="wares">${skills}</div>
-    <h3>アイテム・秘宝</h3><div class="wares">${items}${relic}</div>
+    <h2>油売り</h2>
+    <p class="note">「……蒼い火か。珍しいね。燃やすものなら、なんでも揃ってるよ」 ${UI.shopMsg ? `<b class="warn-t">${esc(UI.shopMsg)}</b>` : ''}</p>
+    <h3>術の書</h3><div class="wares">${skills}</div>
+    <h3>道具・光の遺物</h3><div class="wares">${items}${relic}</div>
     <h3>サービス</h3>
     <div class="wares">
-      <div class="ware"><div class="card"><div class="card-h"><b>手当て</b></div><p>HPを4回復する</p></div>${buyBtn('heal', 0, priceOf(BALANCE.prices.heal), S.healSold)}</div>
+      <div class="ware"><div class="card"><div class="card-h"><b>油を注ぐ</b></div><p>灯火を4取り戻す</p></div>${buyBtn('heal', 0, priceOf(BALANCE.prices.heal), S.healSold)}</div>
       ${R.curses.length ? `<div class="ware"><div class="card curse"><div class="card-h"><b>お祓い</b></div><p>呪い「${CURSES[R.curses[0]].name}」を祓う</p></div>${buyBtn('cleanse', 0, priceOf(BALANCE.prices.cleanse), S.cleanseSold)}</div>` : ''}
     </div>
     <div class="bottom-btns sticky"><button class="btn ghost" data-act="go" data-to="loadout">装備</button><button class="btn primary" data-act="leaveShop">店を出る</button></div>
@@ -432,11 +455,11 @@ SCREENS.rest = () => {
   const ups = R.skills.filter(s => s.lv < 3);
   return `<div class="screen rest">
     ${topBar()}
-    <h2>灯の消えた休憩所</h2>
-    <p class="note">静かな暗がり。ここでは灯りを消す必要はない。</p>
+    <h2>灯の間</h2>
+    <p class="note">誰かが遺した小さな燭台に、まだ火が残っている。ここなら少し、息がつける。</p>
     <div class="choices">
-      <button class="choice" data-act="restHeal"><b>休む</b><span>HPを${heal}回復する</span></button>
-      <button class="choice" data-act="restUpgradeMenu" ${ups.length ? '' : 'disabled'}><b>鍛える</b><span>スキルを1つ選んでLv+1</span></button>
+      <button class="choice" data-act="restHeal"><b>火に当たる</b><span>灯火を${heal}取り戻す</span></button>
+      <button class="choice" data-act="restUpgradeMenu" ${ups.length ? '' : 'disabled'}><b>芯を整える</b><span>術を1つ選んでLv+1</span></button>
     </div>
   </div>`;
 };
@@ -464,28 +487,29 @@ SCREENS.over = () => {
   const M = G.meta;
   const next = UNLOCKS.filter(u => !isUnlocked(u.id) && (!u.req || isUnlocked(u.req))).sort((a, b) => a.cost - b.cost)[0];
   return `<div class="screen over ${L.win ? 'win' : 'lose'}">
-    <h2 class="glow">${L.win ? '塔の灯りはすべて消えた' : '灯りに呑まれた……'}</h2>
-    <p class="lead">${L.win ? '踏破おめでとう。より深い闇（深度）が解放された。' : `${CHARS[R.charId].name}は第${actOf(Math.max(1, R.floor))}層 ${localOf(Math.max(1, R.floor))}階で倒れた。`}</p>
+    <h2 class="glow">${L.win ? '夜明けの兆し' : '灯火、尽きる'}</h2>
+    <div class="lore">${(L.win ? LORE.victory : LORE.defeat).map((t, k) => `<p style="animation-delay:${k * 0.7}s">${esc(t)}</p>`).join('')}</div>
+    <p class="lead">${L.win ? 'より深い夜（夜深）に挑めるようになった。' : `${CHARS[R.charId].name}の灯は、${ACTS[actOf(Math.max(1, R.floor)) - 1].name} ${localOf(Math.max(1, R.floor))}階で尽きた。`}</p>
     <div class="result-grid">
       <div><small>到達</small><b>${L.cleared}</b><small>階</small></div>
-      <div><small>撃破した主</small><b>${R.stats.bosses}</b></div>
-      <div><small>最大チェイン</small><b>${R.stats.bestChain}</b></div>
+      <div><small>退けた番人</small><b>${R.stats.bosses}</b></div>
+      <div><small>最大連灯</small><b>${R.stats.bestChain}</b></div>
       <div><small>タップ</small><b>${R.stats.taps}</b></div>
-      <div><small>スキル使用</small><b>${R.stats.skills}</b></div>
-      <div><small>獲得した欠片</small><b class="gold-t">+${L.shards}</b></div>
+      <div><small>術の使用</small><b>${R.stats.skills}</b></div>
+      <div><small>陽の欠片</small><b class="gold-t">+${L.shards}</b></div>
     </div>
-    ${R.daily ? `<p class="note">今日の塔 最高記録：${M.daily.best}階</p>` : ''}
+    ${R.daily ? `<p class="note">今宵の塔 最高記録：${M.daily.best}階</p>` : ''}
     <div class="panel">
-      <div class="panel-h"><b>星の欠片 ${M.shards}</b></div>
-      ${next ? `<p>${M.shards >= next.cost ? `「${esc(next.name)}」を研究所で解放できる！` : `次の解放「${esc(next.name)}」まで あと${next.cost - M.shards}`}</p>
+      <div class="panel-h"><b>陽の欠片 ${M.shards}</b></div>
+      ${next ? `<p>${M.shards >= next.cost ? `「${esc(next.name)}」を残り火の里で解放できる！` : `次の解放「${esc(next.name)}」まで あと${next.cost - M.shards}`}</p>
         <div class="bar long"><i style="width:${Math.min(100, (M.shards / next.cost) * 100)}%"></i></div>` : '<p>すべて解放済み</p>'}
     </div>
-    <h3>最後の装備</h3>
+    <h3>最後に宿していた術</h3>
     <div class="chips">${R.equipped.map(uid => R.skills.find(s => s.uid === uid)).filter(Boolean).map(s => `<span class="chip">${elBadge(SKILLS[s.id].el)}${SKILLS[s.id].name}<small>${s.lv}</small></span>`).join('')}
       ${R.relics.map(id => `<span class="chip relic">${RELICS[id].name}</span>`).join('')}</div>
     <div class="bottom-btns">
-      <button class="btn" data-act="go" data-to="lab">研究所へ</button>
-      <button class="btn primary" data-act="go" data-to="chars">もう一度登る</button>
+      <button class="btn" data-act="go" data-to="lab">残り火の里へ</button>
+      <button class="btn primary" data-act="go" data-to="chars">もう一度、塔へ</button>
     </div>
     <button class="btn ghost small center-b" data-act="go" data-to="title">タイトルへ</button>
   </div>`;
@@ -501,13 +525,13 @@ SCREENS.lab = () => {
     if (u.type === 'skill') desc = SKILLS[u.target].desc(1);
     return `<div class="labrow ${done ? 'done' : ''}">
       <div><b>${esc(u.name)}</b>${desc ? `<small>${esc(desc)}</small>` : ''}</div>
-      ${done ? '<span class="tag">解放済み</span>' : `<button class="btn small ${M.shards >= u.cost && reqOk ? 'primary' : ''}" data-act="unlock" data-id="${u.id}" ${reqOk ? '' : 'disabled'}>欠片${u.cost}</button>`}
+      ${done ? '<span class="tag">解放済み</span>' : `<button class="btn small ${M.shards >= u.cost && reqOk ? 'primary' : ''}" data-act="unlock" data-id="${u.id}" ${reqOk ? '' : 'disabled'}>欠片 ${u.cost}</button>`}
     </div>`;
   }).join('');
   return `<div class="screen">
-    <h2>研究所</h2>
-    <p class="note">塔で拾った「星の欠片」で、新しい灯守やスキルを解放できる。欠片は到達した階・倒した主・強敵の数で増える。</p>
-    <p class="big-num">星の欠片 <b>${M.shards}</b></p>
+    <h2>残り火の里</h2>
+    <p class="note">塔の麓で、人々が小さな火を守って暮らす里。塔から持ち帰った「陽の欠片」を捧げると、里の人々が新しい灯芯や術を授けてくれる。欠片は到達した階・退けた番人・深い闇の数で増える。</p>
+    <p class="big-num">陽の欠片 <b>${M.shards}</b></p>
     <div class="labrows">${rows}</div>
     <div class="bottom-btns sticky"><button class="btn primary" data-act="go" data-to="title">戻る</button></div>
   </div>`;
@@ -526,15 +550,15 @@ SCREENS.codex = () => {
   } else {
     body = COMBOS.map(c => D.combos.includes(c.id)
       ? `<div class="card combo"><div class="card-h"><b>${c.name}</b></div><div class="card-meta">${SKILLS[c.a].name} ＋ ${SKILLS[c.b].name}</div><p>${esc(c.desc)}</p></div>`
-      : `<div class="card unknown"><div class="card-h"><b>？？？</b></div><p>2つのスキルを同時に装備すると見つかる</p></div>`).join('');
+      : `<div class="card unknown"><div class="card-h"><b>？？？</b></div><p>2つの術を同時に宿すと見つかる</p></div>`).join('');
   }
   const total = Object.keys(SKILLS).length + Object.keys(RELICS).length + COMBOS.length;
   const found = D.skills.length + D.relics.length + D.combos.length;
   return `<div class="screen">
     <h2>図鑑 <small>${found}/${total}</small></h2>
     <div class="pills">
-      <button class="pill ${tab === 'skills' ? 'sel' : ''}" data-act="codexTab" data-tab="skills">スキル ${D.skills.length}/${Object.keys(SKILLS).length}</button>
-      <button class="pill ${tab === 'relics' ? 'sel' : ''}" data-act="codexTab" data-tab="relics">秘宝 ${D.relics.length}/${Object.keys(RELICS).length}</button>
+      <button class="pill ${tab === 'skills' ? 'sel' : ''}" data-act="codexTab" data-tab="skills">術 ${D.skills.length}/${Object.keys(SKILLS).length}</button>
+      <button class="pill ${tab === 'relics' ? 'sel' : ''}" data-act="codexTab" data-tab="relics">遺物 ${D.relics.length}/${Object.keys(RELICS).length}</button>
       <button class="pill ${tab === 'combos' ? 'sel' : ''}" data-act="codexTab" data-tab="combos">コンボ ${D.combos.length}/${COMBOS.length}</button>
     </div>
     <div class="cards">${body}</div>
@@ -545,26 +569,34 @@ SCREENS.codex = () => {
 SCREENS.howto = () => `<div class="screen howto">
   <h2>遊び方</h2>
   <div class="how">
-    <h3>1. 灯りを消す</h3>
-    <p>マスをタップすると、<b>そのマスと上下左右</b>の灯りが反転します。盤面の灯りをすべて消せばステージクリア。</p>
+    <h3>1. 闇を灯す</h3>
+    <p>マスをタップすると、<b>そのマスと上下左右</b>の「灯」と「闇」が入れ替わります。盤面の<b>すべてのマスを灯せば</b>その部屋は「全灯」。</p>
     <div class="mini">${miniDemo()}</div>
-    <h3>2. 手数とHP</h3>
-    <p>タップには<b>手数</b>が必要です。手数が尽きてもタップはできますが、そのたびに<b>HP</b>が減ります。HPが0になると冒険は終わり。</p>
-    <h3>3. スキルとエナジー◆</h3>
-    <p>スキルは手数を使わず、<b>◆</b>を使って発動します。光の数を<b>連続で減らす</b>と「チェイン」が伸び、一定数ごとに◆が回復します。</p>
-    <p>深い階では、普通のタップでは<b>絶対に解けない盤面</b>が出てきます。封印（「封」）、錠（タップ不可）、×字盤面、ループ盤面、侵蝕……。スキルで法則を曲げて突破しましょう。</p>
+    <h3>2. 手数と灯火</h3>
+    <p>タップには<b>手数</b>が必要です。手数が尽きても灯すことはできますが、そのたびにランタンの<b>灯火</b>（体力）が削れます。灯火が0になると、冒険は終わり。</p>
+    <h3>3. 術と燐</h3>
+    <p>術（スキル）は手数を使わず、<b>燐</b>を燃やして使います。闇の数を<b>続けて減らす</b>と「連灯」が伸び、一定数ごとに燐が湧きます。</p>
+    <p>塔を登るほど、ふつうのタップでは<b>絶対に灯しきれない盤面</b>が現れます。封じられた闇（「封」）、錠（タップ不可）、×字の法則、輪廻の回廊、闇の手……。術で法則をねじ曲げて、押し通りましょう。</p>
     <h3>4. 付け替えと組み合わせ</h3>
-    <p>装備できるスキルは4つまで（増やせます）。同じ属性を2つ・3つ装備すると<b>セット効果</b>、特定の2つを組み合わせると<b>コンボ</b>が発動します。同じスキルをもう一度手に入れるとレベルアップ。</p>
+    <p>宿せる術は4つまで（増やせます）。同じ属性を2つ・3つ宿すと<b>セット効果</b>、特定の2つを組み合わせると<b>コンボ</b>が起こります。同じ術をもう一度覚えるとレベルアップ。</p>
     <h3>5. 何度でも</h3>
-    <p>倒れても「星の欠片」が手に入り、研究所で新しい灯守やスキルを解放できます。毎日同じ塔に挑める「今日の塔」も。</p>
+    <p>灯火が尽きても、塔で拾った「陽の欠片」は持ち帰れます。<b>残り火の里</b>に捧げると新しい灯芯や術が手に入ります。日付ごとに同じ塔へ挑める「今宵の塔」も。</p>
   </div>
   <div class="bottom-btns sticky"><button class="btn primary" data-act="go" data-to="title">わかった</button></div>
+</div>`;
+
+// はじまりの物語（初回起動時と、タイトルの「はじまり」から）
+SCREENS.prologue = () => `<div class="screen prologue">
+  <div class="pro-lantern" aria-hidden="true">${titleTower()}</div>
+  <div class="lore">${LORE.prologue.map((t, k) => `<p style="animation-delay:${0.4 + k * 1.1}s">${esc(t)}</p>`).join('')}</div>
+  <div class="bottom-btns"><button class="btn primary" data-act="prologueDone" style="animation-delay:1.6s">導きに従う</button></div>
 </div>`;
 
 function miniDemo() {
   // 3×3 で中央をタップした例
   const before = [0, 1, 0, 1, 1, 1, 0, 1, 0];
-  const cell = v => `<i class="${v ? 'on' : ''}"></i>`;
+  // 1 = 闇、0 = 灯。中央をタップすると十字の5マスが入れ替わって、すべて灯る
+  const cell = v => `<i class="${v ? '' : 'lit'}"></i>`;
   return `<div class="minib">${before.map(cell).join('')}</div><span>中央をタップ →</span><div class="minib">${before.map(() => cell(0)).join('')}</div>`;
 }
 
@@ -654,7 +686,7 @@ const ACTIONS = {
   daily: () => {
     const start = () => { newRun({ charId: 'apprentice', asc: 0, daily: true }); go('map'); };
     if (loadRun()) {
-      openModal({ title: '今日の塔', body: '<p>進行中の冒険は失われます。よろしいですか？</p>', buttons: [{ label: 'やめる' }, { label: '挑戦する', primary: true, fn: start }] });
+      openModal({ title: '今宵の塔', body: '<p>進行中の冒険は失われます。よろしいですか？</p>', buttons: [{ label: 'やめる' }, { label: '挑戦する', primary: true, fn: start }] });
     } else start();
   },
   pickChar: d => { UI.charId = d.id; render(); },
@@ -662,7 +694,7 @@ const ACTIONS = {
   startRun: () => {
     const start = () => { newRun({ charId: UI.charId, asc: UI.asc, daily: false }); go('map'); };
     if (loadRun()) {
-      openModal({ title: '新しく登る', body: '<p>進行中の冒険は失われます。よろしいですか？</p>', buttons: [{ label: 'やめる' }, { label: '出発する', primary: true, fn: start }] });
+      openModal({ title: '塔へ挑む', body: '<p>進行中の冒険は失われます。よろしいですか？</p>', buttons: [{ label: 'やめる' }, { label: '塔へ', primary: true, fn: start }] });
     } else start();
   },
   room: d => {
@@ -682,10 +714,10 @@ const ACTIONS = {
   mapItem: d => {
     const i = Number(d.i);
     const id = G.run.items[i];
-    if (id === 'potion') { healRun(3); G.run.items.splice(i, 1); toast('HP+3', 'good'); saveRun(); render(); }
+    if (id === 'potion') { healRun(3); G.run.items.splice(i, 1); toast('灯火+3', 'good'); saveRun(); render(); }
   },
   abandon: () => openModal({
-    title: 'あきらめる', body: '<p>この冒険を終了します。星の欠片は到達階に応じてもらえます。</p>',
+    title: '灯を手放す', body: '<p>この冒険を終了します。陽の欠片は到達階に応じて持ち帰れます。</p>',
     buttons: [{ label: 'やめる' }, { label: '終了する', primary: true, fn: () => { endRun(false); go('over'); } }],
   }),
 
@@ -743,14 +775,14 @@ const ACTIONS = {
     render();
   },
   reset: () => openModal({
-    title: '盤面リセット', body: '<p>盤面を最初の状態に戻します。<b>使った手数と◆は戻りません。</b></p>',
+    title: '盤面リセット', body: '<p>盤面を最初の状態に戻します。<b>使った手数と燐は戻りません。</b></p>',
     buttons: [{ label: 'やめる' }, { label: 'リセット', primary: true, fn: () => { resetBoard(); UI.sel = null; render(); } }],
   }),
   retreat: () => {
     const cost = G.stage.kind === 'boss' ? BALANCE.retreatHpBoss : BALANCE.retreatHp;
     openModal({
-      title: '撤退', body: `<p>HPを${cost}失い、報酬なしで次の階へ進みます。${G.run.hp <= cost ? '<br><b class="warn-t">このままだと倒れます！</b>' : ''}</p>`,
-      buttons: [{ label: 'やめる' }, { label: '撤退する', primary: true, fn: () => { retreatStage(); UI.sel = null; render(); window.scrollTo(0, 0); } }],
+      title: '退く', body: `<p>灯火を${cost}失い、報酬なしで次の階へ進みます。${G.run.hp <= cost ? '<br><b class="warn-t">このままだと倒れます！</b>' : ''}</p>`,
+      buttons: [{ label: 'やめる' }, { label: '退く', primary: true, fn: () => { retreatStage(); UI.sel = null; render(); window.scrollTo(0, 0); } }],
     });
   },
 
@@ -774,7 +806,7 @@ const ACTIONS = {
   restUpgradeMenu: () => {
     const ups = G.run.skills.filter(s => s.lv < 3);
     openModal({
-      title: '鍛えるスキルを選ぶ',
+      title: '整える術を選ぶ',
       body: `<div class="modal-list">${ups.map(s => `<button class="pick" data-act="restUpgrade" data-uid="${s.uid}">${skillCard(s.id, s.lv, { showUpgrade: true })}</button>`).join('')}</div>`,
       buttons: [{ label: 'やめる' }],
     });
@@ -786,10 +818,14 @@ const ACTIONS = {
   // ---- メタ ----
   unlock: d => {
     const err = buyUnlock(d.id);
-    if (err) toast(err, 'warn'); else { toast('解放した！', 'good'); sfx('buy'); }
+    if (err) toast(err, 'warn'); else { toast('里の人々が、新しい灯を授けてくれた', 'good'); sfx('buy'); }
     render();
   },
   codexTab: d => { UI.codexTab = d.tab; render(); },
+  prologueDone: () => {
+    // 初めての人は、物語のあと遊び方へ
+    if (!G.meta.seenHowto) { G.meta.seenHowto = true; saveMeta(); go('howto'); } else go('title');
+  },
 
   // ---- モーダル ----
   modalClose: () => closeModal(),

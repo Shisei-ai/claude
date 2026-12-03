@@ -1,22 +1,26 @@
 // ============================================================
 // board.js — 盤面（ライツアウト）のデータと操作
 // ------------------------------------------------------------
+// 闇に覆われた世界で、マスに灯をともしていくパズルです。
+// 普通のライツアウトは「全部消す」のが目的ですが、このゲームは逆で
+// 「全部灯す（闇を0にする）」のが目的です。仕組みはまったく同じです。
+//
 // 盤面は「w×h 個のマス（cell）の配列」で表します。
 // マス i の座標は x = i % w, y = floor(i / w) です。
 //
 // 各マスが持つ情報:
-//   on      : 点灯しているか（true = 光っている）
+//   dark    : 闇か（true = まだ灯っていない）
 //   wall    : 壁。存在しないマス扱い（タップも反転もしない）
 //   lock    : 錠。タップできないが、周りのタップでは反転する
-//   seal    : 封印。反転しない。「消灯」系スキルでしか消せない
+//   seal    : 封じられた闇。反転しない。「灯す」系スキルでしか解けない
 //   frozen  : 凍結の残り手数。0より大きい間は反転しない
-//   shatter : 凍結が解けたときに砕けて消灯するか（氷葬）
+//   shatter : 凍結が解けたときに砕けて灯るか（氷葬）
 // ============================================================
 
 function newBoard(w, h, pattern = 'cross', wrap = false) {
   const cells = [];
   for (let i = 0; i < w * h; i++) {
-    cells.push({ on: false, wall: false, lock: false, seal: false, frozen: 0, shatter: false });
+    cells.push({ dark: false, wall: false, lock: false, seal: false, frozen: 0, shatter: false });
   }
   return { w, h, pattern, wrap, cells };
 }
@@ -101,24 +105,25 @@ function mirrorIndex(b, i) {
   return (b.h - 1 - y) * b.w + (b.w - 1 - x);
 }
 
-function litCount(b) {
+/** 闇のマスの数 */
+function darkCount(b) {
   let n = 0;
-  for (const c of b.cells) if (!c.wall && c.on) n++;
+  for (const c of b.cells) if (!c.wall && c.dark) n++;
   return n;
 }
 
-/** クリア判定。frozenCountsOff=true なら凍ったマスは消灯扱い（氷のセット効果） */
-function isCleared(b, frozenCountsOff = false) {
-  return b.cells.every(c => c.wall || !c.on || (frozenCountsOff && c.frozen > 0 && !c.seal));
+/** クリア判定（闇が0）。frozenCountsLit=true なら凍ったマスは灯っている扱い（氷のセット効果） */
+function isCleared(b, frozenCountsLit = false) {
+  return b.cells.every(c => c.wall || !c.dark || (frozenCountsLit && c.frozen > 0 && !c.seal));
 }
 
 // ------------------------------------------------------------
 // 盤面の自動生成
 // ------------------------------------------------------------
-// 「全部消えた状態」からランダムに presses 回タップして作ります。
+// 「全部灯った状態」からランダムに presses 回タップして闇を作ります。
 // こうすると、同じマスを押し直せば必ず元に戻せる＝必ず解ける盤面になります。
-// そこに「封印」や「ノイズ（1マスだけの反転）」を足すと、
-// 普通のタップだけでは解けない盤面＝スキルが必要な盤面になります。
+// そこに「封じられた闇」を足すと、普通のタップだけでは解けない盤面＝
+// スキルが必要な盤面になります。
 //
 // spec の例:
 //   { w:5, h:5, presses:7, walls:1, locks:0, seals:1, noise:0, pattern:'cross', wrap:false }
@@ -141,18 +146,18 @@ function genBoard(rng, spec) {
     const presses = Math.min(spec.presses, Math.floor(pressable.length * 0.65));
     const P = rshuffle(rng, pressable).slice(0, presses);
     for (const p of P) {
-      for (const c of patternCells(b, p, [b.pattern])) b.cells[c].on = !b.cells[c].on;
+      for (const c of patternCells(b, p, [b.pattern])) b.cells[c].dark = !b.cells[c].dark;
     }
-    if (litCount(b) < Math.min(3, alive.length)) continue;
+    if (darkCount(b) < Math.min(3, alive.length)) continue;
 
-    // 封印：反転しない点灯マス（消灯スキルが必要）
+    // 封じられた闇：反転しない闇マス（「灯す」スキルが必要）
     for (const i of rshuffle(rng, alive).slice(0, spec.seals || 0)) {
       b.cells[i].seal = true;
-      b.cells[i].on = true;
+      b.cells[i].dark = true;
     }
-    // ノイズ：1マスだけ反転（普通のタップでは解けなくなることが多い）
+    // ノイズ：1マスだけ反転（盤面の形を乱す）
     const noisable = alive.filter(i => !b.cells[i].seal);
-    for (const i of rshuffle(rng, noisable).slice(0, spec.noise || 0)) b.cells[i].on = !b.cells[i].on;
+    for (const i of rshuffle(rng, noisable).slice(0, spec.noise || 0)) b.cells[i].dark = !b.cells[i].dark;
 
     if (isCleared(b)) continue;
 
@@ -166,6 +171,6 @@ function genBoard(rng, spec) {
   if (best) return best;
   // 万一どうしても作れなかったときの保険：中央を1回押しただけの盤面
   const fb = newBoard(spec.w, spec.h);
-  for (const c of patternCells(fb, Math.floor(fb.cells.length / 2), ['cross'])) fb.cells[c].on = true;
+  for (const c of patternCells(fb, Math.floor(fb.cells.length / 2), ['cross'])) fb.cells[c].dark = true;
   return { board: fb, par: 1, solvable: true };
 }

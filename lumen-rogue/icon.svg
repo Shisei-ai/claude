@@ -1,21 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 蒼いランタン：闇の中に浮かぶ蒼白い炎 -->
   <defs>
-    <radialGradient id="g" cx="50%" cy="45%" r="60%">
-      <stop offset="0" stop-color="#fffaf0"/>
-      <stop offset=".55" stop-color="#ffd9a0"/>
-      <stop offset="1" stop-color="#f08a4b"/>
+    <radialGradient id="halo" cx="50%" cy="56%" r="50%">
+      <stop offset="0" stop-color="#4cc3ff" stop-opacity=".55"/>
+      <stop offset=".6" stop-color="#2b7fff" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#2b7fff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fire" cx="50%" cy="70%" r="60%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".45" stop-color="#bfeaff"/>
+      <stop offset="1" stop-color="#2b7fff"/>
     </radialGradient>
   </defs>
-  <rect width="512" height="512" rx="96" fill="#140b0a"/>
-  <g transform="translate(96 96)">
-    <rect x="0" y="0" width="96" height="96" rx="18" fill="#2b1714"/>
-    <rect x="112" y="0" width="96" height="96" rx="18" fill="url(#g)"/>
-    <rect x="224" y="0" width="96" height="96" rx="18" fill="#2b1714"/>
-    <rect x="0" y="112" width="96" height="96" rx="18" fill="url(#g)"/>
-    <rect x="112" y="112" width="96" height="96" rx="18" fill="url(#g)"/>
-    <rect x="224" y="112" width="96" height="96" rx="18" fill="url(#g)"/>
-    <rect x="0" y="224" width="96" height="96" rx="18" fill="#2b1714"/>
-    <rect x="112" y="224" width="96" height="96" rx="18" fill="url(#g)"/>
-    <rect x="224" y="224" width="96" height="96" rx="18" fill="#2b1714"/>
-  </g>
+  <rect width="512" height="512" rx="96" fill="#05070c"/>
+  <circle cx="256" cy="286" r="230" fill="url(#halo)"/>
+  <path d="M206 120 Q256 60 306 120" fill="none" stroke="#5d7598" stroke-width="14" stroke-linecap="round"/>
+  <rect x="176" y="120" width="160" height="30" rx="10" fill="#2c3b56"/>
+  <rect x="186" y="150" width="140" height="210" rx="34" fill="rgba(150,220,255,.14)" stroke="#7fb6e6" stroke-width="8"/>
+  <path d="M256 186 Q312 254 256 330 Q200 254 256 186 Z" fill="url(#fire)"/>
+  <rect x="176" y="360" width="160" height="30" rx="10" fill="#2c3b56"/>
 </svg>

@@ -3,7 +3,7 @@
 // ------------------------------------------------------------
 // ラン全体の流れ:
 //   マップで部屋を選ぶ → 部屋（戦闘/店/休憩/謎/宝）→ 報酬 → 次の階へ
-//   各層の7階目はボス。3層のボスを倒せばクリア。HPが0になったら終了。
+//   各層の7階目はボス。3層のボスを倒せばクリア。灯火(HP)が0になったら終了。
 //
 // G はゲーム全体の状態をまとめた入れ物です。
 //   G.meta  : 永続データ（meta.js）
@@ -72,6 +72,7 @@ function newRun({ charId, asc = 0, daily = false }) {
     rooms: [], phase: 'map',
     stageData: null, reward: null, shop: null, event: null,
     seenEvents: [],
+    bonusShards: 0,   // 道中で人々を助けて得た陽の欠片
     stats: { clears: 0, elites: 0, bosses: 0, taps: 0, skills: 0, bestChain: 0 },
   };
   ch.skills.forEach(id => gainSkill(id));
@@ -262,9 +263,9 @@ function enterRoom(index) {
       const id = randomRelicId();
       const gold = rint(R.rng, 20, 40);
       R.gold += gold;
-      const lines = [`+${gold} ゴールド`];
-      if (id) { gainRelic(id); lines.unshift(`秘宝「${RELICS[id].name}」を手に入れた`); }
-      R.reward = { title: '宝箱', lines, steps: [], step: 0 };
+      const lines = [`油 +${gold}`];
+      if (id) { gainRelic(id); lines.unshift(`光の遺物「${RELICS[id].name}」を手に入れた`); }
+      R.reward = { title: '光の遺物', lines, steps: [], step: 0 };
       R.phase = 'reward';
       break;
     }
@@ -326,31 +327,31 @@ function onStageCleared(movesLeft) {
   if (greed) mult += [0.3, 0.6, 1.0][greed - 1];
   const gold = Math.round((base + bonus) * mult);
   R.gold += gold;
-  lines.push(`+${gold} ゴールド（基本${base}・残り手数${bonus}${mult > 1 ? `・×${mult.toFixed(2)}` : ''}）`);
+  lines.push(`油 +${gold}（基本${base}・残り手数${bonus}${mult > 1 ? `・×${mult.toFixed(2)}` : ''}）`);
 
-  if (hasRelic('fireflyJar')) { healRun(1); lines.push('蛍の瓶：HP+1'); }
-  if (hasSet('shadow', 3) && kind !== 'battle') { R.maxHp += 1; R.hp += 1; lines.push('影の加護：最大HP+1'); }
+  if (hasRelic('fireflyJar')) { healRun(1); lines.push('蛍の瓶：灯火+1'); }
+  if (hasSet('shadow', 3) && kind !== 'battle') { R.maxHp += 1; R.hp += 1; lines.push('影の加護：最大灯火+1'); }
 
   R.stats.clears += 1;
   const steps = [];
   const extra = hasRelic('sageStone') ? 1 : 0;
   if (kind === 'battle') {
-    steps.push({ title: '報酬を1つ選ぶ', options: genCardOptions(3 + extra, {}) });
+    steps.push({ title: '闇の中で拾ったもの（1つ選ぶ）', options: genCardOptions(3 + extra, {}) });
   } else if (kind === 'elite') {
     R.stats.elites += 1;
     const id = randomRelicId();
-    if (id) { gainRelic(id); lines.push(`秘宝「${RELICS[id].name}」を手に入れた`); }
-    steps.push({ title: 'スキルを1つ選ぶ', options: genCardOptions(3 + extra, { skillOnly: true, rareBoost: true }) });
+    if (id) { gainRelic(id); lines.push(`光の遺物「${RELICS[id].name}」を手に入れた`); }
+    steps.push({ title: '術を1つ覚える', options: genCardOptions(3 + extra, { skillOnly: true, rareBoost: true }) });
   } else if (kind === 'boss') {
     R.stats.bosses += 1;
     const heal = Math.ceil(R.maxHp * BALANCE.bossHealRate);
     healRun(heal);
-    lines.push(`主を倒した！ HP+${heal}`);
+    lines.push(`楔の番人の闇が晴れた。灯火+${heal}`);
     const relics = rshuffle(R.rng, relicPool()).slice(0, 3);
-    if (relics.length) steps.push({ title: '秘宝を1つ選ぶ', options: relics.map(id => ({ kind: 'relic', id })) });
-    steps.push({ title: 'スキルを1つ選ぶ', options: genCardOptions(3 + extra, { skillOnly: true, rareBoost: true }) });
+    if (relics.length) steps.push({ title: '光の遺物を1つ選ぶ', options: relics.map(id => ({ kind: 'relic', id })) });
+    steps.push({ title: '術を1つ覚える', options: genCardOptions(3 + extra, { skillOnly: true, rareBoost: true }) });
   }
-  R.reward = { title: kind === 'boss' ? `${R.stageData.name} 撃破` : 'ステージクリア', lines, steps, step: 0 };
+  R.reward = { title: kind === 'boss' ? `${R.stageData.name}を退けた` : '闇は灯された', lines, steps, step: 0 };
   R.stageData = null;
   R.phase = 'reward';
   G.stage = null;
@@ -527,9 +528,9 @@ function shopBuy(kind, index) {
   if (kind === 'heal') entry = { price: priceOf(BALANCE.prices.heal), sold: S.healSold };
   if (kind === 'cleanse') entry = { price: priceOf(BALANCE.prices.cleanse), sold: S.cleanseSold };
   if (!entry || entry.sold) return '売り切れ';
-  if (R.gold < entry.price) return 'ゴールドが足りない';
+  if (R.gold < entry.price) return '油が足りない';
   if (kind === 'item' && R.items.length >= R.itemCap) return 'アイテムがいっぱい';
-  if (kind === 'heal' && R.hp >= R.maxHp) return 'HPは満タン';
+  if (kind === 'heal' && R.hp >= R.maxHp) return '灯火は満ちている';
   if (kind === 'cleanse' && !R.curses.length) return '呪いはない';
 
   R.gold -= entry.price;
@@ -610,7 +611,7 @@ function endRun(win) {
   const M = G.meta;
   const cleared = win ? TOTAL_FLOORS : R.floor - 1;
   let shards = cleared + R.stats.bosses * 4 + R.stats.elites * 2 + (win ? 15 : 0);
-  shards = Math.round(shards * (1 + R.asc * 0.25));
+  shards = Math.round(shards * (1 + R.asc * 0.25)) + (R.bonusShards || 0);
 
   M.shards += shards;
   M.totalShards += shards;
@@ -634,7 +635,7 @@ function buyUnlock(id) {
   const M = G.meta;
   if (!u || isUnlocked(id)) return '解放済み';
   if (u.req && !isUnlocked(u.req)) return '前の段階を先に解放してください';
-  if (M.shards < u.cost) return '星の欠片が足りない';
+  if (M.shards < u.cost) return '陽の欠片が足りない';
   M.shards -= u.cost;
   M.unlocked.push(id);
   saveMeta();

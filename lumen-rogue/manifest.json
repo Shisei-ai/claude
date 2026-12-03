@@ -1,11 +1,11 @@
 {
-  "name": "消灯の塔 LUMEN ROGUE",
-  "short_name": "消灯の塔",
+  "name": "蒼灯 AZURE LANTERN ─ 楔の塔へ",
+  "short_name": "蒼灯",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#140b0a",
-  "theme_color": "#140b0a",
+  "background_color": "#05070c",
+  "theme_color": "#05070c",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ]

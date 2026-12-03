@@ -45,7 +45,7 @@ run(`
     const b = cloneBoard(g.board);
     const sol = solveBoard(b);
     if (sol.parityOk) {
-      for (const p of sol.presses) for (const c of patternCells(b, p, [b.pattern])) b.cells[c].on = !b.cells[c].on;
+      for (const p of sol.presses) for (const c of patternCells(b, p, [b.pattern])) b.cells[c].dark = !b.cells[c].dark;
     }
     solverResults.push({ ok: sol.parityOk && isCleared(b), par: g.par, n: sol.presses.length, spec });
   }
@@ -64,7 +64,7 @@ run(`
     for (const [w, h] of list) {
       const b = newBoard(w, h, pattern, wrap);
       for (let t = 0; t < 40; t++) {
-        b.cells.forEach(c => { c.on = rchance(r3, 0.5); });
+        b.cells.forEach(c => { c.dark = rchance(r3, 0.5); });
         if (!solveBoard(b).parityOk) { sizeBad.push(key + ' ' + w + 'x' + h); break; }
       }
     }
@@ -107,7 +107,7 @@ run(`
         if (acts.length) {
           const s = rpick(BOT, acts);
           const cells = S.board.cells.map((c, i) => i).filter(i => !S.board.cells[i].wall);
-          const lit = cells.filter(i => S.board.cells[i].on);
+          const lit = cells.filter(i => S.board.cells[i].dark);
           const t = SKILLS[s.id].target === 'cell' ? rpick(BOT, lit.length ? lit : cells) : null;
           useSkill(s.uid, t);
           continue;

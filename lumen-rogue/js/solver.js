@@ -5,32 +5,32 @@
 // 各マスは「押す(1) / 押さない(0)」の2択になります。
 // これは 0 と 1 だけの世界（GF(2)、足し算は XOR）の連立一次方程式です。
 //
-//   各マスについて:  (そのマスを反転させるボタンを押した回数の合計) mod 2 = 今の点灯状態
+//   各マスについて:  (そのマスを反転させるボタンを押した回数の合計) mod 2 = 今そのマスが闇か(1/0)
 //
-// これをガウスの消去法で解くと「どこを押せば全部消えるか」が分かります。
+// これをガウスの消去法で解くと「どこを押せば全部灯るか」が分かります。
 // 「導きの光」スキル（ヒント）や、盤面生成時の最短手数の計算に使っています。
 // ============================================================
 
 /**
  * 盤面を解く。
  * 戻り値:
- *   parityOk : 封印を無視すれば普通のタップで解けるか
- *   solvable : 封印も含めて、普通のタップだけで解けるか
- *   reason   : 解けない理由 'seal'（封印が残る）| 'parity'（手順では消せない形）| null
+ *   parityOk : 封じられた闇を無視すれば普通のタップで解けるか
+ *   solvable : 封じられた闇も含めて、普通のタップだけで解けるか
+ *   reason   : 解けない理由 'seal'（封じられた闇が残る）| 'parity'（手順では灯しきれない形）| null
  *   presses  : 押すべきマスの番号（最短のもの）
  *
  * ※ 一時的な凍結は「いずれ解ける」ものとして無視して計算します。
  */
 function solveBoard(b) {
   const vars = []; // 押せるマス
-  const eqs = [];  // 方程式を立てるマス（＝消す必要があるマス）
-  let sealedLit = false;
+  const eqs = [];  // 方程式を立てるマス（＝灯す必要があるマス）
+  let sealedDark = false;
 
   b.cells.forEach((c, i) => {
     if (c.wall) return;
     if (!c.lock) vars.push(i);
     if (c.seal) {
-      if (c.on) sealedLit = true; // 封印は反転しないので方程式から外す
+      if (c.dark) sealedDark = true; // 封じられた闇は反転しないので方程式から外す
       return;
     }
     eqs.push(i);
@@ -48,7 +48,7 @@ function solveBoard(b) {
       if (r !== undefined) M[r][j] ^= 1;
     }
   });
-  eqs.forEach((e, r) => { M[r][nv] = b.cells[e].on ? 1 : 0; });
+  eqs.forEach((e, r) => { M[r][nv] = b.cells[e].dark ? 1 : 0; });
 
   // ガウス・ジョルダン消去（XORで行を足し引きする）
   const pivCol = [];
@@ -122,8 +122,8 @@ function solveBoard(b) {
   for (let j = 0; j < nv; j++) if ((best[j >> 5] >>> (j & 31)) & 1) presses.push(vars[j]);
   return {
     parityOk: true,
-    solvable: !sealedLit,
-    reason: sealedLit ? 'seal' : null,
+    solvable: !sealedDark,
+    reason: sealedDark ? 'seal' : null,
     presses,
   };
 }
