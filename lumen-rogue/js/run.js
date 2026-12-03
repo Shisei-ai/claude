@@ -1,0 +1,646 @@
+// ============================================================
+// run.js — 1回の冒険（ラン）の進行
+// ------------------------------------------------------------
+// ラン全体の流れ:
+//   マップで部屋を選ぶ → 部屋（戦闘/店/休憩/謎/宝）→ 報酬 → 次の階へ
+//   各層の7階目はボス。3層のボスを倒せばクリア。HPが0になったら終了。
+//
+// G はゲーム全体の状態をまとめた入れ物です。
+//   G.meta  : 永続データ（meta.js）
+//   G.run   : 進行中のラン（このファイル）
+//   G.stage : 進行中のパズル（stage.js）
+// ============================================================
+
+const G = { meta: null, run: null, stage: null, lastRun: null };
+
+const TOTAL_FLOORS = BALANCE.acts * BALANCE.floorsPerAct;
+const actOf = floor => Math.ceil(floor / BALANCE.floorsPerAct);
+const localOf = floor => ((floor - 1) % BALANCE.floorsPerAct) + 1;
+
+// ---------- 状態を調べる小さな関数たち ----------
+const hasRelic = id => G.run.relics.includes(id);
+const hasCurse = id => G.run.curses.includes(id);
+const equippedSkills = () => G.run.equipped.map(uid => G.run.skills.find(s => s.uid === uid)).filter(Boolean);
+
+/** 装備中のスキルのレベル（装備していなければ0） */
+function equippedLv(id) {
+  const s = equippedSkills().find(x => x.id === id);
+  return s ? s.lv : 0;
+}
+
+/** 装備中の属性ごとの数 */
+function setCount(el) {
+  return equippedSkills().filter(s => SKILLS[s.id].el === el).length;
+}
+const hasSet = (el, n) => el !== 'none' && setCount(el) >= n;
+
+function hasCombo(id) {
+  const c = COMBOS.find(x => x.id === id);
+  return !!c && equippedLv(c.a) > 0 && equippedLv(c.b) > 0;
+}
+const activeCombos = () => COMBOS.filter(c => hasCombo(c.id));
+
+/** 今発動しているセット効果の一覧 [{el, n, desc}] */
+function activeSets() {
+  const out = [];
+  for (const el of Object.keys(SETS)) {
+    const n = setCount(el);
+    if (n >= 2) out.push({ el, n: 2, desc: SETS[el][2] });
+    if (n >= 3) out.push({ el, n: 3, desc: SETS[el][3] });
+  }
+  return out;
+}
+
+// ============================================================
+// ランの開始
+// ============================================================
+function newRun({ charId, asc = 0, daily = false }) {
+  const ch = CHARS[charId];
+  const seed = daily ? hashSeed('lumen-' + todayStr()) : (Math.random() * 2 ** 32) >>> 0;
+  const M = G.meta;
+  let maxHp = ch.hp + ['up_hp1', 'up_hp2', 'up_hp3'].filter(isUnlocked).length;
+  if (asc >= 2) maxHp -= 2;
+
+  G.run = {
+    seed, rng: makeRng(seed), charId, asc, daily,
+    hp: maxHp, maxHp,
+    gold: ch.gold + (isUnlocked('up_gold') ? 40 : 0),
+    floor: 1,
+    skills: [], equipped: [], nextUid: 1,
+    slots: BALANCE.baseSlots, itemCap: BALANCE.itemCap,
+    items: [], relics: [], curses: [],
+    rooms: [], phase: 'map',
+    stageData: null, reward: null, shop: null, event: null,
+    seenEvents: [],
+    stats: { clears: 0, elites: 0, bosses: 0, taps: 0, skills: 0, bestChain: 0 },
+  };
+  ch.skills.forEach(id => gainSkill(id));
+  ch.items.forEach(id => gainItem(id));
+  M.runs += 1;
+  if (daily) {
+    if (M.daily.date !== todayStr()) M.daily = { date: todayStr(), best: 0, tries: 0 };
+    M.daily.tries += 1;
+  }
+  saveMeta();
+  genRooms();
+  saveRun();
+}
+
+// ============================================================
+// マップ：部屋の選択肢を作る
+// ============================================================
+function genRooms() {
+  const R = G.run;
+  const r = R.rng;
+  const act = actOf(R.floor);
+  const local = localOf(R.floor);
+
+  let types;
+  if (local === BALANCE.floorsPerAct) {
+    types = ['boss'];
+  } else if (R.floor === 1) {
+    types = ['battle', 'battle'];
+  } else if (local === BALANCE.floorsPerAct - 1) {
+    types = ['rest', rpick(r, ['shop', 'battle', 'event', 'elite'])];
+  } else {
+    const n = 3 + (hasRelic('quill') ? 1 : 0);
+    const table = [['battle', 45], ['event', 20]];
+    if (local >= 2) table.push(['shop', 12]);
+    if (local >= 3) table.push(['elite', 14], ['rest', 6], ['treasure', 4]);
+    types = [];
+    // 候補が足りない階でも無限ループしないよう、試行回数に上限を付ける
+    for (let tries = 0; types.length < n && tries < 100; tries++) {
+      const t = rweighted(r, table);
+      // 戦闘以外は同じものが2つ以上並ばないように
+      if (t !== 'battle' && types.includes(t)) continue;
+      if (t === 'battle' && types.filter(x => x === 'battle').length >= 2) continue;
+      types.push(t);
+    }
+  }
+  R.rooms = types.map(type => {
+    const room = { type };
+    if (type === 'battle' || type === 'elite') room.spec = makeSpec(type, act, local);
+    if (type === 'boss') room.boss = act - 1;
+    return room;
+  });
+}
+
+// ------------------------------------------------------------
+// 「どんな点灯パターンでも、普通のタップで必ず解ける」盤面サイズ [横, 縦]
+// ライツアウトは盤面の大きさによって「絶対に解けない形」が存在します
+// （例えば 5×5 の十字では、ランダムな形の3/4は解けない）。
+// スキルで光を消したときに理不尽な詰みが起きないよう、
+// 盤面はこの表のサイズから選びます。tests/run-tests.js で検証しています。
+// 「解けない」状況は、封印や錠などの目に見えるギミックで意図的に作ります。
+// ------------------------------------------------------------
+const SOLVABLE_SIZES = {
+  'cross':      [[3, 3], [3, 4], [4, 5], [4, 6], [5, 6], [4, 7], [6, 6], [6, 7], [7, 7]],
+  'x':          [[3, 3], [3, 4], [4, 5], [4, 6], [5, 6], [5, 7], [6, 6], [6, 7], [7, 7]],
+  'cross+wrap': [[4, 4], [4, 5], [4, 7], [5, 7], [7, 7]],
+  'x+wrap':     [[3, 4], [4, 5], [4, 6], [5, 6], [5, 7], [6, 7], [7, 7]],
+};
+
+/** 目標のマス数に一番近い「必ず解けるサイズ」を選ぶ */
+function fitSize(cells, pattern, wrap) {
+  const list = SOLVABLE_SIZES[pattern + (wrap ? '+wrap' : '')];
+  let best = list[0];
+  for (const sz of list) {
+    const d = Math.abs(sz[0] * sz[1] - cells);
+    const bd = Math.abs(best[0] * best[1] - cells);
+    if (d < bd || (d === bd && sz[0] * sz[1] > best[0] * best[1])) best = sz;
+  }
+  return best;
+}
+
+// 進行度ごとの目標マス数（層 → 階）
+const AREA_TABLE = [
+  [9, 12, 20, 20, 30, 30],
+  [30, 30, 36, 36, 42, 42],
+  [36, 42, 42, 49, 49, 49],
+];
+
+/** 戦闘部屋の盤面の設計図（大きさ・手数・ギミック）を作る */
+function makeSpec(type, act, local) {
+  const r = G.run.rng;
+  const asc = G.run.asc;
+  const elite = type === 'elite';
+  const t = (act - 1) * 6 + local; // 1〜18の進行度
+
+  const spec = {
+    w: 3, h: 3,
+    presses: Math.max(2, 2 + Math.round(t * 0.75) + rint(r, -1, 1) + (elite ? 3 : 0)),
+    walls: 0, locks: 0, seals: 0, noise: 0,
+    pattern: 'cross', wrap: false, erosion: 0, mods: [],
+  };
+  // 盤面のルール変化
+  const chance = [0, 0.35, 0.6][act - 1] + (act === 1 && local >= 5 ? 0.25 : 0) + (elite ? 0.5 : 0);
+  let count = rchance(r, chance) ? 1 : 0;
+  if (act === 3 && rchance(r, 0.3)) count++;
+  const pool = rshuffle(r, ['x', 'wrap', 'erosion']);
+  for (let k = 0; k < count; k++) applyMod(spec, pool[k], act);
+  if (asc >= 3 && !spec.mods.includes('erosion') && rchance(r, 0.3)) applyMod(spec, 'erosion', act);
+
+  // 大きさ（ルールに合わせて「必ず解けるサイズ」を選ぶ）
+  const area = AREA_TABLE[act - 1][local - 1] + (elite ? 8 : 0);
+  [spec.w, spec.h] = fitSize(area, spec.pattern, spec.wrap);
+  const cells = spec.w * spec.h;
+
+  if (cells >= 16 && (act > 1 || local >= 4)) spec.walls = rint(r, 0, act + (elite ? 1 : 0));
+  if (act >= 2) spec.locks = rint(r, 0, act === 3 ? 3 : 1);
+  if (act >= 2 && (local >= 2 || elite)) spec.seals = rint(r, act === 2 ? 0 : 1, act === 2 ? 1 : 2);
+  if (elite) spec.seals += 1;
+  if ((act === 2 && local >= 4) || act === 3) spec.noise = rint(r, 0, act - 1);
+
+  spec.slack = Math.max(1, BALANCE.slack[act - 1] - (elite ? 1 : 0) - (asc >= 1 ? 1 : 0));
+  return spec;
+}
+
+function applyMod(spec, mod, act) {
+  if (spec.mods.includes(mod)) return;
+  spec.mods.push(mod);
+  if (mod === 'x') spec.pattern = 'x';
+  if (mod === 'wrap') spec.wrap = true;
+  if (mod === 'erosion') spec.erosion = act === 3 ? 4 : 5;
+}
+
+/** ボスの各ウェーブの設計図 */
+function bossSpecs(act) {
+  const base = { walls: 0, locks: 0, seals: 0, noise: 0, pattern: 'cross', wrap: false, erosion: 0, mods: [] };
+  const mk = (o, mods = []) => {
+    const s = { ...base, ...o, mods: [] };
+    mods.forEach(m => applyMod(s, m, act));
+    if (o.erosion) s.erosion = o.erosion;
+    s.slack = Math.max(1, BALANCE.slack[act - 1] - (G.run.asc >= 1 ? 1 : 0));
+    if (G.run.asc >= 5) s.seals += 1;
+    return s;
+  };
+  // 大きさは SOLVABLE_SIZES にあるものだけを使う
+  if (act === 1) {
+    return [
+      mk({ w: 4, h: 5, presses: 6, erosion: 4 }, ['erosion']),
+      mk({ w: 5, h: 6, presses: 7, walls: 1, erosion: 4 }, ['erosion']),
+    ];
+  }
+  if (act === 2) {
+    return [
+      mk({ w: 6, h: 6, presses: 9, seals: 1 }),
+      mk({ w: 6, h: 6, presses: 9, locks: 1 }, ['x']),
+      mk({ w: 5, h: 7, presses: 10, seals: 1, noise: 1 }, ['wrap']),
+    ];
+  }
+  return [
+    mk({ w: 7, h: 7, presses: 12, seals: 1, noise: 1, erosion: 4 }, ['wrap', 'erosion']),
+    mk({ w: 7, h: 7, presses: 12, seals: 2, locks: 2 }, ['x']),
+    mk({ w: 7, h: 7, presses: 14, seals: 2, noise: 2, walls: 2, erosion: 3 }, ['erosion']),
+  ];
+}
+
+// ============================================================
+// 部屋に入る
+// ============================================================
+function enterRoom(index) {
+  const R = G.run;
+  const room = R.rooms[index];
+  if (!room) return;
+  switch (room.type) {
+    case 'battle':
+    case 'elite':
+    case 'boss':
+      prepareStage(room);
+      break;
+    case 'shop':
+      genShop();
+      R.phase = 'shop';
+      break;
+    case 'rest':
+      R.phase = 'rest';
+      break;
+    case 'event':
+      startEvent();
+      break;
+    case 'treasure': {
+      const id = randomRelicId();
+      const gold = rint(R.rng, 20, 40);
+      R.gold += gold;
+      const lines = [`+${gold} ゴールド`];
+      if (id) { gainRelic(id); lines.unshift(`秘宝「${RELICS[id].name}」を手に入れた`); }
+      R.reward = { title: '宝箱', lines, steps: [], step: 0 };
+      R.phase = 'reward';
+      break;
+    }
+  }
+  saveRun();
+}
+
+/** パズルの部屋：全ウェーブの盤面を先に作って保存しておく */
+function prepareStage(room) {
+  const R = G.run;
+  const act = actOf(R.floor);
+  const specs = room.type === 'boss' ? bossSpecs(act) : [room.spec];
+  specs.forEach(s => {
+    if (hasCurse('erosion') && !s.erosion) { s.erosion = 6; s.mods = [...s.mods, 'erosion']; }
+  });
+  R.stageData = {
+    kind: room.type,
+    name: room.type === 'boss' ? BOSSES[act - 1].name : ROOM_TYPES[room.type].name,
+    waves: specs.map(spec => {
+      const g = genBoard(R.rng, spec);
+      return { spec, board: g.board, par: g.par };
+    }),
+  };
+  R.phase = 'stage';
+  saveRun();
+  beginStage();
+}
+
+/** 部屋を終えて次の階へ */
+function finishRoom() {
+  const R = G.run;
+  R.reward = null;
+  R.shop = null;
+  R.event = null;
+  R.stageData = null;
+  R.floor += 1;
+  if (R.floor > TOTAL_FLOORS) {
+    endRun(true);
+    return;
+  }
+  genRooms();
+  R.phase = 'map';
+  saveRun();
+}
+
+// ============================================================
+// 報酬
+// ============================================================
+function onStageCleared(movesLeft) {
+  const R = G.run;
+  const kind = R.stageData.kind;
+  const act = actOf(R.floor);
+  const lines = [];
+
+  const base = kind === 'boss' ? 60 + act * 20 : kind === 'elite' ? 30 + act * 10 : 12 + act * 6;
+  const bonus = movesLeft * 2 * (hasSet('time', 2) ? 2 : 1);
+  let mult = 1 + (hasRelic('coin') ? 0.25 : 0);
+  const greed = equippedLv('greed');
+  if (greed) mult += [0.3, 0.6, 1.0][greed - 1];
+  const gold = Math.round((base + bonus) * mult);
+  R.gold += gold;
+  lines.push(`+${gold} ゴールド（基本${base}・残り手数${bonus}${mult > 1 ? `・×${mult.toFixed(2)}` : ''}）`);
+
+  if (hasRelic('fireflyJar')) { healRun(1); lines.push('蛍の瓶：HP+1'); }
+  if (hasSet('shadow', 3) && kind !== 'battle') { R.maxHp += 1; R.hp += 1; lines.push('影の加護：最大HP+1'); }
+
+  R.stats.clears += 1;
+  const steps = [];
+  const extra = hasRelic('sageStone') ? 1 : 0;
+  if (kind === 'battle') {
+    steps.push({ title: '報酬を1つ選ぶ', options: genCardOptions(3 + extra, {}) });
+  } else if (kind === 'elite') {
+    R.stats.elites += 1;
+    const id = randomRelicId();
+    if (id) { gainRelic(id); lines.push(`秘宝「${RELICS[id].name}」を手に入れた`); }
+    steps.push({ title: 'スキルを1つ選ぶ', options: genCardOptions(3 + extra, { skillOnly: true, rareBoost: true }) });
+  } else if (kind === 'boss') {
+    R.stats.bosses += 1;
+    const heal = Math.ceil(R.maxHp * BALANCE.bossHealRate);
+    healRun(heal);
+    lines.push(`主を倒した！ HP+${heal}`);
+    const relics = rshuffle(R.rng, relicPool()).slice(0, 3);
+    if (relics.length) steps.push({ title: '秘宝を1つ選ぶ', options: relics.map(id => ({ kind: 'relic', id })) });
+    steps.push({ title: 'スキルを1つ選ぶ', options: genCardOptions(3 + extra, { skillOnly: true, rareBoost: true }) });
+  }
+  R.reward = { title: kind === 'boss' ? `${R.stageData.name} 撃破` : 'ステージクリア', lines, steps, step: 0 };
+  R.stageData = null;
+  R.phase = 'reward';
+  G.stage = null;
+  saveRun();
+}
+
+function genCardOptions(n, { skillOnly = false, rareBoost = false }) {
+  const R = G.run;
+  const out = [];
+  const usedSkills = new Set();
+  for (let k = 0; k < n; k++) {
+    if (!skillOnly && rchance(R.rng, 0.22)) {
+      out.push({ kind: 'item', id: randomItemId() });
+      continue;
+    }
+    const id = randomSkillId(null, rareBoost, usedSkills);
+    if (id) { usedSkills.add(id); out.push({ kind: 'skill', id }); }
+    else out.push({ kind: 'item', id: randomItemId() });
+  }
+  return out;
+}
+
+function skillPool() {
+  const R = G.run;
+  return Object.keys(SKILLS).filter(id => {
+    if (LOCKED_SKILLS.includes(id) && !isUnlocked('skill_' + id)) return false;
+    const owned = R.skills.find(s => s.id === id);
+    return !owned || owned.lv < 3;
+  });
+}
+
+function randomSkillId(rarity = null, rareBoost = false, exclude = new Set()) {
+  const R = G.run;
+  const pool = skillPool().filter(id => !exclude.has(id));
+  if (!pool.length) return null;
+  if (!rarity) {
+    const w = { ...BALANCE.rarityWeights[actOf(Math.min(R.floor, TOTAL_FLOORS)) - 1] };
+    if (rareBoost) { w.uncommon += 15; w.rare += 15; }
+    rarity = rweighted(R.rng, Object.entries(w));
+  }
+  const ofRarity = pool.filter(id => SKILLS[id].rarity === rarity);
+  return rpick(R.rng, ofRarity.length ? ofRarity : pool);
+}
+
+const relicPool = () => Object.keys(RELICS).filter(id => !G.run.relics.includes(id));
+function randomRelicId() {
+  const pool = relicPool();
+  return pool.length ? rpick(G.run.rng, pool) : null;
+}
+const randomItemId = () => rpick(G.run.rng, Object.keys(ITEMS));
+
+// ---------- 入手 ----------
+/** スキルを得る。すでに持っていればレベルアップ */
+function gainSkill(id) {
+  const R = G.run;
+  discover('skills', id);
+  const owned = R.skills.find(s => s.id === id);
+  if (owned) {
+    if (owned.lv < 3) owned.lv += 1;
+    return owned;
+  }
+  const inst = { uid: R.nextUid++, id, lv: 1 };
+  R.skills.push(inst);
+  if (R.equipped.length < R.slots) equip(inst.uid);
+  return inst;
+}
+
+function gainRelic(id) {
+  const R = G.run;
+  if (R.relics.includes(id)) return;
+  R.relics.push(id);
+  discover('relics', id);
+  if (RELICS[id].onGain) RELICS[id].onGain(R);
+}
+
+/** アイテムを得る。持ちきれなければ false */
+function gainItem(id) {
+  const R = G.run;
+  if (R.items.length >= R.itemCap) return false;
+  R.items.push(id);
+  return true;
+}
+
+function addCurse() {
+  const R = G.run;
+  const pool = Object.keys(CURSES).filter(c => !R.curses.includes(c));
+  if (!pool.length) return null;
+  const c = rpick(R.rng, pool);
+  R.curses.push(c);
+  return c;
+}
+
+function healRun(n) {
+  const R = G.run;
+  R.hp = Math.min(R.maxHp, R.hp + n);
+}
+
+// ---------- 装備 ----------
+function equip(uid) {
+  const R = G.run;
+  if (R.equipped.includes(uid) || R.equipped.length >= R.slots) return false;
+  R.equipped.push(uid);
+  activeCombos().forEach(c => discover('combos', c.id));
+  return true;
+}
+
+function unequip(uid) {
+  const R = G.run;
+  R.equipped = R.equipped.filter(u => u !== uid);
+}
+
+function pickReward(i) {
+  const R = G.run;
+  const step = R.reward.steps[R.reward.step];
+  const opt = step && step.options[i];
+  if (!opt) return;
+  if (opt.kind === 'skill') gainSkill(opt.id);
+  if (opt.kind === 'relic') gainRelic(opt.id);
+  if (opt.kind === 'item' && !gainItem(opt.id)) return false;
+  advanceReward();
+  return true;
+}
+
+function skipReward() {
+  G.run.gold += BALANCE.skipGold;
+  advanceReward();
+}
+
+function advanceReward() {
+  const R = G.run;
+  R.reward.step += 1;
+  if (R.reward.step >= R.reward.steps.length) finishRoom();
+  else saveRun();
+}
+
+// ============================================================
+// 店
+// ============================================================
+function priceOf(base) {
+  return Math.round(base * (G.run.asc >= 4 ? 1.25 : 1));
+}
+
+function genShop() {
+  const R = G.run;
+  const used = new Set();
+  const skills = [];
+  for (let k = 0; k < 3; k++) {
+    const id = randomSkillId(null, false, used);
+    if (!id) break;
+    used.add(id);
+    skills.push({ id, price: priceOf(BALANCE.prices[SKILLS[id].rarity]), sold: false });
+  }
+  const items = [0, 1].map(() => {
+    const id = randomItemId();
+    return { id, price: priceOf(BALANCE.prices.item + rint(R.rng, -5, 10)), sold: false };
+  });
+  const rid = randomRelicId();
+  R.shop = {
+    skills, items,
+    relic: rid ? { id: rid, price: priceOf(BALANCE.prices.relic + rint(R.rng, -10, 30)), sold: false } : null,
+    healSold: false,
+    cleanseSold: false,
+  };
+}
+
+/** 買い物。結果メッセージを返す */
+function shopBuy(kind, index) {
+  const R = G.run;
+  const S = R.shop;
+  let entry;
+  if (kind === 'skill') entry = S.skills[index];
+  if (kind === 'item') entry = S.items[index];
+  if (kind === 'relic') entry = S.relic;
+  if (kind === 'heal') entry = { price: priceOf(BALANCE.prices.heal), sold: S.healSold };
+  if (kind === 'cleanse') entry = { price: priceOf(BALANCE.prices.cleanse), sold: S.cleanseSold };
+  if (!entry || entry.sold) return '売り切れ';
+  if (R.gold < entry.price) return 'ゴールドが足りない';
+  if (kind === 'item' && R.items.length >= R.itemCap) return 'アイテムがいっぱい';
+  if (kind === 'heal' && R.hp >= R.maxHp) return 'HPは満タン';
+  if (kind === 'cleanse' && !R.curses.length) return '呪いはない';
+
+  R.gold -= entry.price;
+  if (kind === 'skill') { gainSkill(entry.id); entry.sold = true; }
+  if (kind === 'item') { gainItem(entry.id); entry.sold = true; }
+  if (kind === 'relic') { gainRelic(entry.id); entry.sold = true; }
+  if (kind === 'heal') { healRun(4); S.healSold = true; }
+  if (kind === 'cleanse') { R.curses.shift(); S.cleanseSold = true; }
+  saveRun();
+  return null;
+}
+
+// ============================================================
+// 休憩所
+// ============================================================
+function restHeal() {
+  const R = G.run;
+  healRun(Math.ceil(R.maxHp * BALANCE.restHealRate));
+  finishRoom();
+}
+
+function restUpgrade(uid) {
+  const s = G.run.skills.find(x => x.uid === uid);
+  if (!s || s.lv >= 3) return;
+  s.lv += 1;
+  finishRoom();
+}
+
+// ============================================================
+// イベント
+// ============================================================
+/** イベントから使える道具箱 */
+const EVENT_API = {
+  damage(n) { G.run.hp = Math.max(1, G.run.hp - n); },
+  heal(n) { healRun(n); },
+  chance: p => rchance(G.run.rng, p),
+  randomSkill: rarity => randomSkillId(rarity) || 'bolt',
+  gainSkill: id => gainSkill(id),
+  randomRelic: () => randomRelicId(),
+  gainRelic: id => gainRelic(id),
+  randomItem: () => randomItemId(),
+  gainItem: id => gainItem(id),
+  addCurse: () => addCurse(),
+  upgradeRandomSkill() {
+    const cands = G.run.skills.filter(s => s.lv < 3);
+    if (!cands.length) return null;
+    const s = rpick(G.run.rng, cands);
+    s.lv += 1;
+    return s;
+  },
+};
+
+function startEvent() {
+  const R = G.run;
+  let pool = EVENTS.filter(e => !R.seenEvents.includes(e.id));
+  if (!pool.length) pool = EVENTS;
+  const ev = rpick(R.rng, pool);
+  R.seenEvents.push(ev.id);
+  R.event = { id: ev.id, result: null };
+  R.phase = 'event';
+}
+
+function eventChoose(i) {
+  const R = G.run;
+  const ev = EVENTS.find(e => e.id === R.event.id);
+  const opt = ev.options[i];
+  if (!opt || R.event.result) return;
+  if (opt.cond && !opt.cond(R)) return;
+  R.event.result = opt.run(R, EVENT_API);
+  saveRun();
+}
+
+// ============================================================
+// ランの終了
+// ============================================================
+function endRun(win) {
+  const R = G.run;
+  const M = G.meta;
+  const cleared = win ? TOTAL_FLOORS : R.floor - 1;
+  let shards = cleared + R.stats.bosses * 4 + R.stats.elites * 2 + (win ? 15 : 0);
+  shards = Math.round(shards * (1 + R.asc * 0.25));
+
+  M.shards += shards;
+  M.totalShards += shards;
+  M.bestFloor = Math.max(M.bestFloor, cleared);
+  M.bestChain = Math.max(M.bestChain, R.stats.bestChain);
+  if (win) {
+    M.wins += 1;
+    if (R.asc >= M.maxAsc && M.maxAsc < ASCENSIONS.length - 1) M.maxAsc = R.asc + 1;
+  }
+  if (R.daily && M.daily.date === todayStr()) M.daily.best = Math.max(M.daily.best, cleared);
+
+  G.lastRun = { win, shards, cleared, run: R };
+  R.phase = 'over';
+  G.stage = null;
+  saveMeta();
+  clearRun();
+}
+
+function buyUnlock(id) {
+  const u = UNLOCKS.find(x => x.id === id);
+  const M = G.meta;
+  if (!u || isUnlocked(id)) return '解放済み';
+  if (u.req && !isUnlocked(u.req)) return '前の段階を先に解放してください';
+  if (M.shards < u.cost) return '星の欠片が足りない';
+  M.shards -= u.cost;
+  M.unlocked.push(id);
+  saveMeta();
+  return null;
+}
+
+function isCharUnlocked(charId) {
+  return charId === 'apprentice' || isUnlocked('char_' + charId);
+}

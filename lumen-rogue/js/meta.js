@@ -1,0 +1,87 @@
+// ============================================================
+// meta.js — セーブデータ（localStorage）
+// ------------------------------------------------------------
+// 2種類のデータを保存します。
+//   meta : ランをまたいで残るもの（星の欠片、解放状況、図鑑、記録）
+//   run  : 進行中の冒険（アプリを閉じても続きから遊べるように）
+// ブラウザによっては保存が禁止されていることもあるので、
+// 失敗しても落ちないように必ず try/catch で囲みます。
+// ============================================================
+
+const META_KEY = 'lumen_rogue_meta_v1';
+const RUN_KEY = 'lumen_rogue_run_v1';
+
+function defaultMeta() {
+  return {
+    shards: 0,          // 星の欠片（研究所で使う通貨）
+    totalShards: 0,
+    unlocked: [],       // 解放済み UNLOCKS の id
+    maxAsc: 0,          // 選べる最高深度
+    runs: 0,
+    wins: 0,
+    bestFloor: 0,
+    bestChain: 0,
+    discovered: { skills: [], relics: [], combos: [] },
+    daily: { date: '', best: 0, tries: 0 },
+    settings: { sound: true, vibrate: true },
+    seenHowto: false,
+  };
+}
+
+function loadMeta() {
+  const m = defaultMeta();
+  try {
+    const raw = localStorage.getItem(META_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      Object.assign(m, saved);
+      m.discovered = Object.assign(defaultMeta().discovered, saved.discovered || {});
+      m.settings = Object.assign(defaultMeta().settings, saved.settings || {});
+      m.daily = Object.assign(defaultMeta().daily, saved.daily || {});
+    }
+  } catch (e) { /* 保存できない環境でも遊べるようにする */ }
+  return m;
+}
+
+function saveMeta() {
+  try { localStorage.setItem(META_KEY, JSON.stringify(G.meta)); } catch (e) { /* noop */ }
+}
+
+function saveRun() {
+  try {
+    if (G.run) localStorage.setItem(RUN_KEY, JSON.stringify(G.run));
+  } catch (e) { /* noop */ }
+}
+
+function loadRun() {
+  try {
+    const raw = localStorage.getItem(RUN_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+function clearRun() {
+  try { localStorage.removeItem(RUN_KEY); } catch (e) { /* noop */ }
+}
+
+function isUnlocked(id) {
+  return G.meta.unlocked.includes(id);
+}
+
+/** 図鑑に登録（初めて見たものを記録） */
+function discover(kind, id) {
+  const list = G.meta.discovered[kind];
+  if (!list.includes(id)) {
+    list.push(id);
+    saveMeta();
+    return true;
+  }
+  return false;
+}
+
+/** 今日の日付（ローカル時間）を YYYY-MM-DD で */
+function todayStr() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}

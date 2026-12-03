@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <!-- スマホ向け設定：拡大を止め、ノッチ（画面上部の切り欠き）まで使う -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#140b0a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>消灯の塔</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@700;800&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app"><p class="loading">灯りを準備中……</p></main>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="modal"></div>
+
+  <!-- 読み込む順番が大事：後のファイルが前のファイルの関数を使う -->
+  <script src="js/config.js"></script>
+  <script src="js/rng.js"></script>
+  <script src="js/board.js"></script>
+  <script src="js/solver.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/meta.js"></script>
+  <script src="js/run.js"></script>
+  <script src="js/stage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

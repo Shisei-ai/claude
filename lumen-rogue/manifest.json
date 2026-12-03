@@ -1,0 +1,12 @@
+{
+  "name": "消灯の塔 LUMEN ROGUE",
+  "short_name": "消灯の塔",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#140b0a",
+  "theme_color": "#140b0a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

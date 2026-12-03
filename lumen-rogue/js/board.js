@@ -1,0 +1,171 @@
+// ============================================================
+// board.js — 盤面（ライツアウト）のデータと操作
+// ------------------------------------------------------------
+// 盤面は「w×h 個のマス（cell）の配列」で表します。
+// マス i の座標は x = i % w, y = floor(i / w) です。
+//
+// 各マスが持つ情報:
+//   on      : 点灯しているか（true = 光っている）
+//   wall    : 壁。存在しないマス扱い（タップも反転もしない）
+//   lock    : 錠。タップできないが、周りのタップでは反転する
+//   seal    : 封印。反転しない。「消灯」系スキルでしか消せない
+//   frozen  : 凍結の残り手数。0より大きい間は反転しない
+//   shatter : 凍結が解けたときに砕けて消灯するか（氷葬）
+// ============================================================
+
+function newBoard(w, h, pattern = 'cross', wrap = false) {
+  const cells = [];
+  for (let i = 0; i < w * h; i++) {
+    cells.push({ on: false, wall: false, lock: false, seal: false, frozen: 0, shatter: false });
+  }
+  return { w, h, pattern, wrap, cells };
+}
+
+/** 盤面の深いコピー（巻き戻し・リセット用） */
+function cloneBoard(b) {
+  return { w: b.w, h: b.h, pattern: b.pattern, wrap: b.wrap, cells: b.cells.map(c => ({ ...c })) };
+}
+
+function xyOf(b, i) {
+  return [i % b.w, Math.floor(i / b.w)];
+}
+
+/** 座標→番号。範囲外は -1。ループ盤面では反対側につながる */
+function idxOf(b, x, y) {
+  if (b.wrap) {
+    x = (x + b.w) % b.w;
+    y = (y + b.h) % b.h;
+  }
+  if (x < 0 || y < 0 || x >= b.w || y >= b.h) return -1;
+  return y * b.w + x;
+}
+
+// タップの形。cross = 十字（普通のライツアウト）、x = ×字
+const OFFSETS = {
+  cross: [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]],
+  x: [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]],
+};
+
+/**
+ * マス i をタップしたときに反転するマスの一覧。
+ * shapes は ['cross'] や ['x', 'lance'] のような配列で、複数あれば合体する。
+ *   lance = そのマスの行と列すべて（光槍スキル）
+ */
+function patternCells(b, i, shapes) {
+  const [x, y] = xyOf(b, i);
+  const set = new Set();
+  for (const s of shapes) {
+    if (s === 'lance') {
+      for (let k = 0; k < b.w; k++) set.add(y * b.w + k);
+      for (let k = 0; k < b.h; k++) set.add(k * b.w + x);
+    } else {
+      for (const [dx, dy] of OFFSETS[s]) {
+        const j = idxOf(b, x + dx, y + dy);
+        if (j >= 0) set.add(j);
+      }
+    }
+  }
+  return [...set].filter(j => !b.cells[j].wall);
+}
+
+/** スキルの効果範囲（ループ盤面でも端はつながらない、見た目どおりの範囲） */
+function areaCells(b, i, shape) {
+  const [x, y] = xyOf(b, i);
+  const out = new Set();
+  const add = (xx, yy) => {
+    if (xx >= 0 && yy >= 0 && xx < b.w && yy < b.h) {
+      const j = yy * b.w + xx;
+      if (!b.cells[j].wall) out.add(j);
+    }
+  };
+  switch (shape) {
+    case 'one': add(x, y); break;
+    case 'cross': for (const [dx, dy] of OFFSETS.cross) add(x + dx, y + dy); break;
+    case 'x': for (const [dx, dy] of OFFSETS.x) add(x + dx, y + dy); break;
+    case 'square':
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) add(x + dx, y + dy);
+      break;
+    case 'row': for (let k = 0; k < b.w; k++) add(k, y); break;
+    case 'col': for (let k = 0; k < b.h; k++) add(x, k); break;
+    case 'rowcol':
+      for (let k = 0; k < b.w; k++) add(k, y);
+      for (let k = 0; k < b.h; k++) add(x, k);
+      break;
+  }
+  return [...out];
+}
+
+/** 点対称の位置（影写しスキル用） */
+function mirrorIndex(b, i) {
+  const [x, y] = xyOf(b, i);
+  return (b.h - 1 - y) * b.w + (b.w - 1 - x);
+}
+
+function litCount(b) {
+  let n = 0;
+  for (const c of b.cells) if (!c.wall && c.on) n++;
+  return n;
+}
+
+/** クリア判定。frozenCountsOff=true なら凍ったマスは消灯扱い（氷のセット効果） */
+function isCleared(b, frozenCountsOff = false) {
+  return b.cells.every(c => c.wall || !c.on || (frozenCountsOff && c.frozen > 0 && !c.seal));
+}
+
+// ------------------------------------------------------------
+// 盤面の自動生成
+// ------------------------------------------------------------
+// 「全部消えた状態」からランダムに presses 回タップして作ります。
+// こうすると、同じマスを押し直せば必ず元に戻せる＝必ず解ける盤面になります。
+// そこに「封印」や「ノイズ（1マスだけの反転）」を足すと、
+// 普通のタップだけでは解けない盤面＝スキルが必要な盤面になります。
+//
+// spec の例:
+//   { w:5, h:5, presses:7, walls:1, locks:0, seals:1, noise:0, pattern:'cross', wrap:false }
+// ------------------------------------------------------------
+function genBoard(rng, spec) {
+  let best = null;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const b = newBoard(spec.w, spec.h, spec.pattern || 'cross', !!spec.wrap);
+    const all = b.cells.map((_, i) => i);
+
+    // 壁（盤面の形を変える）。最大で全体の2割まで
+    const wallN = Math.min(spec.walls || 0, Math.floor(all.length * 0.2));
+    for (const i of rshuffle(rng, all).slice(0, wallN)) b.cells[i].wall = true;
+
+    const alive = all.filter(i => !b.cells[i].wall);
+    for (const i of rshuffle(rng, alive).slice(0, spec.locks || 0)) b.cells[i].lock = true;
+
+    // 押せるマスからランダムに選んでタップ
+    const pressable = alive.filter(i => !b.cells[i].lock);
+    const presses = Math.min(spec.presses, Math.floor(pressable.length * 0.65));
+    const P = rshuffle(rng, pressable).slice(0, presses);
+    for (const p of P) {
+      for (const c of patternCells(b, p, [b.pattern])) b.cells[c].on = !b.cells[c].on;
+    }
+    if (litCount(b) < Math.min(3, alive.length)) continue;
+
+    // 封印：反転しない点灯マス（消灯スキルが必要）
+    for (const i of rshuffle(rng, alive).slice(0, spec.seals || 0)) {
+      b.cells[i].seal = true;
+      b.cells[i].on = true;
+    }
+    // ノイズ：1マスだけ反転（普通のタップでは解けなくなることが多い）
+    const noisable = alive.filter(i => !b.cells[i].seal);
+    for (const i of rshuffle(rng, noisable).slice(0, spec.noise || 0)) b.cells[i].on = !b.cells[i].on;
+
+    if (isCleared(b)) continue;
+
+    const sol = solveBoard(b);
+    const par = sol.parityOk ? sol.presses.length : P.length;
+    const result = { board: b, par: Math.max(1, par), solvable: sol.solvable };
+    // あまりに短手数で解ける盤面は作り直す（数回まで）
+    if (par >= Math.ceil(presses * 0.6) || attempt > 25) return result;
+    if (!best || par > best.par) best = result;
+  }
+  if (best) return best;
+  // 万一どうしても作れなかったときの保険：中央を1回押しただけの盤面
+  const fb = newBoard(spec.w, spec.h);
+  for (const c of patternCells(fb, Math.floor(fb.cells.length / 2), ['cross'])) fb.cells[c].on = true;
+  return { board: fb, par: 1, solvable: true };
+}
