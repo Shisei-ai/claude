@@ -62,7 +62,7 @@ function topBar() {
     ${hpBar()}
     <div class="gold" aria-label="油 ${R.gold}"><span class="coin" aria-hidden="true"></span>${R.gold}</div>
     ${G.stage ? '' : `<div class="rin" aria-label="燐 ${R.energy ?? 0}/${energyCap()}"><span class="rin-i" aria-hidden="true"></span>${R.energy ?? 0}<small>/${energyCap()}</small></div>`}
-    <div class="floor"><small>${ACTS[act - 1].name}</small> <b>${local}</b>/${BALANCE.floorsPerAct}</div>
+    <div class="floor"><small>${actInfo(act).name}</small> <b>${local}</b>/${BALANCE.floorsPerAct}</div>
   </header>`;
 }
 
@@ -250,12 +250,26 @@ function roomGate(room, i) {
       ${dangerPips(specDanger(room.spec))}
       ${threatList([room.spec])}`;
   } else if (room.type === 'boss') {
-    const specs = bossSpecs(room.boss + 1);
-    body = `<span class="gate-boss">${esc(BOSSES[room.boss].name)}</span>
+    const act = actOf(G.run.floor);
+    const bid = actInfo(act).boss;
+    const boss = BOSSES[bid];
+    const specs = bossSpecs(bid);
+    body = `<span class="gate-boss">${esc(boss.name)}</span>
+      <span class="boss-rule"><b>理：${esc(boss.rule)}</b>${esc(boss.ruleDesc)}</span>
       <span class="mgs">${specs.map((sp, k) => miniGrid(sp, k)).join('')}</span>
       <span class="gate-size">${specs.length}幕</span>
-      ${dangerPips(Math.min(5, 3 + room.boss))}
+      ${dangerPips(Math.min(5, 2 + act))}
       ${threatList(specs)}`;
+  } else if (room.branch) {
+    // 分かれ道：次の層の候補を見せる
+    const next = ROUTES[actOf(G.run.floor)];
+    return `<button class="gate g-branch" data-act="room" data-i="${i}" style="--rc:#8fe3c8;--k:${i}">
+      <span class="gate-arch" aria-hidden="true"><span class="gate-mark">岐</span></span>
+      <b class="gate-name">分かれ道</b>
+      <span class="gate-desc">道が二つに分かれている。どちらの層へ進むかを選べる</span>
+      <span class="branch-opts">${next.map(id => `<span>${esc(ACTS[id].name)}</span>`).join('<i>／</i>')}</span>
+      <span class="gate-reward"><small>得るもの</small>次の層と番人を選ぶ</span>
+    </button>`;
   } else {
     body = `<span class="gate-desc">${esc(t.desc)}</span>`;
   }
@@ -278,7 +292,9 @@ function towerTrack(R) {
       nodes += `<i class="${cls} ${l === BALANCE.floorsPerAct ? 'boss' : ''}"></i>`;
     }
     const cur = actOf(R.floor) === a;
-    acts.push(`<div class="seg ${cur ? 'cur' : ''}"><div class="nodes">${nodes}</div><small>${ACTS[a - 1].name}</small></div>`);
+    // まだ道が決まっていない層は「？」と候補を出す
+    const label = routeOf(a, R) ? actInfo(a, R).name : `？<em>${ROUTES[a - 1].map(id => ACTS[id].name).join('か')}</em>`;
+    acts.push(`<div class="seg ${cur ? 'cur' : ''} ${routeOf(a, R) ? '' : 'undecided'}"><div class="nodes">${nodes}</div><small>${label}</small></div>`);
   }
   const toBoss = BALANCE.floorsPerAct - localOf(R.floor);
   return `<div class="track" aria-label="塔の進み具合">${acts.join('')}</div>
@@ -294,7 +310,7 @@ SCREENS.map = () => {
   // 各層の1階目では、その層の情景を語る
   const act = actOf(R.floor);
   const actIntro = localOf(R.floor) === 1
-    ? `<div class="act-intro"><small>第${act}層</small><b>${ACTS[act - 1].name}</b><p>${esc(ACTS[act - 1].text)}</p></div>` : '';
+    ? `<div class="act-intro"><small>第${act}層</small><b>${actInfo(act).name}</b><p>${esc(actInfo(act).text)}</p></div>` : '';
   return `<div class="screen map">
     ${topBar()}
     ${towerTrack(R)}
@@ -424,6 +440,11 @@ SCREENS.stage = () => {
   const origin = actEv ? actEv.origin : null;
   const [cx, cy] = [(b.w - 1) / 2, (b.h - 1) / 2];
 
+  // 番人の理（鼓動・闇の核）が次に起きるまでの手数
+  const ruleEvery = S.spec.heartEvery || S.spec.coreEvery || 0;
+  const ruleLeft = ruleEvery ? ruleEvery - (S.ruleCount % ruleEvery) : 0;
+  const boss = S.kind === 'boss' && G.run.stageData && G.run.stageData.boss ? BOSSES[G.run.stageData.boss] : null;
+
   const cells = b.cells.map((c, i) => {
     if (c.wall) return '<div class="cell wall"></div>';
     const cls = ['cell', c.dark ? 'dark' : 'lit'];
@@ -431,6 +452,9 @@ SCREENS.stage = () => {
     if (c.seal) cls.push('seal');
     if (c.frozen > 0) cls.push('frozen');
     if (c.shatter) cls.push('shatter');
+    if (c.heart) cls.push('heart');
+    if (c.core) cls.push('core');
+    if (S.ruleMark === i) cls.push('rule-mark');
     if (hints.has(i)) cls.push('hint');
     if (fixes.has(i)) cls.push('fix');
     if (hintArea.has(i)) cls.push('harea');
@@ -448,7 +472,7 @@ SCREENS.stage = () => {
     }
     if (targeting) cls.push('target');
     return `<button class="${cls.join(' ')}" style="--d:${delay}ms" data-act="cell" data-i="${i}" aria-label="マス${i + 1} ${c.dark ? '闇' : '灯'}">
-      ${c.seal ? '<span class="seal-m">封</span>' : ''}${!c.dark ? '<span class="flm"></span>' : ''}${pop.has(i) && c.dark ? '<span class="snuff"></span>' : ''}${c.lock ? '<span class="lock-m"></span>' : ''}${c.frozen > 0 ? `<span class="frz">${c.frozen}</span>` : ''}</button>`;
+      ${c.seal ? '<span class="seal-m">封</span>' : ''}${!c.dark ? '<span class="flm"></span>' : ''}${pop.has(i) && c.dark ? '<span class="snuff"></span>' : ''}${c.lock ? '<span class="lock-m"></span>' : ''}${c.frozen > 0 ? `<span class="frz">${c.frozen}</span>` : ''}${c.heart ? `<span class="heart-m">${ruleLeft}</span>` : ''}${c.core ? '<span class="core-m">核</span>' : ''}</button>`;
   }).join('');
   S.lastCells = [];
 
@@ -465,6 +489,11 @@ SCREENS.stage = () => {
   if (S.mods.mirror) tags.push(`<span class="tag buff">影写し×${S.mods.mirror}</span>`);
   if (S.mods.stopwatch) tags.push(`<span class="tag buff">時止め×${S.mods.stopwatch}</span>`);
   if (S.flags.bloodstorm) tags.push('<span class="tag buff">血の嵐</span>');
+  if (S.spec.heartEvery) tags.push(`<span class="tag rule">鼓動 ${ruleLeft}手後</span>`);
+  if (S.spec.coreEvery) tags.push(`<span class="tag rule">核の脈動 ${ruleLeft}手後</span>`);
+  if (b.mirrorTap) tags.push('<span class="tag rule">鏡写し</span>');
+  if (S.spec.timeLimit) tags.push('<span class="tag rule">刻限</span>');
+  if (S.spec.devour) tags.push('<span class="tag rule">貪光</span>');
 
   const actives = equippedSkills().filter(s => SKILLS[s.id].kind === 'active');
   const passives = equippedSkills().filter(s => SKILLS[s.id].kind === 'passive');
@@ -505,6 +534,9 @@ SCREENS.stage = () => {
     info = `<div class="info"><div><b>${esc(UI.info.title)}</b><br>${esc(UI.info.text)}</div><button class="x" data-act="cancelSel" aria-label="閉じる">×</button></div>`;
   } else if (over) {
     info = `<div class="info danger"><div><b>手数切れ</b><br>この先は灯すたびに、ランタンの灯火が${BALANCE.overtimeHp}ずつ削れる。術で決めるか、退くことも考えよう。</div></div>`;
+  } else if (boss && !over) {
+    // 番人戦：その番人の理と攻略のヒント
+    info = `<div class="info rule"><div><b>理：${esc(boss.rule)}</b> ─ ${esc(boss.ruleDesc)}<br><small>${esc(boss.tip)}</small></div></div>`;
   } else if (R.floor === 1 && G.meta.runs <= 1) {
     info = `<div class="info"><div><b>灯し方</b><br>マスをタップすると、そのマスと上下左右の「灯/闇」が入れ替わる。すべてのマスを灯せばクリア。燐は冒険全体で持ち越す貴重品。術は「ここぞ」で使おう。</div></div>`;
   } else {
@@ -524,7 +556,7 @@ SCREENS.stage = () => {
       ${tags.join('')}
     </div>
     <div class="board-wrap">
-      <div class="board ${targeting ? 'targeting' : ''} ${actEv && actEv.kind !== 'tap' ? 'fx-skill' : ''}" style="--w:${b.w};--h:${b.h};--fx:${actEv && actEv.el && ELEMENTS[actEv.el] ? ELEMENTS[actEv.el].color : '#bfeaff'}">${cells}</div>
+      <div class="board ${b.mirrorTap ? 'mirror-board' : ''} ${targeting ? 'targeting' : ''} ${actEv && actEv.kind !== 'tap' ? 'fx-skill' : ''}" style="--w:${b.w};--h:${b.h};--fx:${actEv && actEv.el && ELEMENTS[actEv.el] ? ELEMENTS[actEv.el].color : '#bfeaff'}">${cells}</div>
       ${S.clearing ? `<div class="clear-banner"><span>${S.clearing === 'wave' ? '闇が退いた' : S.kind === 'boss' && G.run.floor >= TOTAL_FLOORS ? '頂に、灯' : '全灯'}</span></div>` : ''}
     </div>
     ${info}
@@ -533,7 +565,7 @@ SCREENS.stage = () => {
     <div class="stage-foot">
       <button class="btn ghost small" data-act="reset">リセット</button>
       ${R.relics.length ? `<button class="btn ghost small" data-act="relicInfo">遺物 ${R.relics.length}</button>` : ''}
-      <button class="btn ghost small" data-act="retreat">退く<small>灯火-${S.kind === 'boss' ? BALANCE.retreatHpBoss : BALANCE.retreatHp}</small></button>
+      ${isFinalBoss() ? '<button class="btn ghost small" disabled>退けない<small>最後の番人</small></button>' : `<button class="btn ghost small" data-act="retreat">退く<small>灯火-${S.kind === 'boss' ? BALANCE.retreatHpBoss : BALANCE.retreatHp}</small></button>`}
     </div>
   </div>`;
 };
@@ -617,8 +649,35 @@ SCREENS.rest = () => {
   </div>`;
 };
 
+/** 分かれ道：次の層の候補を、層の特徴と待っている番人つきで並べる */
+function branchScreen(R) {
+  const opts = branchOptions(R.event.depth);
+  const body = R.event.result
+    ? `<p class="result">${esc(R.event.result)}</p><div class="bottom-btns"><button class="btn primary" data-act="eventDone">進む</button></div>`
+    : `<div class="routes">${opts.map((o, i) => {
+      if (!o.route) {
+        return `<button class="route fog" data-act="eventOpt" data-i="${i}"><b>霧に任せる</b><span>どちらに進むかは、その時の霧が決める。油+${BALANCE.branchSkipGold}</span></button>`;
+      }
+      const a = ACTS[o.route];
+      const boss = BOSSES[a.boss];
+      return `<button class="route" data-act="eventOpt" data-i="${i}">
+        <small>第${R.event.depth}層</small><b>${esc(a.name)}</b>
+        <span class="route-t">${esc(a.teaser)}</span>
+        <span class="route-boss"><em>番人</em>${esc(boss.name)}<i>理：${esc(boss.rule)}</i></span>
+        <span class="route-rule">${esc(boss.ruleDesc)}</span>
+      </button>`;
+    }).join('')}</div>`;
+  return `<div class="screen event branch">
+    ${topBar()}
+    <h2>分かれ道</h2>
+    <p class="story">灰に埋もれた道標が、二つの道を指している。蒼いランタンの炎が、どちらにも同じだけ揺れた。選んだ道の先で、別の番人が待っている。</p>
+    ${body}
+  </div>`;
+}
+
 SCREENS.event = () => {
   const R = G.run;
+  if (R.event.id === 'branch') return branchScreen(R);
   const ev = EVENTS.find(e => e.id === R.event.id);
   const opts = R.event.result
     ? `<p class="result">${esc(R.event.result)}</p><div class="bottom-btns"><button class="btn primary" data-act="eventDone">進む</button></div>`
@@ -642,7 +701,7 @@ SCREENS.over = () => {
   return `<div class="screen over ${L.win ? 'win' : 'lose'}">
     <h2 class="glow">${L.win ? '夜明けの兆し' : '灯火、尽きる'}</h2>
     <div class="lore">${(L.win ? LORE.victory : LORE.defeat).map((t, k) => `<p style="animation-delay:${k * 0.7}s">${esc(t)}</p>`).join('')}</div>
-    <p class="lead">${L.win ? 'より深い夜（夜深）に挑めるようになった。' : `${CHARS[R.charId].name}の灯は、${ACTS[actOf(Math.max(1, R.floor)) - 1].name} ${localOf(Math.max(1, R.floor))}階で尽きた。`}</p>
+    <p class="lead">${L.win ? 'より深い夜（夜深）に挑めるようになった。' : `${CHARS[R.charId].name}の灯は、${actInfo(actOf(Math.max(1, R.floor)), R).name} ${localOf(Math.max(1, R.floor))}階で尽きた。`}</p>
     <div class="result-grid">
       <div><small>到達</small><b>${L.cleared}</b><small>階</small></div>
       <div><small>退けた番人</small><b>${R.stats.bosses}</b></div>
@@ -735,7 +794,10 @@ SCREENS.howto = () => `<div class="screen howto">
     <p>塔を登るほど、ふつうのタップでは<b>絶対に灯しきれない盤面</b>が現れます。封じられた闇（「封」）、錠（タップ不可）、×字の法則、輪廻の回廊、闇の手……。術で法則をねじ曲げて、押し通りましょう。「封」は<b>先に破ってから</b>タップすると、最短手数で解ける形に戻ります。</p>
     <h3>4. 付け替えと組み合わせ</h3>
     <p>宿せる術は4つまで（増やせます）。同じ属性を2つ・3つ宿すと<b>セット効果</b>、特定の2つを組み合わせると<b>コンボ</b>が起こります。同じ術をもう一度覚えるとレベルアップ。</p>
-    <h3>5. 何度でも</h3>
+    <h3>5. 分かれ道と楔の番人</h3>
+    <p>囁きの部屋が<b>「分かれ道」</b>になっていることがあります。選んだ道によって、次に進む<b>層</b>と、その奥で待つ<b>楔の番人</b>が変わります。選ばなければ、道は霧が決めます。</p>
+    <p>番人はそれぞれ固有の<b>「理（ことわり）」</b>を持ちます。心臓が脈打つ、すべてが鏡写しになる、手数切れで時が戻る……。扉に書かれた理を読んで、備えてから挑みましょう。最後の番人からは退けません。</p>
+    <h3>6. 何度でも</h3>
     <p>灯火が尽きても、塔で拾った「陽の欠片」は持ち帰れます。<b>残り火の里</b>に捧げると新しい灯芯や術が手に入ります。日付ごとに同じ塔へ挑める「今宵の塔」も。</p>
   </div>
   <div class="bottom-btns sticky"><button class="btn primary" data-act="go" data-to="title">わかった</button></div>
@@ -850,6 +912,7 @@ const ACTIONS = {
     const saved = loadRun();
     if (!saved) return;
     G.run = saved;
+    if (!saved.route) saved.route = ['ash', 'mirror', 'night']; // ルート分岐より前の古いセーブ
     if (saved.energy == null) saved.energy = BALANCE.startEnergy; // 燐を持ち越す前の古いセーブ
     UI.lastFloor = saved.floor; // 続きからは演出なし
     if (saved.phase === 'stage') beginStage();

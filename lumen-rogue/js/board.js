@@ -15,6 +15,10 @@
 //   seal    : 封じられた闇。反転しない。「灯す」系スキルでしか解けない
 //   frozen  : 凍結の残り手数。0より大きい間は反転しない
 //   shatter : 凍結が解けたときに砕けて灯るか（氷葬）
+//   heart   : 番人の心臓（鼓動の理）。決まった手数ごとに脈打って押される
+//   core    : 闇の核（闇の核の理）。闇のままだと、となりの灯を闇に染める
+// 盤面そのものが持つ情報:
+//   mirrorTap : 鏡写しの理。押すと点対称の位置も同時に押される
 // ============================================================
 
 function newBoard(w, h, pattern = 'cross', wrap = false) {
@@ -27,7 +31,7 @@ function newBoard(w, h, pattern = 'cross', wrap = false) {
 
 /** 盤面の深いコピー（巻き戻し・リセット用） */
 function cloneBoard(b) {
-  return { w: b.w, h: b.h, pattern: b.pattern, wrap: b.wrap, cells: b.cells.map(c => ({ ...c })) };
+  return { w: b.w, h: b.h, pattern: b.pattern, wrap: b.wrap, mirrorTap: !!b.mirrorTap, cells: b.cells.map(c => ({ ...c })) };
 }
 
 function xyOf(b, i) {
@@ -70,6 +74,24 @@ function patternCells(b, i, shapes) {
     }
   }
   return [...set].filter(j => !b.cells[j].wall);
+}
+
+/**
+ * マス i を「押した」ときに反転するマス（盤面の法則どおり）。
+ * 鏡写しの盤面では、点対称の位置も同時に押されるので、2つの形を重ねる
+ * （両方に含まれるマスは2回反転＝元のまま）。
+ * ソルバー・盤面生成・闇の手など「押す」処理はすべてこれを使う。
+ */
+function pressCells(b, i) {
+  const base = patternCells(b, i, [b.pattern]);
+  if (!b.mirrorTap) return base;
+  const m = mirrorIndex(b, i);
+  if (m === i || b.cells[m].wall) return base;
+  const set = new Set(base);
+  for (const j of patternCells(b, m, [b.pattern])) {
+    if (set.has(j)) set.delete(j); else set.add(j);
+  }
+  return [...set];
 }
 
 /** スキルの効果範囲（ループ盤面でも端はつながらない、見た目どおりの範囲） */
@@ -132,6 +154,7 @@ function genBoard(rng, spec) {
   let best = null;
   for (let attempt = 0; attempt < 40; attempt++) {
     const b = newBoard(spec.w, spec.h, spec.pattern || 'cross', !!spec.wrap);
+    if (spec.mirror) b.mirrorTap = true;
     const all = b.cells.map((_, i) => i);
 
     // 壁（盤面の形を変える）。最大で全体の2割まで
@@ -142,11 +165,12 @@ function genBoard(rng, spec) {
     for (const i of rshuffle(rng, alive).slice(0, spec.locks || 0)) b.cells[i].lock = true;
 
     // 押せるマスからランダムに選んでタップ
-    const pressable = alive.filter(i => !b.cells[i].lock);
+    // 鏡写しでは i と点対称のマスは同じボタンなので、片方だけを候補にする
+    const pressable = alive.filter(i => !b.cells[i].lock && (!b.mirrorTap || mirrorIndex(b, i) >= i));
     const presses = Math.min(spec.presses, Math.floor(pressable.length * 0.65));
     const P = rshuffle(rng, pressable).slice(0, presses);
     for (const p of P) {
-      for (const c of patternCells(b, p, [b.pattern])) b.cells[c].dark = !b.cells[c].dark;
+      for (const c of pressCells(b, p)) b.cells[c].dark = !b.cells[c].dark;
     }
     if (darkCount(b) < Math.min(3, alive.length)) continue;
 
@@ -168,6 +192,18 @@ function genBoard(rng, spec) {
     for (const i of rshuffle(rng, noisable).slice(0, spec.noise || 0)) b.cells[i].dark = true;
 
     if (isCleared(b)) continue;
+
+    // 番人の心臓：押せるマスから1つ（押される＝必ず解ける形を保つ）
+    if (spec.heartEvery) {
+      const cand = alive.filter(i => !b.cells[i].lock && !b.cells[i].seal);
+      b.cells[rpick(rng, cand)].heart = true;
+    }
+    // 闇の核：封じられていないマスから。最初は闇のマスを優先（核を灯す、という目標が見えるように）
+    if (spec.cores) {
+      const darkC = alive.filter(i => b.cells[i].dark && !b.cells[i].seal && !b.cells[i].lock);
+      const restC = alive.filter(i => !b.cells[i].dark && !b.cells[i].seal && !b.cells[i].lock);
+      [...rshuffle(rng, darkC), ...rshuffle(rng, restC)].slice(0, spec.cores).forEach(i => { b.cells[i].core = true; });
+    }
 
     // 最短手数（par）は「術を最小限だけ使った」ときの最短手数：
     //   1. そのまま解ける盤面 → その最短手数

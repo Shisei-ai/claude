@@ -28,7 +28,8 @@ function solveBoard(b) {
 
   b.cells.forEach((c, i) => {
     if (c.wall) return;
-    if (!c.lock) vars.push(i);
+    // 押せるマスがボタンになる。鏡写しでは点対称のペアで1つのボタン
+    if (!c.lock && (!b.mirrorTap || mirrorIndex(b, i) >= i)) vars.push(i);
     if (c.seal) {
       if (c.dark) sealedDark = true; // 封じられた闇は反転しないので方程式から外す
       return;
@@ -43,7 +44,7 @@ function solveBoard(b) {
   // 拡大係数行列 M（各行 = 1つのマス、各列 = 1つのボタン、最後の列 = 右辺）
   const M = eqs.map(() => new Uint8Array(nv + 1));
   vars.forEach((v, j) => {
-    for (const c of patternCells(b, v, [b.pattern])) {
+    for (const c of pressCells(b, v)) {
       const r = rowOf.get(c);
       if (r !== undefined) M[r][j] ^= 1;
     }

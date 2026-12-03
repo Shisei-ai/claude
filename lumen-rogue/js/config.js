@@ -37,7 +37,9 @@ const BALANCE = {
   // --- 報酬 ---
   restHealRate: 0.4,    // 灯の間での回復割合（最大灯火に対して）
   bossHealRate: 0.25,   // 楔の番人を退けたときの回復割合
-  skipGold: 10,         // 報酬を見送ったときにもらえる油
+  skipGold: 10,
+  branchChance: 0.55,   // 囁きの部屋が「分かれ道」になる確率（次の層の道が未定のとき）
+  branchSkipGold: 25,   // 分かれ道で「霧に任せる」を選んだときの油         // 報酬を見送ったときにもらえる油
 
   // レア度ごとの出現重み（層ごと）
   rarityWeights: [

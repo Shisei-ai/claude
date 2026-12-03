@@ -142,6 +142,129 @@ check('燐が尽きていてもステージ開始時に安全網が働く', econ
 check('連灯の燐は1ステージ1回まで', econ.chainEnergy === run('BALANCE.chainEnergy'), JSON.stringify(econ));
 console.log('  燐の経済・封印を検証');
 
+// ---------- 1.7 ルート分岐と番人の理 ----------
+run(`
+  var bossT = { solvable: [], mirrorSym: [], heartOk: true, coreOk: true, mirrorSkillOk: true };
+  G.meta = loadMeta();
+  const symmetric = b => b.cells.every((c, i) => { const m = mirrorIndex(b, i); return c.dark === b.cells[m].dark; });
+  // 番人の部屋に入る
+  function bossStage(route, act) {
+    newRun({ charId: 'miko', asc: 0 });
+    G.run.route = route;
+    G.run.floor = act * BALANCE.floorsPerAct;
+    G.run.hp = 99; G.run.maxHp = 99;
+    prepareStage({ type: 'boss' });
+    return G.stage;
+  }
+  // すべての番人の、すべての幕が（封を破れば）解ける
+  for (const [route, act, bid] of [[['ash'],1,'keeper'], [['ash','mirror'],2,'twin'], [['ash','clock'],2,'devourer'], [['ash','mirror','night'],3,'emperor'], [['ash','clock','sun'],3,'blacksun']]) {
+    for (let t = 0; t < 6; t++) {
+      const S = bossStage(route, act);
+      bossT.solvable.push({ bid, ok: G.run.stageData.boss === bid });
+      G.run.stageData.waves.forEach(w => {
+        const b = cloneBoard(w.board);
+        b.cells.forEach(c => { if (c.seal) { c.seal = false; c.dark = false; } });
+        bossT.solvable.push({ bid, ok: solveBoard(b).parityOk });
+        if (bid === 'twin') bossT.mirrorSym.push(symmetric(w.board));
+      });
+    }
+  }
+  // 鼓動：適当に押し続けても、心臓が脈打っても、必ず解ける形のまま
+  for (let t = 0; t < 5; t++) {
+    const S = bossStage(['ash'], 1);
+    const r = makeRng(t + 5);
+    for (let k = 0; k < 12 && !S.clearing; k++) {
+      const cand = S.board.cells.map((c, i) => i).filter(i => !S.board.cells[i].wall && !S.board.cells[i].lock);
+      tapCell(rpick(r, cand));
+      if (!S.clearing && !solveBoard(S.board).parityOk) bossT.heartOk = false;
+    }
+    if (S.ruleCount === 0) bossT.heartOk = false;
+  }
+  // 闇の核：核がとなりを押しても解ける形のまま（灯しきれる）
+  for (let t = 0; t < 5; t++) {
+    const S = bossStage(['ash','mirror','night'], 3);
+    const r = makeRng(t + 50);
+    const lit0 = S.board.cells.filter(c => !c.dark).length;
+    for (let k = 0; k < 9 && !S.clearing; k++) {
+      const cand = S.board.cells.map((c, i) => i).filter(i => !S.board.cells[i].wall);
+      tapCell(rpick(r, cand));
+      const b = cloneBoard(S.board); b.cells.forEach(c => { if (c.seal) { c.seal = false; c.dark = false; } });
+      if (!S.clearing && !solveBoard(b).parityOk) bossT.coreOk = false;
+    }
+  }
+  // 鏡写し：タップも術も点対称に起きる。術を使っても解ける形のまま
+  {
+    const S = bossStage(['ash','mirror'], 2);
+    const ember = G.run.skills.find(s => s.id === 'ember');
+    G.stage.energy = 5;
+    const d = S.board.cells.findIndex(c => c.dark);
+    useSkill(ember.uid, d);
+    bossT.mirrorAfterSkill = symmetric(S.board) && solveBoard(S.board).parityOk;
+    const tapI = S.board.cells.findIndex(c => !c.wall);
+    tapCell(tapI);
+    bossT.mirrorAfterTap = symmetric(S.board);
+    // 影写しの術は鏡写しの盤面では使えない
+    gainSkill('mirror'); const ms = G.run.skills.find(s => s.id === 'mirror');
+    G.run.equipped.push(ms.uid);
+    bossT.mirrorSkillBlocked = !!skillBlockReason(ms);
+  }
+  // 刻限：手数を使い切って灯しきれないと、盤面が最初に戻って灯火-2
+  {
+    const S = bossStage(['ash','clock'], 2);
+    const hp = G.run.hp;
+    const init = JSON.stringify(S.init.cells.map(c => c.dark));
+    S.moves = 1;
+    // 最短の答え以外の場所を押す（灯しきらないように）
+    const sol = solveBoard(S.board);
+    const t = S.board.cells.findIndex((c, i) => !c.wall && !c.lock && !sol.presses.includes(i));
+    tapCell(t);
+    bossT.timeReset = G.run.hp === hp - 2 && S.moves === S.movesMax && JSON.stringify(S.board.cells.map(c => c.dark)) === init;
+  }
+  // 貪光：闇を増やすタップは手数がさらに1減る
+  {
+    const S = bossStage(['ash','clock','sun'], 3);
+    const b = S.board;
+    const t = b.cells.findIndex((c, i) => {
+      if (c.wall || c.lock) return false;
+      let d = 0; for (const j of pressCells(b, i)) { const x = b.cells[j]; if (x.seal || x.frozen > 0) continue; d += x.dark ? -1 : 1; }
+      return d > 0;
+    });
+    const before = S.moves;
+    tapCell(t);
+    bossT.devour = S.moves === before - 2;
+  }
+  // 分かれ道：選んだ道の層・番人に進む。選ばなければ霧が決める
+  {
+    newRun({ charId: 'miko', asc: 0 });
+    G.run.floor = 3;
+    G.run.event = { id: 'branch', depth: 2, result: null };
+    G.run.phase = 'event';
+    eventChoose(1);
+    bossT.branchPick = G.run.route[1] === ROUTES[1][1];
+    newRun({ charId: 'miko', asc: 0 });
+    G.run.floor = BALANCE.floorsPerAct + 1;
+    genRooms();
+    bossT.fogPick = ROUTES[1].includes(G.run.route[1]);
+    // 分かれ道の扉が、道の決まっていない層の前に出ることがある
+    let seen = 0;
+    for (let k = 0; k < 60; k++) { newRun({ charId: 'miko', asc: 0 }); G.run.floor = 3; genRooms(); if (G.run.rooms.some(r => r.branch)) seen++; }
+    bossT.branchSeen = seen;
+  }
+`);
+const bt = run('bossT');
+check('すべての番人の盤面が（封を破れば）解ける', bt.solvable.every(x => x.ok), JSON.stringify(bt.solvable.filter(x => !x.ok).slice(0, 3)));
+check('鏡写しの盤面は点対称', bt.mirrorSym.every(Boolean));
+check('鼓動：心臓が脈打っても解ける形のまま', bt.heartOk);
+check('闇の核：核がとなりを押しても解ける形のまま', bt.coreOk);
+check('鏡写し：術を使っても点対称で解ける形のまま', bt.mirrorAfterSkill && bt.mirrorAfterTap, JSON.stringify(bt));
+check('鏡写しの盤面では影写しの術は使えない', bt.mirrorSkillBlocked);
+check('刻限：手数切れで盤面が最初に戻り灯火-2', bt.timeReset);
+check('貪光：闇を増やすタップで手数がさらに1減る', bt.devour);
+check('分かれ道で選んだ道に進む', bt.branchPick);
+check('分かれ道を選ばなければ霧が道を決める', bt.fogPick);
+check('分かれ道の扉が出現する', bt.branchSeen > 3 && bt.branchSeen < 60, String(bt.branchSeen));
+console.log(`  番人の理・分かれ道を検証（分かれ道の扉：60回中${bt.branchSeen}回）`);
+
 // ---------- 2. ボットに冒険させる ----------
 console.log('2. ボットによる通しプレイ');
 run(`
@@ -182,13 +305,16 @@ run(`
       if (sol.parityOk && sol.presses.length) tapTarget = sol.presses[0];
       if (tapTarget === null || S.board.cells[tapTarget].lock) {
         // 解けない：消灯スキルを探すか撤退
-        if (guard > 60 || G.run.hp > 6) { retreatStage(); break; }
+        // 最後の番人からは退けないので、灯火が尽きるまで押し続ける
+        if (!isFinalBoss() && (guard > 60 || G.run.hp > 6)) { retreatStage(); break; }
         const cells = S.board.cells.map((c, i) => i).filter(i => !S.board.cells[i].wall && !S.board.cells[i].lock);
         tapTarget = rpick(BOT, cells);
       }
       tapCell(tapTarget);
     }
-    if (G.stage && !G.stage.done && !G.stage.clearing && G.run.phase === 'stage') retreatStage();
+    if (G.stage && !G.stage.done && !G.stage.clearing && G.run.phase === 'stage') {
+      if (isFinalBoss()) { G.run.hp = 0; endRun(false); } else retreatStage();
+    }
   }
 
   function botRun(seed, charId, asc) {
@@ -216,6 +342,13 @@ run(`
           else { const s = R.skills.find(x => x.lv < 3); s ? restUpgrade(s.uid) : restHeal(); }
           break;
         case 'event': {
+          if (R.event.id === 'branch') {
+            // 分かれ道：ランダムに道を選ぶ（霧に任せることもある）
+            eventChoose(rint(BOT, 0, branchOptions(R.event.depth).length - 1));
+            R.routesSeen = (R.routesSeen || 0) + 1;
+            finishRoom();
+            break;
+          }
           const ev = EVENTS.find(e => e.id === R.event.id);
           const ok = ev.options.map((o, i) => i).filter(i => !ev.options[i].cond || ev.options[i].cond(R));
           eventChoose(rpick(BOT, ok));

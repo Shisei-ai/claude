@@ -17,6 +17,24 @@ const TOTAL_FLOORS = BALANCE.acts * BALANCE.floorsPerAct;
 const actOf = floor => Math.ceil(floor / BALANCE.floorsPerAct);
 const localOf = floor => ((floor - 1) % BALANCE.floorsPerAct) + 1;
 
+// ---------- ルート（どの層を進むか） ----------
+// R.route[深さ-1] に、選んだ層の id（ACTS のキー）が入る。まだ決まっていなければ null。
+/** その深さで進む層の id（未定なら null） */
+function routeOf(act, R = G.run) {
+  return (R && R.route && R.route[act - 1]) || null;
+}
+/** その深さの層のデータ。未定なら、その深さの最初の候補を仮に返す（表示用） */
+function actInfo(act, R = G.run) {
+  return ACTS[routeOf(act, R) || ROUTES[act - 1][0]];
+}
+/** その深さの道がまだ決まっていなければ、霧が（ランダムに）決める */
+function ensureRoute(act) {
+  const R = G.run;
+  if (routeOf(act)) return false;
+  R.route[act - 1] = rpick(R.rng, ROUTES[act - 1]);
+  return true;
+}
+
 // ---------- 状態を調べる小さな関数たち ----------
 const hasRelic = id => G.run.relics.includes(id);
 const hasCurse = id => G.run.curses.includes(id);
@@ -67,6 +85,7 @@ function newRun({ charId, asc = 0, daily = false }) {
     energy: BALANCE.startEnergy + (isUnlocked('up_energy') ? 1 : 0), // 燐：冒険全体で持ち越す
     gold: ch.gold + (isUnlocked('up_gold') ? 40 : 0),
     floor: 1,
+    route: ['ash', null, null], // 進む層。2・3層目は「分かれ道」で決まる
     skills: [], equipped: [], nextUid: 1,
     slots: BALANCE.baseSlots, itemCap: BALANCE.itemCap,
     items: [], relics: [], curses: [],
@@ -115,6 +134,9 @@ function genRooms() {
   const r = R.rng;
   const act = actOf(R.floor);
   const local = localOf(R.floor);
+  // 新しい層に入ったのに道が決まっていなければ、霧が選ぶ
+  if (ensureRoute(act) && typeof toast === 'function') toast(`霧の中で、道は「${actInfo(act).name}」へ続いていた`, 'big');
+  const info = actInfo(act);
 
   let types;
   if (local === BALANCE.floorsPerAct) {
@@ -128,6 +150,11 @@ function genRooms() {
     const table = [['battle', 45], ['event', 20]];
     if (local >= 2) table.push(['shop', 12]);
     if (local >= 3) table.push(['elite', 14], ['rest', 6], ['treasure', 4]);
+    // 層ごとの部屋の出やすさ
+    for (const [t, d] of Object.entries(info.rooms || {})) {
+      const row = table.find(x => x[0] === t);
+      if (row) row[1] = Math.max(1, row[1] + d);
+    }
     types = [];
     // 候補が足りない階でも無限ループしないよう、試行回数に上限を付ける
     for (let tries = 0; types.length < n && tries < 100; tries++) {
@@ -138,10 +165,17 @@ function genRooms() {
       types.push(t);
     }
   }
+  // 分かれ道：次の層の道がまだ決まっていなければ、囁きの部屋が「分かれ道」になることがある
+  const branchable = act < BALANCE.acts && !routeOf(act + 1) && local >= 2;
+  let branched = false;
   R.rooms = types.map(type => {
     const room = { type };
     if (type === 'battle' || type === 'elite') room.spec = makeSpec(type, act, local);
-    if (type === 'boss') room.boss = act - 1;
+    if (type === 'boss') room.boss = info.boss;
+    if (type === 'event' && branchable && !branched && rchance(r, BALANCE.branchChance)) {
+      room.branch = true;
+      branched = true;
+    }
     return room;
   });
 }
@@ -199,6 +233,8 @@ function makeSpec(type, act, local) {
   if (act === 3 && rchance(r, 0.3)) count++;
   const pool = rshuffle(r, ['x', 'wrap', 'erosion']);
   for (let k = 0; k < count; k++) applyMod(spec, pool[k], act);
+  // 層ごとの「出やすい法則」
+  for (const [m, p] of Object.entries(actInfo(act).mods || {})) if (rchance(r, p)) applyMod(spec, m, act);
   if (asc >= 3 && !spec.mods.includes('erosion') && rchance(r, 0.3)) applyMod(spec, 'erosion', act);
 
   // 大きさ（ルールに合わせて「必ず解けるサイズ」を選ぶ）
@@ -246,36 +282,59 @@ function specDanger(spec) {
   return Math.max(1, Math.min(5, 1 + Math.floor(score / 1.5)));
 }
 
-/** ボスの各ウェーブの設計図 */
-function bossSpecs(act) {
+/**
+ * 楔の番人の各幕（ウェーブ）の設計図。番人ごとに固有の「理」を持つ。
+ *   heartEvery : 鼓動。この手数ごとに心臓のマスが脈打つ（押される）
+ *   mirror     : 鏡写し。タップも術も点対称の位置に同時に起きる
+ *   timeLimit  : 刻限。手数を使い切って灯しきれないと盤面が最初に戻る
+ *   cores/coreEvery : 闇の核の数と、核が闇を広げる間隔
+ *   devour     : 貪光。闇を増やすタップで手数がさらに1減る
+ * 盤面の大きさは SOLVABLE_SIZES の中から選ぶ（理が盤面を変えても、必ず解ける形を保つため）
+ * 番人戦の難しさは「理」が担うので、封じられた闇は控えめにしている（多くても幕に1つ）
+ */
+function bossSpecs(bossId) {
   const base = { walls: 0, locks: 0, seals: 0, noise: 0, pattern: 'cross', wrap: false, erosion: 0, mods: [] };
-  const mk = (o, mods = []) => {
+  const act = Object.values(ACTS).find(a => a.boss === bossId).depth;
+  const mk = (o, mods = [], extraSlack = 0) => {
     const s = { ...base, ...o, mods: [] };
     mods.forEach(m => applyMod(s, m, act));
     if (o.erosion) s.erosion = o.erosion;
-    s.slack = Math.max(1, BALANCE.slack[act - 1] - (G.run.asc >= 1 ? 1 : 0));
-    if (G.run.asc >= 5) s.seals += 1;
+    s.slack = Math.max(1, BALANCE.slack[act - 1] + extraSlack - (G.run.asc >= 1 ? 1 : 0));
+    if (G.run.asc >= 5 && !s.mirror) s.seals += 1;
     return s;
   };
-  // 大きさは SOLVABLE_SIZES にあるものだけを使う
-  if (act === 1) {
-    return [
-      mk({ w: 4, h: 5, presses: 6, erosion: 4 }, ['erosion']),
-      mk({ w: 5, h: 6, presses: 7, walls: 1, erosion: 4 }, ['erosion']),
-    ];
+  switch (bossId) {
+    case 'keeper': // 灰の灯籠守：鼓動
+      return [
+        mk({ w: 4, h: 5, presses: 6, heartEvery: 4 }),
+        mk({ w: 5, h: 6, presses: 7, walls: 1, heartEvery: 3 }),
+      ];
+    case 'twin': // 双鏡の魔女：鏡写し（中心のマスがない偶数×偶数の盤面だけを使う）
+      return [
+        mk({ w: 6, h: 6, presses: 4, mirror: true }),
+        mk({ w: 6, h: 6, presses: 5, mirror: true }, ['x']),
+        mk({ w: 6, h: 6, presses: 6, mirror: true }),
+      ];
+    case 'devourer': // 刻喰らい：刻限
+      return [
+        mk({ w: 6, h: 6, presses: 8, timeLimit: true }, [], 1),
+        mk({ w: 5, h: 7, presses: 9, timeLimit: true }, ['wrap'], 1),
+        mk({ w: 6, h: 6, presses: 10, seals: 1, timeLimit: true }, ['x'], 1),
+      ];
+    case 'emperor': // 永夜の帝：闇の核
+      return [
+        mk({ w: 7, h: 7, presses: 11, cores: 2, coreEvery: 4 }),
+        mk({ w: 7, h: 7, presses: 12, cores: 2, coreEvery: 4 }, ['wrap']),
+        mk({ w: 7, h: 7, presses: 13, seals: 1, cores: 3, coreEvery: 4 }, ['x']),
+      ];
+    case 'blacksun': // 黒き太陽：貪光
+    default:
+      return [
+        mk({ w: 7, h: 7, presses: 11, devour: true }, [], 2),
+        mk({ w: 6, h: 7, presses: 11, seals: 1, devour: true }, ['x'], 2),
+        mk({ w: 7, h: 7, presses: 13, noise: 1, devour: true }, ['wrap'], 2),
+      ];
   }
-  if (act === 2) {
-    return [
-      mk({ w: 6, h: 6, presses: 9, seals: 1 }),
-      mk({ w: 6, h: 6, presses: 9, locks: 1 }, ['x']),
-      mk({ w: 5, h: 7, presses: 10, seals: 1, noise: 1 }, ['wrap']),
-    ];
-  }
-  return [
-    mk({ w: 7, h: 7, presses: 12, seals: 1, noise: 1, erosion: 4 }, ['wrap', 'erosion']),
-    mk({ w: 7, h: 7, presses: 12, seals: 1, locks: 2 }, ['x']),
-    mk({ w: 7, h: 7, presses: 14, seals: 1, noise: 1, walls: 2, erosion: 3 }, ['erosion']),
-  ];
 }
 
 // ============================================================
@@ -299,7 +358,7 @@ function enterRoom(index) {
       R.phase = 'rest';
       break;
     case 'event':
-      startEvent();
+      startEvent(room);
       break;
     case 'treasure': {
       const id = randomRelicId();
@@ -319,13 +378,15 @@ function enterRoom(index) {
 function prepareStage(room) {
   const R = G.run;
   const act = actOf(R.floor);
-  const specs = room.type === 'boss' ? bossSpecs(act) : [room.spec];
+  const bossId = actInfo(act).boss;
+  const specs = room.type === 'boss' ? bossSpecs(bossId) : [room.spec];
   specs.forEach(s => {
     if (hasCurse('erosion') && !s.erosion) { s.erosion = 6; s.mods = [...s.mods, 'erosion']; }
   });
   R.stageData = {
     kind: room.type,
-    name: room.type === 'boss' ? BOSSES[act - 1].name : ROOM_TYPES[room.type].name,
+    name: room.type === 'boss' ? BOSSES[bossId].name : ROOM_TYPES[room.type].name,
+    boss: room.type === 'boss' ? bossId : null,
     waves: specs.map(spec => {
       const g = genBoard(R.rng, spec);
       return { spec, board: g.board, par: g.par };
@@ -364,7 +425,7 @@ function onStageCleared(movesLeft) {
 
   const base = kind === 'boss' ? 60 + act * 20 : kind === 'elite' ? 30 + act * 10 : 12 + act * 6;
   const bonus = movesLeft * 2 * (hasSet('time', 2) ? 2 : 1);
-  let mult = 1 + (hasRelic('coin') ? 0.25 : 0);
+  let mult = (actInfo(act).goldMul || 1) + (hasRelic('coin') ? 0.25 : 0);
   const greed = equippedLv('greed');
   if (greed) mult += [0.3, 0.6, 1.0][greed - 1];
   const gold = Math.round((base + bonus) * mult);
@@ -642,8 +703,14 @@ const EVENT_API = {
   },
 };
 
-function startEvent() {
+function startEvent(room) {
   const R = G.run;
+  // 分かれ道：次の層をどちらにするか選ぶ特別な囁き
+  if (room && room.branch && !routeOf(actOf(R.floor) + 1)) {
+    R.event = { id: 'branch', depth: actOf(R.floor) + 1, result: null };
+    R.phase = 'event';
+    return;
+  }
   let pool = EVENTS.filter(e => !R.seenEvents.includes(e.id));
   if (!pool.length) pool = EVENTS;
   const ev = rpick(R.rng, pool);
@@ -652,8 +719,28 @@ function startEvent() {
   R.phase = 'event';
 }
 
+/** 分かれ道の選択肢：次の深さの道ぶん＋「霧に任せる」 */
+function branchOptions(depth) {
+  return [...ROUTES[depth - 1].map(id => ({ route: id })), { route: null }];
+}
+
 function eventChoose(i) {
   const R = G.run;
+  if (R.event.id === 'branch') {
+    if (R.event.result) return;
+    const opt = branchOptions(R.event.depth)[i];
+    if (!opt) return;
+    if (opt.route) {
+      R.route[R.event.depth - 1] = opt.route;
+      const a = ACTS[opt.route];
+      R.event.result = `あなたは「${a.name}」へ続く道を選んだ。その奥で、${BOSSES[a.boss].name}が待っている。`;
+    } else {
+      R.gold += BALANCE.branchSkipGold;
+      R.event.result = `道標の根元に、誰かが残した油が埋まっていた。油+${BALANCE.branchSkipGold}。道は霧に任せることにした。`;
+    }
+    saveRun();
+    return;
+  }
   const ev = EVENTS.find(e => e.id === R.event.id);
   const opt = ev.options[i];
   if (!opt || R.event.result) return;

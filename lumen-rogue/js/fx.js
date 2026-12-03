@@ -137,6 +137,24 @@ const FX = (() => {
       } else if (e.t === 'energy') {
         const c = centerOf('.energy');
         if (c) floatText(c.x, c.y - 22, `燐+${e.n}`, 'energyT');
+      } else if (e.t === 'pulse') {
+        // 鼓動：心臓から赤い波紋が二重に広がる
+        const c = cellCenter(e.at);
+        if (c) { ring(c.x, c.y, '#ff6b7a', c.w * 3.4, 700); ring(c.x, c.y, '#ff6b7a', c.w * 1.8, 450); }
+        shake('.board', 'fx-tremble');
+      } else if (e.t === 'core') {
+        // 闇の核：核から染められたマスへ、紫の煙が流れる
+        const c = cellCenter(e.at);
+        const d = cellCenter(e.to);
+        if (c) ring(c.x, c.y, '#9d6bff', c.w * 2, 600);
+        if (d) smoke(d.x, d.y, 120);
+      } else if (e.t === 'devour') {
+        const c = cellCenter(e.at);
+        if (c) { ring(c.x, c.y, '#2a1630', c.w * 2.6, 650); floatText(c.x, c.y - 20, '手数-1', 'devourT'); }
+      } else if (e.t === 'timeReset') {
+        const bc = centerOf('.board');
+        if (bc) ring(bc.x, bc.y, '#86e0c4', bc.r.width * 1.2, 900);
+        shake('#app');
       } else if (e.t === 'erosion') {
         const c = cellCenter(e.at);
         if (c) ring(c.x, c.y, '#9d6bff', c.w * 3, 700);
@@ -187,9 +205,9 @@ const FX = (() => {
     veil(`floor-veil ${boss ? 'boss' : ''}`, `
       <div class="fv-in">
         <i class="fv-line"></i>
-        <small>第${act}層 ・ ${ACTS[act - 1].name}</small>
+        <small>第${act}層 ・ ${actInfo(act).name}</small>
         <div class="fv-num"><span class="roll"><span>${local - 1}</span><span>${local}</span></span><em>階</em></div>
-        ${boss ? '<p class="fv-boss">楔の番人が、待っている</p>' : ''}
+        ${boss ? `<p class="fv-boss">${BOSSES[actInfo(act).boss].name}が、待っている<br><small>理：${BOSSES[actInfo(act).boss].rule}</small></p>` : ''}
       </div>`, boss ? 1700 : 1250, false);
     sfx('ascend');
   }
@@ -200,8 +218,8 @@ const FX = (() => {
       <div class="av-in">
         <i class="av-light"></i>
         <small>第${KANJI[act - 1]}層</small>
-        <b>${ACTS[act - 1].name}</b>
-        <p>${ACTS[act - 1].text}</p>
+        <b>${actInfo(act).name}</b>
+        <p>${actInfo(act).text}</p>
         <span class="av-skip">タップで進む</span>
       </div>`, 3600, true);
     sfx('act');

@@ -787,3 +787,75 @@ h1 small { display: block; font: 700 12px/1 "Zen Kaku Gothic New", sans-serif; c
   *, *::before, *::after { animation: none !important; transition: none !important; }
   #motes { display: none; }
 }
+
+/* ============================================================
+   ルート分岐と、楔の番人の理
+   ============================================================ */
+/* 番人の扉：理（ことわり）を一言で */
+.boss-rule { display: grid; gap: 2px; font-size: 10.5px; line-height: 1.45; color: #b9a9d8; padding: 0 4px; }
+.boss-rule b { font-size: 12px; color: #ffd0e0; letter-spacing: .08em; }
+/* 分かれ道の扉 */
+.g-branch .gate-mark { animation: branchGlow 2.4s ease-in-out infinite; }
+@keyframes branchGlow { 50% { text-shadow: 0 0 22px var(--rc), 0 0 4px #fff; } }
+.branch-opts { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 4px; font-size: 12px; color: #c9f5e6; }
+.branch-opts i { font-style: normal; color: var(--muted); }
+/* 塔の進み具合：まだ決まっていない層 */
+.seg.undecided small { color: #5f7f78; }
+.seg.undecided small em { display: block; font-style: normal; font-size: 9px; letter-spacing: 0; color: #46594f; }
+.seg.undecided .nodes i:not(.done):not(.now) { opacity: .55; }
+
+/* 分かれ道の画面 */
+.routes { display: grid; gap: 12px; margin-top: 16px; }
+.route {
+  display: grid; gap: 4px; text-align: left; padding: 16px; border-radius: var(--radius); cursor: pointer;
+  background: radial-gradient(120% 80% at 0% 0%, rgba(143,227,200,.12), transparent 60%), var(--bg2);
+  border: 1px solid #24564a; color: var(--ink);
+}
+.route small { color: #8fe3c8; font-size: 11px; letter-spacing: .1em; }
+.route b { font: 800 20px/1.2 "Shippori Mincho B1", serif; }
+.route-t { font-size: 13px; color: #cfdeef; }
+.route-boss { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; margin-top: 4px; font-weight: 700; color: #e3d6ff; }
+.route-boss em { font-style: normal; font-size: 10px; padding: 0 6px; border-radius: 5px; background: #2a1d4a; color: #c7a6ff; }
+.route-boss i { font-style: normal; font-size: 12px; color: #ffd0e0; }
+.route-rule { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.route.fog { border-style: dashed; border-color: #2a3a52; background: var(--bg2); }
+.route.fog b { font-size: 16px; }
+.route.fog span { font-size: 12px; color: var(--muted); }
+.route:active { transform: scale(.98); }
+
+/* 戦闘中の理 */
+.tag.rule { background: #3a1430; color: #ffd0e0; }
+.info.rule { border-color: #6b2f58; background: linear-gradient(180deg, #1d0c1a, var(--bg2)); }
+.info.rule b { color: #ffd0e0; }
+.info.rule small { color: var(--muted); font-size: 12px; }
+/* 心臓（鼓動）：赤くゆっくり脈打つ。数字は「あと何手で脈打つか」 */
+.cell.heart { box-shadow: inset 0 0 0 2px #ff6b7a, 0 0 12px rgba(255,107,122,.45); }
+.cell.heart::after {
+  content: ""; position: absolute; inset: 22%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,107,122,.55), transparent 70%); animation: heartBeat 1.2s ease-in-out infinite;
+}
+@keyframes heartBeat { 0%, 100% { transform: scale(.8); opacity: .6; } 15% { transform: scale(1.15); opacity: 1; } 30% { transform: scale(.9); } 45% { transform: scale(1.05); } }
+.heart-m {
+  position: absolute; top: 3px; left: 5px; z-index: 2; font-size: 11px; font-weight: 800; line-height: 1.4;
+  padding: 0 4px; border-radius: 6px; background: #ff6b7a; color: #2a0710;
+}
+/* 闇の核：闇のときは紫の渦、灯ると静まる */
+.cell.core { box-shadow: inset 0 0 0 2px #9d6bff; }
+.cell.core.dark { box-shadow: inset 0 0 0 2px #9d6bff, 0 0 16px rgba(157,107,255,.6); animation: coreThrob 1.6s ease-in-out infinite; }
+@keyframes coreThrob { 50% { box-shadow: inset 0 0 0 2px #c7a6ff, 0 0 24px rgba(157,107,255,.85); } }
+.core-m {
+  position: absolute; bottom: 3px; left: 5px; z-index: 2; font: 800 11px/1.4 "Shippori Mincho B1", serif;
+  padding: 0 4px; border-radius: 6px; background: #2a1d4a; color: #d9c8ff;
+}
+.cell.core.lit .core-m { background: #1b4f8f; color: #e6f8ff; }
+/* 鏡写しの盤面：中心に淡い十字の軸 */
+.board.mirror-board { position: relative; }
+.board.mirror-board::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; z-index: 3; pointer-events: none;
+  transform: translate(-50%, -50%) rotate(45deg); border: 1px solid rgba(220,203,255,.6); border-radius: 3px;
+  box-shadow: 0 0 10px rgba(220,203,255,.5);
+}
+.fx-text.devourT { color: #ffb3c0; text-shadow: 0 0 8px #6b1630; }
+.fv-boss small { font-size: 12px; color: #ffd0e0; letter-spacing: .12em; }
+/* 闇の核に押されたマス：押し直せば元に戻る、という目印 */
+.cell.rule-mark { outline: 2px dashed #b48bff; outline-offset: -5px; }

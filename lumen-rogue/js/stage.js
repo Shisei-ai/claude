@@ -43,7 +43,7 @@ function beginStage() {
     mods: { diagonal: 0, lance: 0, mirror: 0, stopwatch: 0 },
     flags: { bloodstorm: false, timeSave: false, otTick: 0 },
     uses: {}, history: [], hints: [], fixes: [], hintArea: [],
-    taps: 0, erosionCount: 0, staticCount: 0,
+    taps: 0, erosionCount: 0, staticCount: 0, ruleCount: 0, // ruleCount：番人の理（鼓動・闇の核）の手数カウント
     lastCells: [], clearing: null, dead: false, done: false,
     fx: [],
   };
@@ -74,7 +74,7 @@ function setupWave(w) {
   if (hasRelic('brokenMirror')) {
     // 最短解の2手を自動で押す（解ける状態は壊さない）
     const sol = solveBoard(S.board);
-    if (sol.parityOk) sol.presses.slice(0, 2).forEach(p => patternCells(S.board, p, [S.board.pattern]).forEach(j => cellToggle(j)));
+    if (sol.parityOk) sol.presses.slice(0, 2).forEach(p => pressCells(S.board, p).forEach(j => cellToggle(j)));
   }
   S.init = cloneBoard(S.board);
   S.moves = Math.max(1, wd.par + wd.spec.slack + (hasRelic('crown') ? 2 : 0) - (hasCurse('heavyHand') ? 2 : 0));
@@ -86,6 +86,7 @@ function setupWave(w) {
   S.fixes = [];
   S.hintArea = [];
   S.erosionCount = 0;
+  S.ruleCount = 0;
   S.mods = { diagonal: 0, lance: 0, mirror: 0, stopwatch: 0 };
   S.clearing = null;
   runHooks('waveStart');
@@ -332,7 +333,7 @@ function makeSnap() {
     board: cloneBoard(S.board),
     moves: S.moves, movesMax: S.movesMax,
     mods: { ...S.mods }, chain: S.chain,
-    erosionCount: S.erosionCount, staticCount: S.staticCount, waveTaps: S.waveTaps,
+    erosionCount: S.erosionCount, staticCount: S.staticCount, waveTaps: S.waveTaps, ruleCount: S.ruleCount,
   };
 }
 
@@ -348,6 +349,7 @@ function rewindOnce() {
   S.erosionCount = snap.erosionCount;
   S.staticCount = snap.staticCount;
   S.waveTaps = snap.waveTaps;
+  S.ruleCount = snap.ruleCount;
   S.hints = [];
   S.fixes = [];
   S.hintArea = [];
@@ -368,6 +370,7 @@ const API = {
   light: i => cellLight(i),
   unseal: i => { G.stage.board.cells[i].seal = false; },
   energy: () => G.stage.energy,
+  mirrorBoard: () => !!G.stage.board.mirrorTap,
   darken: i => cellDarken(i),
   toggle: i => cellToggle(i),
   freeze: (i, n, shatter) => freezeCell(i, n, shatter),
@@ -404,6 +407,8 @@ function doAction(kind, info, fn) {
 
   if (fn() === false) { ACT = null; return false; }
   if (kind === 'tap') afterTap();
+  // 鏡写しの理：術や道具でマスが変わったら、点対称の位置も同じ状態にそろえる
+  if (S.board.mirrorTap) symmetrize(ACT.cells.slice());
 
   // 連灯：タップで闇の数が減ったら+1、減らなかったら0に戻る。
   // スキル・アイテムは連灯を伸ばさない（術で燐を稼いで、また術を使う…という循環を断つ）
@@ -472,12 +477,101 @@ function afterTap() {
     if (S.erosionCount % S.spec.erosion === 0) {
       const p = erosionPress();
       if (p >= 0) {
-        patternCells(b, p, [b.pattern]).forEach(j => cellToggle(j));
+        pressCells(b, p).forEach(j => cellToggle(j));
         fxPush({ t: 'erosion', at: p });
         toast('闇の手が、どこかのマスを押した……', 'warn');
       }
     }
   }
+
+  // 番人の理（鼓動・闇の核）
+  bossRuleTick();
+}
+
+/**
+ * 番人の理（鼓動・闇の核）。タップのたびに数え、決まった手数で発動する。
+ * 灯しきったタップでは発動しない（クリアを邪魔しない）
+ */
+function bossRuleTick() {
+  const S = G.stage;
+  const b = S.board;
+  const every = S.spec.heartEvery || S.spec.coreEvery;
+  if (!every || isCleared(b, hasSet('ice', 3))) return;
+  S.ruleCount++;
+  if (S.ruleCount % every !== 0) return;
+
+  // 鼓動：心臓のマスが脈打つ＝そのマスが押される（押すだけなので、必ず解ける形のまま）
+  if (S.spec.heartEvery) {
+    const h = b.cells.findIndex(c => c.heart);
+    if (h >= 0) {
+      pressCells(b, h).forEach(j => cellToggle(j));
+      fxPush({ t: 'pulse', at: h });
+      toast('番人の心臓が脈打った', 'warn');
+    }
+  }
+  // 闇の核：闇のままの核のうち1つが、となりのマスを「押す」。
+  // 押すだけなので必ず解ける形のまま。押されたマスを押し直せば元に戻る（手数は1かかる）
+  if (S.spec.coreEvery) {
+    const choices = [];
+    b.cells.forEach((c, i) => {
+      if (!c.core || !c.dark) return;
+      const [x, y] = xyOf(b, i);
+      const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => idxOf(b, x + dx, y + dy))
+        .filter(j => j >= 0 && !b.cells[j].wall && !b.cells[j].lock && !b.cells[j].core);
+      // 灯っているマスを優先して狙う（闇を広げようとする）
+      const lit = near.filter(j => !b.cells[j].dark);
+      if (near.length) choices.push([i, lit.length ? lit : near]);
+    });
+    if (choices.length) {
+      const [i, near] = rpick(G.run.rng, choices);
+      const j = rpick(G.run.rng, near);
+      pressCells(b, j).forEach(k => cellToggle(k));
+      S.ruleMark = j;
+      fxPush({ t: 'core', at: i, to: j });
+      toast('闇の核が脈動し、となりのマスを押した', 'warn');
+    }
+  }
+}
+
+/** 鏡写しの理：変化したマスの状態を、点対称の位置にも写す */
+function symmetrize(cells) {
+  const b = G.stage.board;
+  const done = new Set();
+  for (const i of cells) {
+    if (done.has(i)) continue;
+    const m = mirrorIndex(b, i);
+    done.add(i); done.add(m);
+    if (m === i || b.cells[m].wall) continue;
+    const src = b.cells[i];
+    const dst = b.cells[m];
+    const wasDark = dst.dark;
+    dst.seal = src.seal;
+    dst.frozen = src.frozen;
+    dst.shatter = src.shatter;
+    dst.dark = src.dark;
+    if (wasDark !== dst.dark) record(m, dst.dark);
+  }
+}
+
+/** 刻限の理：手数を使い切っても灯しきれなかったら、盤面が最初に戻る */
+function timeLimitCheck() {
+  const S = G.stage;
+  if (!S || !S.spec.timeLimit || S.clearing || S.done) return;
+  if (S.moves > 0 || S.mods.stopwatch > 0) return;
+  S.board = cloneBoard(S.init);
+  S.moves = S.movesMax;
+  S.history = [];
+  S.hints = [];
+  S.fixes = [];
+  S.hintArea = [];
+  S.chain = 0;
+  S.ruleCount = 0;
+  S.erosionCount = 0;
+  S.mods = { diagonal: 0, lance: 0, mirror: 0, stopwatch: 0 };
+  S.lastCells = S.board.cells.map((c, i) => i);
+  fxPush({ t: 'timeReset' });
+  toast('刻喰らいが時を喰らった。盤面が最初に戻る（灯火-2）', 'warn');
+  if (runDamage(2)) { S.done = true; endRun(false); }
 }
 
 /** 侵蝕が押すマス：押すと闇が増えるマスの中からランダムに選ぶ */
@@ -486,7 +580,7 @@ function erosionPress() {
   const cands = b.cells.map((c, i) => i).filter(i => !b.cells[i].wall && !b.cells[i].lock);
   const gain = cands.filter(i => {
     let d = 0;
-    for (const j of patternCells(b, i, [b.pattern])) {
+    for (const j of pressCells(b, i)) {
       const c = b.cells[j];
       if (c.seal || c.frozen > 0) continue;
       d += c.dark ? -1 : 1;
@@ -532,6 +626,7 @@ function continueAfterClear() {
 // ============================================================
 function tapCell(i) {
   const S = G.stage;
+  S.ruleMark = null; // 闇の核が押したマスの目印は、次のタップで消す
   const c = S.board.cells[i];
   if (c.wall) return false;
   if (c.lock) { toast('錠のかかったマスはタップできない', 'warn'); return false; }
@@ -552,14 +647,23 @@ function tapCell(i) {
       overtime = true;
     }
 
+    const darkBefore = darkCount(S.board);
     const shapes = [S.mods.diagonal > 0 ? 'x' : S.board.pattern];
     if (S.mods.lance > 0) shapes.push('lance');
     patternCells(S.board, i, shapes).forEach(j => cellToggle(j));
-    if (S.mods.mirror > 0) {
+    // 影写し（術）か、鏡写しの理：点対称の位置でも同じ形で押す
+    if (S.mods.mirror > 0 || S.board.mirrorTap) {
       const m = mirrorIndex(S.board, i);
       if (m !== i && !S.board.cells[m].wall) patternCells(S.board, m, shapes).forEach(j => cellToggle(j));
     }
     for (const k of ['diagonal', 'lance', 'mirror']) if (S.mods[k] > 0) S.mods[k]--;
+
+    // 貪光の理：闇を増やすタップは、手数がさらに1減る（手数がなければ灯火が削れる）
+    if (S.spec.devour && darkCount(S.board) > darkBefore) {
+      if (S.moves > 0) S.moves--; else stageDamage(1);
+      fxPush({ t: 'devour', at: i });
+      toast('黒い太陽が光を喰らった（手数-1）', 'warn');
+    }
 
     if (overtime && !(hasRelic('hourglass') && ++S.flags.otTick % 2 === 1)) {
       stageDamage(BALANCE.overtimeHp);
@@ -569,6 +673,7 @@ function tapCell(i) {
     else S.hints = [];
   });
   if (ok) sfx('tap', darkCount(S.board));
+  if (ok) timeLimitCheck();
   return ok;
 }
 
@@ -609,7 +714,6 @@ function useSkill(uid, target) {
     const c = S.board.cells[target];
     if (!c || c.wall) return false;
     if (inst.id === 'chainBolt' && !c.dark) { toast('闇のマスを選んでください', 'warn'); return false; }
-    if (inst.id === 'pinpoint' && c.seal && inst.lv === 1) { toast('封じられた闇には効かない', 'warn'); return false; }
   }
   const cost = skillCost(inst);
   const ok = doAction('skill', { skillId: inst.id, cost, noHistory: def.noHistory, origin: target, el: def.el }, () => {
@@ -655,13 +759,21 @@ function resetBoard() {
   S.history = [];
   S.chain = 0;
   S.erosionCount = 0;
+  S.ruleCount = 0;
   S.mods = { diagonal: 0, lance: 0, mirror: 0, stopwatch: 0 };
   S.lastCells = S.board.cells.map((c, i) => i);
+}
+
+/** 今のステージが塔の頂の番人か */
+function isFinalBoss() {
+  return !!G.stage && G.stage.kind === 'boss' && G.run.floor >= TOTAL_FLOORS;
 }
 
 /** 撤退：灯火を削って報酬なしで次の階へ */
 function retreatStage() {
   const S = G.stage;
+  // 最後の楔の番人からは退けない（退くと塔の外＝「踏破」扱いになってしまうため）
+  if (isFinalBoss()) { toast('最後の番人からは、もう退けない', 'warn'); return; }
   const cost = S.kind === 'boss' ? BALANCE.retreatHpBoss : BALANCE.retreatHp;
   S.done = true;
   syncEnergy();
