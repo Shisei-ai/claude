@@ -41,7 +41,7 @@ function beginStage() {
     energy: 0, chain: 0, bestChain: 0,
     mods: { diagonal: 0, lance: 0, mirror: 0, stopwatch: 0 },
     flags: { bloodstorm: false, timeSave: false, otTick: 0 },
-    uses: {}, history: [], hints: [], fixes: [],
+    uses: {}, history: [], hints: [], fixes: [], hintArea: [],
     taps: 0, erosionCount: 0, staticCount: 0,
     lastCells: [], clearing: null, dead: false, done: false,
     fx: [],
@@ -76,6 +76,7 @@ function setupWave(w) {
   S.history = [];
   S.hints = [];
   S.fixes = [];
+  S.hintArea = [];
   S.erosionCount = 0;
   S.mods = { diagonal: 0, lance: 0, mirror: 0, stopwatch: 0 };
   S.clearing = null;
@@ -248,11 +249,17 @@ function stageDamage(n) {
   if (runDamage(n)) G.stage.dead = true;
 }
 
-function showHints(n, silent) {
+/**
+ * ヒントを出す。
+ *   n      : 正確に示す手の数
+ *   vague  : true なら正確なマスではなく「この3×3のどこか」という範囲だけを示す
+ */
+function showHints(n, silent, vague = false) {
   const S = G.stage;
   const b = S.board;
   const sol = solveBoard(b);
   S.fixes = [];
+  S.hintArea = [];
   if (!sol.parityOk) {
     // 解けない形：どのマスを1つ反転させれば「解ける形」に戻るかを探す
     S.hints = [];
@@ -269,9 +276,21 @@ function showHints(n, silent) {
     }
     return;
   }
-  S.hints = sol.presses.slice(0, n);
+  if (vague) {
+    // 答えのマスを中心にすると丸わかりなので、3×3の枠を答えからランダムにずらす
+    S.hints = [];
+    const p = sol.presses[0];
+    if (p != null) {
+      const [x, y] = xyOf(b, p);
+      const cx = Math.max(1, Math.min(b.w - 2, x + rint(G.run.rng, -1, 1)));
+      const cy = Math.max(1, Math.min(b.h - 2, y + rint(G.run.rng, -1, 1)));
+      S.hintArea = areaCells(b, cy * b.w + cx, 'square');
+    }
+  } else {
+    S.hints = sol.presses.slice(0, n);
+  }
   if (sol.reason === 'seal' && !silent) toast('封じられた闇を解かないと灯しきれない', 'warn');
-  if (!silent && !S.hints.length && sol.reason !== 'seal') toast('タップ不要：スキルで仕上げよう', 'warn');
+  if (!silent && !S.hints.length && !S.hintArea.length && sol.reason !== 'seal') toast('タップ不要：スキルで仕上げよう', 'warn');
 }
 
 // ---------- 巻き戻し用のスナップショット ----------
@@ -298,6 +317,7 @@ function rewindOnce() {
   S.staticCount = snap.staticCount;
   S.hints = [];
   S.fixes = [];
+  S.hintArea = [];
   if (ACT) ACT.skipChain = true;
   if (hasCombo('timebolt') && snap.action && snap.action.skillId === 'bolt') {
     gainEnergy(snap.action.cost, '時の雷');
@@ -323,7 +343,7 @@ const API = {
   addMoves: (n, alsoMax) => addMoves(n, alsoMax),
   addMod: (k, n) => { G.stage.mods[k] += n; },
   addChain: n => addChain(n),
-  showHints: n => showHints(n),
+  showHints: (n, vague) => showHints(n, false, vague),
   rewind: () => rewindOnce(),
   historyLength: () => G.stage.history.length,
   damage: n => stageDamage(n),
@@ -356,6 +376,7 @@ function doAction(kind, info, fn) {
   }
   if (ACT.changed) {
     S.fixes = [];
+    S.hintArea = [];
     if (kind !== 'tap') S.hints = [];
   }
   if (snap) {
@@ -581,6 +602,7 @@ function resetBoard() {
   S.board = cloneBoard(S.init);
   S.hints = [];
   S.fixes = [];
+  S.hintArea = [];
   S.history = [];
   S.chain = 0;
   S.erosionCount = 0;

@@ -410,6 +410,7 @@ SCREENS.stage = () => {
   const pop = new Set(S.lastCells);
   const hints = new Set(S.hints);
   const fixes = new Set(S.fixes || []);
+  const hintArea = new Set(S.hintArea || []);
   const selSkill = UI.sel && UI.sel.kind === 'skill' ? R.skills.find(s => s.uid === UI.sel.id) : null;
   const selItem = UI.sel && UI.sel.kind === 'item' ? ITEMS[R.items[UI.sel.id]] : null;
   const targeting = (selSkill && SKILLS[selSkill.id].target === 'cell') || (selItem && selItem.target === 'cell');
@@ -431,6 +432,7 @@ SCREENS.stage = () => {
     if (c.shatter) cls.push('shatter');
     if (hints.has(i)) cls.push('hint');
     if (fixes.has(i)) cls.push('fix');
+    if (hintArea.has(i)) cls.push('harea');
     let delay = 0;
     if (pop.has(i)) {
       // 灯ったマスは「ふわっと灯る」、闇に戻ったマスは「ふっと消える」。起点から波のように順に
@@ -474,7 +476,7 @@ SCREENS.stage = () => {
     const sel = UI.sel && UI.sel.kind === 'skill' && UI.sel.id === s.uid;
     let costPips = '';
     for (let k = 0; k < cost; k++) costPips += `<i class="${k < S.energy ? 'have' : ''}"></i>`;
-    const why = block === '燐が足りない' ? '燐不足' : block ? '使えない' : '';
+    const why = block === '燐が足りない' ? '燐不足' : block === '今回はもう使えない' ? '使用済' : block ? '不可' : '';
     return `<button class="sk ${sel ? 'sel' : ''} ${block ? 'dim' : 'ready'}" data-act="skill" data-uid="${s.uid}" style="--c:${ELEMENTS[def.el].color}">
       <span class="sk-el">${ELEMENTS[def.el].name}</span>
       <span class="sk-n">${def.name}<small>${s.lv > 1 ? 'Lv' + s.lv : ''}</small></span>
