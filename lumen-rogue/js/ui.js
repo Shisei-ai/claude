@@ -18,6 +18,8 @@ const UI = {
   asc: 0,
   daily: false,
   shopMsg: '',
+  prevHp: null,        // 前回描いたときの灯火（増減の演出用）
+  prevEnergy: null,    // 前回描いたときの燐（増えた点を光らせる）
 };
 
 // ---------- 小道具 ----------
@@ -44,7 +46,8 @@ function toast(text, kind = '') {
 function hpBar() {
   const R = G.run;
   const pct = Math.max(0, R.hp / R.maxHp) * 100;
-  return `<div class="hp" aria-label="灯火 ${R.hp}/${R.maxHp}">
+  const low = R.hp <= Math.max(2, R.maxHp * 0.3);
+  return `<div class="hp ${low ? 'low' : ''}" aria-label="灯火 ${R.hp}/${R.maxHp}">
     <span class="lbl flame" aria-hidden="true"></span>
     <span class="bar"><i style="width:${pct}%"></i></span>
     <b>${R.hp}<small>/${R.maxHp}</small></b></div>`;
@@ -69,22 +72,48 @@ function skillCard(id, lv, opts = {}) {
   return `<div class="card skill r-${def.rarity}" style="--c:${ELEMENTS[def.el].color}">
     <div class="card-h">${elBadge(def.el)}<b>${def.name}</b>
       <span class="lv">Lv${showLv}</span>
-      ${upgrade ? '<span class="tag up">強化</span>' : ''}
+      ${upgrade ? '<span class="tag up">強化</span>' : '<span class="tag kind-skill">術</span>'}
     </div>
     <div class="card-meta">${def.kind === 'active' ? `燐${def.cost[showLv - 1]}` : '常時'} ・ ${RARITY_NAME[def.rarity]}${def.target === 'cell' ? ' ・ マス指定' : ''}</div>
     <p>${esc(def.desc(showLv))}</p>
     ${upgrade && showLv !== lv ? `<p class="diff">現在 Lv${owned.lv}：${esc(def.desc(owned.lv))}</p>` : ''}
+    ${opts.showUpgrade && !owned ? synergyLine(id) : ''}
   </div>`;
+}
+
+/**
+ * 「今のビルドに合うか」をひと目で。報酬や店で術を選ぶときに表示する。
+ *   - 封じられた闇を破れるか（深い階で必須）
+ *   - 宿すと属性のセット効果に近づくか
+ *   - 持っている術とコンボになるか
+ */
+function synergyLine(id) {
+  if (!G.run) return '';
+  const def = SKILLS[id];
+  const out = [];
+  if (def.breaksSeal) out.push('<span class="syn seal">封じを破る</span>');
+  if (SETS[def.el]) {
+    const n = setCount(def.el);
+    if (n >= 1) out.push(`<span class="syn set" style="--c:${ELEMENTS[def.el].color}">${ELEMENTS[def.el].name} ${n}→${Math.min(3, n + 1)}セット</span>`);
+  }
+  COMBOS.forEach(c => {
+    const other = c.a === id ? c.b : c.b === id ? c.a : null;
+    if (other && G.run.skills.some(s => s.id === other)) {
+      const known = G.meta.discovered.combos.includes(c.id);
+      out.push(`<span class="syn combo">${known ? `コンボ「${c.name}」` : `${SKILLS[other].name}とコンボの気配`}</span>`);
+    }
+  });
+  return out.length ? `<div class="syns">${out.join('')}</div>` : '';
 }
 
 function optionCard(opt) {
   if (opt.kind === 'skill') return skillCard(opt.id, 1, { showUpgrade: true });
   if (opt.kind === 'item') {
     const it = ITEMS[opt.id];
-    return `<div class="card item"><div class="card-h"><span class="badge" style="--c:#e3c07a">品</span><b>${it.name}</b><span class="tag">アイテム</span></div><p>${esc(it.desc)}</p></div>`;
+    return `<div class="card item"><div class="card-h"><span class="badge" style="--c:#e3c07a">品</span><b>${it.name}</b><span class="tag kind-item">道具</span></div><p>${esc(it.desc)}</p></div>`;
   }
   const r = RELICS[opt.id];
-  return `<div class="card relic"><div class="card-h"><span class="badge" style="--c:#7fd8ff">遺</span><b>${r.name}</b><span class="tag">遺物</span></div><p>${esc(r.desc)}</p></div>`;
+  return `<div class="card relic"><div class="card-h"><span class="badge" style="--c:#7fd8ff">遺</span><b>${r.name}</b><span class="tag kind-relic">遺物</span></div><p>${esc(r.desc)}</p></div>`;
 }
 
 // ============================================================
@@ -178,31 +207,85 @@ SCREENS.chars = () => {
   </div>`;
 };
 
+// ---------- マップの部品 ----------
+// 盤面の大きさを、小さなマス目で見せる（「どのくらい広いか」が一目でわかる）
+function miniGrid(spec, k = 0) {
+  let cells = '';
+  for (let j = 0; j < spec.w * spec.h; j++) cells += '<i></i>';
+  return `<span class="mg ${spec.pattern === 'x' ? 'mg-x' : ''} ${spec.wrap ? 'mg-wrap' : ''}" style="--w:${spec.w};--k:${k}">${cells}</span>`;
+}
+
+// 闇の深さ（危険度）を5つの点で
+function dangerPips(n) {
+  let s = '';
+  for (let k = 1; k <= 5; k++) s += `<i class="${k <= n ? 'on' : ''}"></i>`;
+  return `<span class="danger" aria-label="闇の深さ ${n}/5"><small>深さ</small>${s}</span>`;
+}
+
+// 盤面の脅威（封じ・錠・ルール変化）。封じがあるときは、今の装備で破れるかも示す
+function threatList(specs) {
+  const seals = specs.reduce((a, s) => a + s.seals, 0);
+  const locks = specs.reduce((a, s) => a + s.locks, 0);
+  const mods = [...new Set(specs.flatMap(s => s.mods))];
+  const out = [];
+  if (seals) out.push(`<span class="th th-seal">封<b>${seals}</b></span>`);
+  if (locks) out.push(`<span class="th th-lock">錠<b>${locks}</b></span>`);
+  mods.forEach(m => out.push(`<span class="th th-mod">${MODIFIERS[m].short}</span>`));
+  let check = '';
+  if (seals) {
+    const n = sealBreakers().length;
+    check = n ? `<span class="breaker ok">破る手段 ${n}</span>` : '<span class="breaker ng">破る手段なし</span>';
+  }
+  return (out.length ? `<span class="threats">${out.join('')}</span>` : '<span class="threats calm">素直な盤面</span>') + check;
+}
+
+function roomGate(room, i) {
+  const t = ROOM_TYPES[room.type];
+  let body;
+  if (room.spec) {
+    body = `${miniGrid(room.spec)}
+      <span class="gate-size">${room.spec.w}×${room.spec.h}</span>
+      ${dangerPips(specDanger(room.spec))}
+      ${threatList([room.spec])}`;
+  } else if (room.type === 'boss') {
+    const specs = bossSpecs(room.boss + 1);
+    body = `<span class="gate-boss">${esc(BOSSES[room.boss].name)}</span>
+      <span class="mgs">${specs.map((sp, k) => miniGrid(sp, k)).join('')}</span>
+      <span class="gate-size">${specs.length}幕</span>
+      ${dangerPips(Math.min(5, 3 + room.boss))}
+      ${threatList(specs)}`;
+  } else {
+    body = `<span class="gate-desc">${esc(t.desc)}</span>`;
+  }
+  return `<button class="gate g-${room.type}" data-act="room" data-i="${i}" style="--rc:${t.color};--k:${i}">
+    <span class="gate-arch" aria-hidden="true"><span class="gate-mark">${t.mark}</span></span>
+    <b class="gate-name">${t.name}</b>
+    ${body}
+    <span class="gate-reward"><small>得るもの</small>${esc(t.reward)}</span>
+  </button>`;
+}
+
+// 塔の進み具合。層ごとに区切り、番人の階は菱形で示す
+function towerTrack(R) {
+  const acts = [];
+  for (let a = 1; a <= BALANCE.acts; a++) {
+    let nodes = '';
+    for (let l = 1; l <= BALANCE.floorsPerAct; l++) {
+      const f = (a - 1) * BALANCE.floorsPerAct + l;
+      const cls = f < R.floor ? 'done' : f === R.floor ? 'now' : '';
+      nodes += `<i class="${cls} ${l === BALANCE.floorsPerAct ? 'boss' : ''}"></i>`;
+    }
+    const cur = actOf(R.floor) === a;
+    acts.push(`<div class="seg ${cur ? 'cur' : ''}"><div class="nodes">${nodes}</div><small>${ACTS[a - 1].name}</small></div>`);
+  }
+  const toBoss = BALANCE.floorsPerAct - localOf(R.floor);
+  return `<div class="track" aria-label="塔の進み具合">${acts.join('')}</div>
+    <p class="track-note">${toBoss > 0 ? `楔の番人まで あと<b>${toBoss}</b>階` : '<b>この先に、楔の番人</b>'}</p>`;
+}
+
 SCREENS.map = () => {
   const R = G.run;
-  const track = [];
-  for (let f = 1; f <= TOTAL_FLOORS; f++) {
-    const cls = f < R.floor ? 'done' : f === R.floor ? 'now' : '';
-    const boss = localOf(f) === BALANCE.floorsPerAct;
-    track.push(`<i class="${cls} ${boss ? 'boss' : ''}"></i>`);
-  }
-  const rooms = R.rooms.map((room, i) => {
-    const t = ROOM_TYPES[room.type];
-    let detail = esc(t.desc);
-    if (room.spec) {
-      const s = room.spec;
-      const parts = [`${s.w}×${s.h}`];
-      s.mods.forEach(m => parts.push(MODIFIERS[m].name));
-      if (s.seals) parts.push(`封じ${s.seals}`);
-      if (s.locks) parts.push(`錠${s.locks}`);
-      detail = `${parts.join(' ・ ')}`;
-    }
-    if (room.type === 'boss') detail = `${BOSSES[room.boss].name}：${esc(BOSSES[room.boss].desc)}`;
-    return `<button class="room room-${room.type}" data-act="room" data-i="${i}">
-      <span class="mark">${t.mark}</span>
-      <span class="room-t"><b>${t.name}</b><small>${detail}</small></span>
-    </button>`;
-  }).join('');
+  const rooms = R.rooms.map((room, i) => roomGate(room, i)).join('');
   const equipped = equippedSkills().map(s => `<span class="chip">${elBadge(SKILLS[s.id].el)}${SKILLS[s.id].name}<small>${s.lv}</small></span>`).join('');
   const sets = activeSets().map(s => `<span class="chip set">${elBadge(s.el)}${s.n}セット</span>`).join('');
   const combos = activeCombos().map(c => `<span class="chip combo">${c.name}</span>`).join('');
@@ -212,10 +295,10 @@ SCREENS.map = () => {
     ? `<div class="act-intro"><small>第${act}層</small><b>${ACTS[act - 1].name}</b><p>${esc(ACTS[act - 1].text)}</p></div>` : '';
   return `<div class="screen map">
     ${topBar()}
-    <div class="track" aria-label="進行状況">${track.join('')}</div>
+    ${towerTrack(R)}
     ${actIntro}
-    <h2 class="center">ランタンが照らす先</h2>
-    <div class="rooms">${rooms}</div>
+    <h2 class="center path-h">ランタンが照らす先</h2>
+    <div class="gates" style="--n:${R.rooms.length === 4 ? 2 : R.rooms.length}">${rooms}</div>
     <div class="panel" data-act="go" data-to="loadout" role="button">
       <div class="panel-h"><b>宿した術 ${R.equipped.length}/${R.slots}</b><span class="link">付け替える ›</span></div>
       <div class="chips">${equipped || '<span class="muted">なし</span>'}${sets}${combos}</div>
@@ -307,6 +390,14 @@ SCREENS.stage = () => {
   const selItem = UI.sel && UI.sel.kind === 'item' ? ITEMS[R.items[UI.sel.id]] : null;
   const targeting = (selSkill && SKILLS[selSkill.id].target === 'cell') || (selItem && selItem.target === 'cell');
 
+  // 直前の行動の演出イベント（fx.js も同じものを読む）
+  const evs = S.fx || [];
+  const actEv = [...evs].reverse().find(e => e.t === 'act');
+  const clearEv = evs.find(e => e.t === 'clear');
+  const chainEv = evs.some(e => e.t === 'chain');
+  const origin = actEv ? actEv.origin : null;
+  const [cx, cy] = [(b.w - 1) / 2, (b.h - 1) / 2];
+
   const cells = b.cells.map((c, i) => {
     if (c.wall) return '<div class="cell wall"></div>';
     const cls = ['cell', c.dark ? 'dark' : 'lit'];
@@ -316,14 +407,27 @@ SCREENS.stage = () => {
     if (c.shatter) cls.push('shatter');
     if (hints.has(i)) cls.push('hint');
     if (fixes.has(i)) cls.push('fix');
-    if (pop.has(i)) cls.push('pop');
+    let delay = 0;
+    if (pop.has(i)) {
+      // 灯ったマスは「ふわっと灯る」、闇に戻ったマスは「ふっと消える」。起点から波のように順に
+      cls.push(c.dark ? 'pd' : 'pl');
+      delay = typeof FX !== 'undefined' ? FX.delayOf(b, i, origin) : 0;
+    }
+    if (clearEv) {
+      // 全灯：盤面の中心から外へ、光の波が走る
+      cls.push('cl');
+      const [x, y] = xyOf(b, i);
+      delay = Math.round(Math.hypot(x - cx, y - cy) * 80);
+    }
     if (targeting) cls.push('target');
-    return `<button class="${cls.join(' ')}" data-act="cell" data-i="${i}" aria-label="マス${i + 1} ${c.dark ? '闇' : '灯'}">
-      ${c.seal ? '<span class="seal-m">封</span>' : ''}${!c.dark && !c.wall ? '<span class="flm"></span>' : ''}${c.lock ? '<span class="lock-m"></span>' : ''}${c.frozen > 0 ? `<span class="frz">${c.frozen}</span>` : ''}</button>`;
+    return `<button class="${cls.join(' ')}" style="--d:${delay}ms" data-act="cell" data-i="${i}" aria-label="マス${i + 1} ${c.dark ? '闇' : '灯'}">
+      ${c.seal ? '<span class="seal-m">封</span>' : ''}${!c.dark ? '<span class="flm"></span>' : ''}${pop.has(i) && c.dark ? '<span class="snuff"></span>' : ''}${c.lock ? '<span class="lock-m"></span>' : ''}${c.frozen > 0 ? `<span class="frz">${c.frozen}</span>` : ''}</button>`;
   }).join('');
   S.lastCells = [];
 
   const dark = darkCount(b);
+  const total = b.cells.filter(c => !c.wall).length;
+  const litPct = Math.round(((total - dark) / total) * 100);
   const over = S.moves === 0 && S.mods.stopwatch === 0;
   const tags = [];
   if (b.pattern === 'x') tags.push(`<span class="tag mod">${MODIFIERS.x.name}</span>`);
@@ -344,10 +448,13 @@ SCREENS.stage = () => {
     const limit = def.limit ? def.limit[s.lv - 1] : 0;
     const left = limit ? `<small class="uses">残${limit - (S.uses[s.uid] || 0)}</small>` : '';
     const sel = UI.sel && UI.sel.kind === 'skill' && UI.sel.id === s.uid;
-    return `<button class="sk ${sel ? 'sel' : ''} ${block ? 'dim' : ''}" data-act="skill" data-uid="${s.uid}" style="--c:${ELEMENTS[def.el].color}">
+    let costPips = '';
+    for (let k = 0; k < cost; k++) costPips += `<i class="${k < S.energy ? 'have' : ''}"></i>`;
+    const why = block === '燐が足りない' ? '燐不足' : block ? '使えない' : '';
+    return `<button class="sk ${sel ? 'sel' : ''} ${block ? 'dim' : 'ready'}" data-act="skill" data-uid="${s.uid}" style="--c:${ELEMENTS[def.el].color}">
       <span class="sk-el">${ELEMENTS[def.el].name}</span>
       <span class="sk-n">${def.name}<small>${s.lv > 1 ? 'Lv' + s.lv : ''}</small></span>
-      <span class="sk-c">燐${cost}</span>${left}</button>`;
+      <span class="sk-c" aria-label="燐${cost}">${costPips}${why ? `<em>${why}</em>` : ''}</span>${left}</button>`;
   }).join('');
   const passiveChips = passives.map(s => `<button class="chip pas" data-act="passiveInfo" data-uid="${s.uid}">${elBadge(SKILLS[s.id].el)}${SKILLS[s.id].name}${s.lv > 1 ? s.lv : ''}</button>`).join('');
   const itemBtns = R.items.map((id, i) => {
@@ -381,16 +488,17 @@ SCREENS.stage = () => {
     ${topBar()}
     <div class="stage-h">
       <div class="moves ${over ? 'over' : S.moves <= 2 ? 'low' : ''}"><small>手数</small><b>${S.moves}</b><small>/${S.movesMax}</small></div>
-      <div class="energy"><small>燐</small><span class="pips">${pips(S.energy)}</span></div>
-      <div class="chain ${S.chain ? 'on' : ''}"><small>連灯</small><b>${S.chain}</b><small>/${chainEvery()}</small></div>
+      <div class="energy"><small>燐</small><span class="pips">${pips(S.energy, UI.prevEnergy)}</span></div>
+      ${chainMeter(S, chainEv)}
     </div>
+    <div class="litbar" aria-label="灯った割合 ${litPct}%"><i style="width:${litPct}%"></i></div>
     <div class="stage-sub">
       <span class="stage-name">${esc(S.name)}${S.waves > 1 ? ` ・ 第${S.wave + 1}幕/${S.waves}` : ''} ・ 闇 残り${dark}</span>
       ${tags.join('')}
     </div>
     <div class="board-wrap">
-      <div class="board ${targeting ? 'targeting' : ''}" style="--w:${b.w};--h:${b.h}">${cells}</div>
-      ${S.clearing ? `<div class="clear-banner">${S.clearing === 'wave' ? '闇が退いた' : '全灯'}</div>` : ''}
+      <div class="board ${targeting ? 'targeting' : ''} ${actEv && actEv.kind !== 'tap' ? 'fx-skill' : ''}" style="--w:${b.w};--h:${b.h};--fx:${actEv && actEv.el && ELEMENTS[actEv.el] ? ELEMENTS[actEv.el].color : '#bfeaff'}">${cells}</div>
+      ${S.clearing ? `<div class="clear-banner"><span>${S.clearing === 'wave' ? '闇が退いた' : '全灯'}</span></div>` : ''}
     </div>
     ${info}
     <div class="skills">${skillBtns || '<span class="muted">使える術なし</span>'}</div>
@@ -402,10 +510,27 @@ SCREENS.stage = () => {
   </div>`;
 };
 
-function pips(n) {
+/** 燐の点。prev より増えた分は「new」で光らせる */
+function pips(n, prev) {
+  const from = prev == null ? 0 : prev;
   let s = '';
-  for (let k = 0; k < BALANCE.maxEnergy; k++) s += `<i class="${k < n ? 'on' : ''}"></i>`;
+  for (let k = 0; k < BALANCE.maxEnergy; k++) {
+    const isNew = k < n && k >= from;
+    s += `<i class="${k < n ? 'on' : ''} ${isNew ? 'new' : ''}" style="--k:${Math.max(0, k - from)}"></i>`;
+  }
   return s + `<b>${n}</b>`;
+}
+
+/** 連灯メーター：あと何回で燐が湧くかを、区切りのあるゲージで見せる */
+function chainMeter(S, burst) {
+  const every = chainEvery();
+  const fill = S.chain % every;
+  let seg = '';
+  for (let k = 0; k < every; k++) seg += `<i class="${k < fill ? 'on' : ''}"></i>`;
+  return `<div class="chain ${S.chain ? 'on' : ''} ${burst ? 'burst' : ''}">
+    <small>連灯</small><b>${S.chain}</b>
+    <span class="cmeter">${seg}</span>
+    <small class="cnext">あと${every - fill}で燐</small></div>`;
 }
 
 SCREENS.reward = () => {
@@ -642,6 +767,15 @@ function render() {
   if (app.dataset.screen !== UI.screen) app.firstElementChild?.classList.add('enter');
   app.dataset.screen = UI.screen;
   renderModal();
+
+  // 灯火が減った／増えたら、画面の縁を色づける
+  if (G.run && G.run.phase !== 'over') {
+    if (UI.prevHp != null && G.run.hp < UI.prevHp) FX.hurt();
+    else if (UI.prevHp != null && G.run.hp > UI.prevHp) FX.heal();
+    UI.prevHp = G.run.hp;
+  } else UI.prevHp = null;
+  UI.prevEnergy = UI.screen === 'stage' && G.stage ? G.stage.energy : null;
+  FX.afterRender();
 
   // クリア演出のあと、自動で次へ進む
   if (UI.screen === 'stage' && G.stage && G.stage.clearing && !clearTimer) {

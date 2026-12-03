@@ -204,6 +204,27 @@ function applyMod(spec, mod, act) {
   if (mod === 'erosion') spec.erosion = act === 3 ? 4 : 5;
 }
 
+// ------------------------------------------------------------
+// 部屋選びのための「見立て」
+// ------------------------------------------------------------
+/** 封じられた闇を破れる手段（宿している術・持っている道具）の名前一覧 */
+function sealBreakers() {
+  const R = G.run;
+  const out = equippedSkills().filter(s => SKILLS[s.id].breaksSeal).map(s => SKILLS[s.id].name);
+  R.items.forEach(id => { if (ITEMS[id] && ITEMS[id].breaksSeal) out.push(ITEMS[id].name); });
+  return out;
+}
+
+/**
+ * 盤面の設計図から「闇の深さ」（危険度 1〜5）を見積もる。
+ * 広さ・封じられた闇・錠・ルール変化・ノイズが多いほど深い。
+ */
+function specDanger(spec) {
+  const score = (spec.w * spec.h) / 12 + spec.seals * 1.2 + spec.locks * 0.5
+    + spec.mods.length + spec.noise * 0.6;
+  return Math.max(1, Math.min(5, 1 + Math.floor(score / 1.5)));
+}
+
 /** ボスの各ウェーブの設計図 */
 function bossSpecs(act) {
   const base = { walls: 0, locks: 0, seals: 0, noise: 0, pattern: 'cross', wrap: false, erosion: 0, mods: [] };

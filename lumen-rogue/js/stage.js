@@ -16,6 +16,19 @@
 
 let ACT = null; // 今まさに処理中の行動の記録（何マス灯ったか など）
 
+/**
+ * 演出イベントを積む。ルールの処理（このファイル）は画面を知らなくてよいように、
+ * 「何が起きたか」だけを G.stage.fx に記録し、描画側（ui.js / fx.js）が読んで演出にする。
+ * テストなど画面がない環境ではたまる一方なので、古いものから捨てる。
+ */
+function fxPush(e) {
+  const S = G.stage;
+  if (!S) return;
+  if (!S.fx) S.fx = [];
+  S.fx.push(e);
+  if (S.fx.length > 30) S.fx.shift();
+}
+
 // ---------- 開始 ----------
 function beginStage() {
   const R = G.run;
@@ -31,6 +44,7 @@ function beginStage() {
     uses: {}, history: [], hints: [], fixes: [],
     taps: 0, erosionCount: 0, staticCount: 0,
     lastCells: [], clearing: null, dead: false, done: false,
+    fx: [],
   };
   const S = G.stage;
   S.energy = BALANCE.startEnergy
@@ -82,7 +96,7 @@ function record(i, becameDark) {
   if (!ACT) return;
   ACT.changed = true;
   ACT.cells.push(i);
-  if (becameDark) ACT.darkened++; else ACT.lit++;
+  if (becameDark) { ACT.darkened++; ACT.darkCells.push(i); } else { ACT.lit++; ACT.litCells.push(i); }
 }
 
 /** 反転（凍結・封印されていれば何もしない） */
@@ -166,7 +180,10 @@ function gainEnergy(n, src) {
   const S = G.stage;
   const before = S.energy;
   S.energy = Math.min(BALANCE.maxEnergy, S.energy + n);
-  if (S.energy > before) toast(`${src ? src + ' ' : ''}燐+${S.energy - before}`, 'energy');
+  if (S.energy > before) {
+    toast(`${src ? src + ' ' : ''}燐+${S.energy - before}`, 'energy');
+    fxPush({ t: 'energy', n: S.energy - before });
+  }
 }
 
 function addMoves(n, alsoMax) {
@@ -195,6 +212,7 @@ function addChain(k) {
     S.bestChain = Math.max(S.bestChain, S.chain);
     G.run.stats.bestChain = Math.max(G.run.stats.bestChain, S.chain);
     if (S.chain % chainEvery() === 0) {
+      fxPush({ t: 'chain', n: S.chain });
       gainEnergy(chainGain(), `${S.chain}連灯！`);
       sfx('chain');
       if (hasCombo('thunderfire')) randomDark(1).forEach(i => cellLight(i));
@@ -326,7 +344,7 @@ function doAction(kind, info, fn) {
   if (!S || S.done || S.clearing) return false;
   const snap = info.noHistory ? null : makeSnap();
   const darkBefore = darkCount(S.board);
-  ACT = { kind, lit: 0, darkened: 0, changed: false, cells: [], skipChain: false, stopped: false };
+  ACT = { kind, lit: 0, darkened: 0, changed: false, cells: [], litCells: [], darkCells: [], skipChain: false, stopped: false };
 
   if (fn() === false) { ACT = null; return false; }
   if (kind === 'tap') afterTap();
@@ -347,6 +365,8 @@ function doAction(kind, info, fn) {
   }
   runHooks('afterAction', { lit: ACT.lit, kind });
   S.lastCells = ACT.cells;
+  // 演出用：どこを起点に、どのマスが灯り／闇に戻ったか
+  fxPush({ t: 'act', kind, origin: info.origin ?? null, el: info.el || null, lit: ACT.litCells, dark: ACT.darkCells });
   ACT = null;
 
   if (S.dead) {
@@ -393,6 +413,7 @@ function afterTap() {
       const p = erosionPress();
       if (p >= 0) {
         patternCells(b, p, [b.pattern]).forEach(j => cellToggle(j));
+        fxPush({ t: 'erosion', at: p });
         toast('闇の手が、どこかのマスを押した……', 'warn');
       }
     }
@@ -420,6 +441,7 @@ function checkClear() {
   const S = G.stage;
   if (!isCleared(S.board, hasSet('ice', 3))) return;
   S.clearing = S.wave + 1 < S.waves ? 'wave' : 'stage';
+  fxPush({ t: 'clear', mode: S.clearing });
   sfx(S.clearing === 'wave' ? 'wave' : 'clear');
 }
 
@@ -429,7 +451,7 @@ function continueAfterClear() {
   if (!S || !S.clearing) return;
   if (S.clearing === 'wave') {
     setupWave(S.wave + 1);
-    toast(`WAVE ${S.wave + 1} / ${S.waves}`, 'big');
+    toast(`第${S.wave + 1}幕 / ${S.waves}`, 'big');
     return;
   }
   S.done = true;
@@ -446,7 +468,7 @@ function tapCell(i) {
   if (c.wall) return false;
   if (c.lock) { toast('錠のかかったマスはタップできない', 'warn'); return false; }
 
-  const ok = doAction('tap', {}, () => {
+  const ok = doAction('tap', { origin: i }, () => {
     let overtime = false;
     if (S.mods.stopwatch > 0) {
       S.mods.stopwatch--;
@@ -522,7 +544,7 @@ function useSkill(uid, target) {
     if (inst.id === 'pinpoint' && c.seal) { toast('封じられた闇には効かない', 'warn'); return false; }
   }
   const cost = skillCost(inst);
-  const ok = doAction('skill', { skillId: inst.id, cost, noHistory: def.noHistory }, () => {
+  const ok = doAction('skill', { skillId: inst.id, cost, noHistory: def.noHistory, origin: target, el: def.el }, () => {
     S.energy -= cost;
     S.uses[uid] = (S.uses[uid] || 0) + 1;
     G.run.stats.skills++;
@@ -544,7 +566,7 @@ function useItem(index, target) {
     const c = S.board.cells[target];
     if (!c || c.wall) return false;
   }
-  const ok = doAction('item', { itemId: id }, () => {
+  const ok = doAction('item', { itemId: id, origin: target, el: 'item' }, () => {
     G.run.items.splice(index, 1);
     def.use(API, target);
   });

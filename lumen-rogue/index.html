@@ -16,7 +16,11 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- 背景を漂うかすかな光の粒（飾り） -->
+  <div id="motes" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
   <main id="app"><p class="loading">ランタンに火を入れています……</p></main>
+  <!-- 演出（火の粉・光の輪）を重ねる透明な層 -->
+  <div id="fx" aria-hidden="true"></div>
   <div id="toasts" aria-live="polite"></div>
   <div id="modal"></div>
 
@@ -30,6 +34,7 @@
   <script src="js/run.js"></script>
   <script src="js/stage.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/fx.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/main.js"></script>
 </body>

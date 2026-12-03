@@ -66,6 +66,7 @@ const SKILLS = {
   // ---------------- 炎：力ずくで「灯す」破壊力 ----------------
   fireball: {
     name: '火球', el: 'fire', rarity: 'uncommon', kind: 'active', target: 'cell',
+    breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
     cost: [2, 2, 1],
     desc: lv => (lv === 1 ? '対象を中心に十字5マスを灯す' : '対象を中心に3×3マスを灯す') + '（封じられた闇も焼き払う）',
     use(S, lv, t) {
@@ -79,6 +80,7 @@ const SKILLS = {
   },
   ember: {
     name: '灯点し', el: 'fire', rarity: 'common', kind: 'active', target: 'cell',
+    breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
     cost: [1, 1, 0], limit: [0, 0, 3], minCost: 0,
     desc: lv => '1マスを灯す（封じられた闇も解く）' + (lv >= 2 ? '。灯せたら連灯+1' : '') + (lv === 3 ? '。1ステージ3回まで' : ''),
     use(S, lv, t) {
@@ -87,6 +89,7 @@ const SKILLS = {
   },
   inferno: {
     name: '業火', el: 'fire', rarity: 'rare', kind: 'active', target: 'cell',
+    breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
     cost: [3, 2, 3],
     desc: lv => (lv < 3 ? '対象の行をすべて灯す' : '対象の行と列をすべて灯す'),
     use(S, lv, t) {
@@ -120,6 +123,7 @@ const SKILLS = {
   },
   shatter: {
     name: '氷葬', el: 'ice', rarity: 'uncommon', kind: 'active', target: 'cell',
+    breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
     cost: [2, 2, 1],
     desc: lv => `${lv === 3 ? '3×3' : '十字5マス'}の闇を凍結。${lv === 1 ? 3 : 2}手後に砕けて灯る（封じられた闇も砕ける）`,
     use(S, lv, t) {
@@ -139,6 +143,7 @@ const SKILLS = {
   // ---------------- 雷：ランダムに、連鎖的に灯す ----------------
   bolt: {
     name: '落雷', el: 'thunder', rarity: 'common', kind: 'active', target: 'none',
+    breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
     cost: [1, 1, 1],
     desc: lv => `ランダムな闇マスを${lv + 1}つ灯す`,
     use(S, lv) {
@@ -147,6 +152,7 @@ const SKILLS = {
   },
   chainBolt: {
     name: '連鎖雷', el: 'thunder', rarity: 'uncommon', kind: 'active', target: 'cell',
+    breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
     cost: [2, 2, 2],
     desc: lv => `闇マスから、つながった闇を伝って最大${[4, 6, 10][lv - 1]}マス灯す`,
     use(S, lv, t) {
@@ -250,6 +256,7 @@ const SKILLS = {
   },
   eclipse: {
     name: '日蝕', el: 'shadow', rarity: 'rare', kind: 'active', target: 'cell',
+    breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
     cost: [2, 2, 1],
     desc: lv => `対象の行と列の闇をすべて灯す。その代償に、ランダムな${[3, 2, 1][lv - 1]}マスが闇に還る`,
     use(S, lv, t) {
@@ -342,13 +349,13 @@ const RELICS = {
 // アイテム：使い切り。手数も燐も消費しない
 // ------------------------------------------------------------
 const ITEMS = {
-  bomb:   { name: '火薬玉',     target: 'cell', desc: '3×3マスを灯す（封じられた闇も吹き飛ばす）', use(S, t) { S.area(t, 'square').forEach(i => S.light(i)); } },
+  bomb:   { name: '火薬玉',     breaksSeal: true, target: 'cell', desc: '3×3マスを灯す（封じられた闇も吹き飛ばす）', use(S, t) { S.area(t, 'square').forEach(i => S.light(i)); } },
   elixir: { name: '燐の小瓶',   target: 'none', desc: '燐+3', use(S) { S.gainEnergy(3); } },
   sand:   { name: '砂時計',     target: 'none', desc: '手数+4', use(S) { S.addMoves(4); } },
   potion: { name: '灯油の小瓶', target: 'none', desc: '灯火+3（マップでも使える）', anywhere: true, use(S) { S.heal(3); } },
   scroll: { name: '啓示の巻物', target: 'none', desc: '最短の手をすべて示す', use(S) { S.showHints(99); } },
-  charm:  { name: '雷符',       target: 'none', desc: 'ランダムな闇3つを灯す', use(S) { S.randomDark(3).forEach(i => S.light(i)); } },
-  salt:   { name: '清めの塩',   target: 'none', desc: 'すべての封印を解く（闇のまま、普通のマスに戻る）', use(S) { S.allCells().forEach(i => { S.cell(i).seal = false; }); } },
+  charm:  { name: '雷符',       breaksSeal: true, target: 'none', desc: 'ランダムな闇3つを灯す', use(S) { S.randomDark(3).forEach(i => S.light(i)); } },
+  salt:   { name: '清めの塩',   breaksSeal: true, target: 'none', desc: 'すべての封印を解く（闇のまま、普通のマスに戻る）', use(S) { S.allCells().forEach(i => { S.cell(i).seal = false; }); } },
 };
 
 // ------------------------------------------------------------
@@ -515,21 +522,23 @@ const EVENTS = [
 ];
 
 // 部屋の種類
+// reward: 部屋を選ぶときに見せる「得られるもの」の要約
+// color : 部屋の扉からもれる光の色
 const ROOM_TYPES = {
-  battle:   { name: '闇溜まり',   mark: '闇', desc: '闇を灯して先へ進む' },
-  elite:    { name: '深い闇',     mark: '深', desc: '封じられた闇が待つ。秘宝が眠る' },
-  boss:     { name: '楔の番人',   mark: '楔', desc: '幾重にも重なる闇。層を守る番人' },
-  shop:     { name: '油売り',     mark: '商', desc: '油と引き換えに術・道具・秘宝を得る' },
-  rest:     { name: '灯の間',     mark: '休', desc: '灯火を整えるか、術を磨く' },
-  event:    { name: '囁き',       mark: '謎', desc: '闇の中で何かが待っている' },
-  treasure: { name: '光の遺物',   mark: '宝', desc: '光の時代の遺物が眠っている' },
+  battle:   { name: '闇溜まり',   mark: '闇', desc: '闇を灯して先へ進む', reward: '術か道具を1つ', color: '#6f8fb8' },
+  elite:    { name: '深い闇',     mark: '深', desc: '封じられた闇が待つ。光の遺物が眠る', reward: '光の遺物＋術', color: '#a98bff' },
+  boss:     { name: '楔の番人',   mark: '楔', desc: '幾重にも重なる闇。層を守る番人', reward: '遺物＋術＋灯火回復', color: '#c7a6ff' },
+  shop:     { name: '油売り',     mark: '商', desc: '油と引き換えに術・道具・遺物を得る', reward: '油で買い物', color: '#e3c07a' },
+  rest:     { name: '灯の間',     mark: '休', desc: '灯火を整えるか、術を磨く', reward: '回復 または 強化', color: '#bfeaff' },
+  event:    { name: '囁き',       mark: '謎', desc: '闇の中で何かが待っている', reward: '何が起こるか…', color: '#7fcfc0' },
+  treasure: { name: '光の遺物',   mark: '宝', desc: '光の時代の遺物が眠っている', reward: '光の遺物＋油', color: '#e9f7ff' },
 };
 
 // 盤面のルール変化（ステージ修飾）
 const MODIFIERS = {
-  x:       { name: '×字の法則', desc: 'タップの形が十字ではなく×字になる' },
-  wrap:    { name: '輪廻の回廊', desc: '盤面の端が反対側とつながっている' },
-  erosion: { name: '闇の侵蝕',  desc: '一定手数ごとに、闇の手がどこかのマスを押す' },
+  x:       { name: '×字の法則', short: '×字', desc: 'タップの形が十字ではなく×字になる' },
+  wrap:    { name: '輪廻の回廊', short: '輪廻', desc: '盤面の端が反対側とつながっている' },
+  erosion: { name: '闇の侵蝕',  short: '侵蝕', desc: '一定手数ごとに、闇の手がどこかのマスを押す' },
 };
 
 // 楔の番人（ボス）
