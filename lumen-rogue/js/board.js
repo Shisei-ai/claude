@@ -150,19 +150,44 @@ function genBoard(rng, spec) {
     }
     if (darkCount(b) < Math.min(3, alive.length)) continue;
 
-    // 封じられた闇：反転しない闇マス（「灯す」スキルが必要）
-    for (const i of rshuffle(rng, alive).slice(0, spec.seals || 0)) {
+    // ここまでの盤面は「P を押し直せば必ず解ける形」。これを覚えておく
+    const cfgDark = b.cells.map(c => c.dark);
+
+    // 封じられた闇：反転しない闇マス（「灯す」スキルが必要）。
+    // 本来は「灯っている」マスに闇の封をかぶせる。だから封を破って灯せば、
+    // 盤面は「P を押し直せば解ける形」にそのまま戻る（術を使った後も最短手数で解ける）。
+    const litPool = alive.filter(i => !b.cells[i].dark && !b.cells[i].lock);
+    const sealPool = litPool.length >= (spec.seals || 0) ? litPool : alive;
+    for (const i of rshuffle(rng, sealPool).slice(0, spec.seals || 0)) {
       b.cells[i].seal = true;
       b.cells[i].dark = true;
     }
-    // ノイズ：1マスだけ反転（盤面の形を乱す）
-    const noisable = alive.filter(i => !b.cells[i].seal);
-    for (const i of rshuffle(rng, noisable).slice(0, spec.noise || 0)) b.cells[i].dark = !b.cells[i].dark;
+    // ノイズ：灯っているマスを1つだけ闇にする（盤面の形を乱す）。
+    // これも「灯す」術で消せば、解ける形に戻る
+    const noisable = alive.filter(i => !b.cells[i].seal && !b.cells[i].dark);
+    for (const i of rshuffle(rng, noisable).slice(0, spec.noise || 0)) b.cells[i].dark = true;
 
     if (isCleared(b)) continue;
 
+    // 最短手数（par）は「術を最小限だけ使った」ときの最短手数：
+    //   1. そのまま解ける盤面 → その最短手数
+    //   2. 封を破れば解ける盤面 → 封を灯した後の最短手数
+    //   3. それでも解けない（ノイズが形を乱している）→ ノイズも灯した後の最短手数
     const sol = solveBoard(b);
-    const par = sol.parityOk ? sol.presses.length : P.length;
+    let par;
+    if (sol.solvable) par = sol.presses.length;
+    else {
+      const unsealed = cloneBoard(b);
+      unsealed.cells.forEach(c => { if (c.seal) { c.seal = false; c.dark = false; } });
+      const usol = solveBoard(unsealed);
+      if (usol.parityOk) par = usol.presses.length;
+      else {
+        const cfg = cloneBoard(b);
+        cfg.cells.forEach((c, i) => { c.seal = false; c.dark = cfgDark[i]; });
+        const csol = solveBoard(cfg);
+        par = csol.parityOk ? csol.presses.length : P.length;
+      }
+    }
     const result = { board: b, par: Math.max(1, par), solvable: sol.solvable };
     // あまりに短手数で解ける盤面は作り直す（数回まで）
     if (par >= Math.ceil(presses * 0.6) || attempt > 25) return result;

@@ -64,6 +64,7 @@ function newRun({ charId, asc = 0, daily = false }) {
   G.run = {
     seed, rng: makeRng(seed), charId, asc, daily,
     hp: maxHp, maxHp,
+    energy: BALANCE.startEnergy + (isUnlocked('up_energy') ? 1 : 0), // 燐：冒険全体で持ち越す
     gold: ch.gold + (isUnlocked('up_gold') ? 40 : 0),
     floor: 1,
     skills: [], equipped: [], nextUid: 1,
@@ -90,6 +91,25 @@ function newRun({ charId, asc = 0, daily = false }) {
 // ============================================================
 // マップ：部屋の選択肢を作る
 // ============================================================
+// ============================================================
+// 燐（冒険全体の財布）
+// ============================================================
+/** 燐の上限。遺物・呪い・スキルで少し変わる */
+function energyCap() {
+  return Math.max(2, BALANCE.maxEnergy
+    + (hasRelic('battery') ? 2 : 0)
+    - (hasCurse('drain') ? 2 : 0)
+    + (equippedLv('focus') >= 2 ? 1 : 0));
+}
+
+/** ステージの外で燐を得る。実際に増えた量を返す（上限で切り捨て） */
+function gainRunEnergy(n) {
+  const R = G.run;
+  const before = R.energy ?? 0;
+  R.energy = Math.min(energyCap(), before + n);
+  return R.energy - before;
+}
+
 function genRooms() {
   const R = G.run;
   const r = R.rng;
@@ -188,9 +208,10 @@ function makeSpec(type, act, local) {
 
   if (cells >= 16 && (act > 1 || local >= 4)) spec.walls = rint(r, 0, act + (elite ? 1 : 0));
   if (act >= 2) spec.locks = rint(r, 0, act === 3 ? 3 : 1);
-  if (act >= 2 && (local >= 2 || elite)) spec.seals = rint(r, act === 2 ? 0 : 1, act === 2 ? 1 : 2);
+  // 封印・ノイズは「術がないと解けない」要素。燐は貴重なので、1盤面あたり多くても2つ程度に抑える
+  if (act >= 2 && (local >= 2 || elite)) spec.seals = rint(r, 0, 1);
   if (elite) spec.seals += 1;
-  if ((act === 2 && local >= 4) || act === 3) spec.noise = rint(r, 0, act - 1);
+  if ((act === 2 && local >= 4) || act === 3) spec.noise = rint(r, 0, 1);
 
   spec.slack = Math.max(1, BALANCE.slack[act - 1] - (elite ? 1 : 0) - (asc >= 1 ? 1 : 0));
   return spec;
@@ -252,8 +273,8 @@ function bossSpecs(act) {
   }
   return [
     mk({ w: 7, h: 7, presses: 12, seals: 1, noise: 1, erosion: 4 }, ['wrap', 'erosion']),
-    mk({ w: 7, h: 7, presses: 12, seals: 2, locks: 2 }, ['x']),
-    mk({ w: 7, h: 7, presses: 14, seals: 2, noise: 2, walls: 2, erosion: 3 }, ['erosion']),
+    mk({ w: 7, h: 7, presses: 12, seals: 1, locks: 2 }, ['x']),
+    mk({ w: 7, h: 7, presses: 14, seals: 1, noise: 1, walls: 2, erosion: 3 }, ['erosion']),
   ];
 }
 
@@ -349,6 +370,13 @@ function onStageCleared(movesLeft) {
   const gold = Math.round((base + bonus) * mult);
   R.gold += gold;
   lines.push(`油 +${gold}（基本${base}・残り手数${bonus}${mult > 1 ? `・×${mult.toFixed(2)}` : ''}）`);
+
+  // 燐：クリアのごほうび（「無駄のない灯し」の分は、盤面を灯した瞬間にもう受け取っている）
+  const S = G.stage;
+  const eBase = BALANCE.clearEnergy[kind] || 0;
+  const eGot = gainRunEnergy(eBase);
+  lines.push(`燐 +${eGot}（クリア${eGot < eBase ? '・上限' : ''}）`);
+  if (S && S.perfectWaves) lines.push(`無駄のない灯し ${S.perfectWaves}/${S.waves}盤面（燐+${S.perfectWaves * BALANCE.perfectEnergy} 受取済）`);
 
   if (hasRelic('fireflyJar')) { healRun(1); lines.push('蛍の瓶：灯火+1'); }
   if (hasSet('shadow', 3) && kind !== 'battle') { R.maxHp += 1; R.hp += 1; lines.push('影の加護：最大灯火+1'); }
@@ -579,6 +607,7 @@ function shopBuy(kind, index) {
 function restHeal() {
   const R = G.run;
   healRun(Math.ceil(R.maxHp * BALANCE.restHealRate));
+  gainRunEnergy(BALANCE.restEnergy);
   finishRoom();
 }
 

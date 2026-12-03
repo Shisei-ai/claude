@@ -18,8 +18,11 @@
 //   kind   : 'active'（ボタンで使う） / 'passive'（装備するだけで効く）
 //   target : 'cell'（マスを選ぶ） / 'none'（すぐ発動）
 //   cost   : [Lv1, Lv2, Lv3] の燐の消費
-//   limit  : [Lv1, Lv2, Lv3] 1ステージの使用回数上限（省略=無制限）
+//   limit  : [Lv1, Lv2, Lv3] 1盤面（＝1幕）あたりの使用回数上限（省略=無制限）
 //   minCost: コスト軽減の下限（省略時は1。ただし元のコストがそれ以下ならそちら）
+//
+// 【調整方針】燐は冒険全体で持ち越す貴重品。強い術ほど「1盤面1回まで」の制限を付け、
+//   盤面は基本的に自分の頭（タップ）で解き、術は詰まったときの切り札として使う。
 //   desc(lv)        : 説明文
 //   use(S, lv, t)   : 効果。S はステージ操作用の道具箱（stage.js の API）
 //                     S.light(i) 灯す / S.darken(i) 闇に戻す / S.toggle(i) 反転 など
@@ -67,65 +70,56 @@ const SKILLS = {
   fireball: {
     name: '火球', el: 'fire', rarity: 'uncommon', kind: 'active', target: 'cell',
     breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
-    cost: [2, 2, 1],
-    desc: lv => (lv === 1 ? '対象を中心に十字5マスを灯す' : '対象を中心に3×3マスを灯す') + '（封じられた闇も焼き払う）',
+    cost: [3, 2, 2], limit: [1, 1, 1],
+    desc: lv => (lv < 3 ? '対象を中心に十字5マスを灯す' : '対象を中心に3×3マスを灯す') + '（封じられた闇も焼き払う）。1盤面1回まで',
     use(S, lv, t) {
-      const area = S.area(t, lv === 1 ? 'cross' : 'square');
-      if (S.hasCombo('frostfire')) {
-        const n = area.filter(i => S.cell(i).frozen > 0).length;
-        if (n) S.gainEnergy(n, '氷炎');
-      }
+      const area = S.area(t, lv < 3 ? 'cross' : 'square');
+      if (S.hasCombo('frostfire') && area.some(i => S.cell(i).frozen > 0)) S.gainEnergy(1, '氷炎');
       area.forEach(i => S.light(i));
     },
   },
   ember: {
     name: '灯点し', el: 'fire', rarity: 'common', kind: 'active', target: 'cell',
     breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
-    cost: [1, 1, 0], limit: [0, 0, 3], minCost: 0,
-    desc: lv => '1マスを灯す（封じられた闇も解く）' + (lv >= 2 ? '。灯せたら連灯+1' : '') + (lv === 3 ? '。1ステージ3回まで' : ''),
-    use(S, lv, t) {
-      if (S.light(t) && lv >= 2) S.addChain(1);
-    },
+    cost: [1, 1, 1], limit: [2, 3, 4],
+    desc: lv => `1マスを灯す（封じられた闇も解く）。1盤面${lv + 1}回まで`,
+    use(S, lv, t) { S.light(t); },
   },
   inferno: {
     name: '業火', el: 'fire', rarity: 'rare', kind: 'active', target: 'cell',
     breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
-    cost: [3, 2, 3],
-    desc: lv => (lv < 3 ? '対象の行をすべて灯す' : '対象の行と列をすべて灯す'),
+    cost: [4, 3, 4], limit: [1, 1, 1],
+    desc: lv => (lv < 3 ? '対象の行をすべて灯す' : '対象の行と列をすべて灯す') + '。1盤面1回まで',
     use(S, lv, t) {
       S.area(t, lv < 3 ? 'row' : 'rowcol').forEach(i => S.light(i));
     },
   },
   kindling: {
     name: '延焼', el: 'fire', rarity: 'uncommon', kind: 'passive',
-    desc: lv => `1回の行動で${lv === 3 ? 2 : 3}マス以上灯すと燐+${lv === 1 ? 1 : 2}`,
-    hooks: {
-      afterAction(S, lv, a) {
-        if (a.lit >= (lv === 3 ? 2 : 3)) S.gainEnergy(lv === 1 ? 1 : 2, '延焼');
-      },
-    },
+    // 燐を生む効果だったが「術で燐を稼いでまた術」の循環を生むので、燃え広がる効果に変更
+    desc: lv => `炎の術で灯したマスのとなりの闇${lv}つに、火が燃え移る`,
   },
 
   // ---------------- 氷：凍らせて「反転しない」マスを作る ----------------
   freeze: {
     name: '凍結', el: 'ice', rarity: 'common', kind: 'active', target: 'cell',
-    cost: [1, 1, 0], limit: [0, 0, 3], minCost: 0,
-    desc: lv => `1マスを${[3, 5, 5][lv - 1]}手のあいだ凍結する（反転しなくなる）` + (lv === 3 ? '。1ステージ3回まで' : ''),
-    use(S, lv, t) { S.freeze(t, [3, 5, 5][lv - 1], false); },
+    cost: [1, 1, 1],
+    desc: lv => `1マスを${[3, 4, 6][lv - 1]}手のあいだ凍結する（反転しなくなる）`,
+    use(S, lv, t) { S.freeze(t, [3, 4, 6][lv - 1], false); },
   },
   glacier: {
     name: '氷河', el: 'ice', rarity: 'uncommon', kind: 'active', target: 'none',
-    cost: [3, 2, 2],
-    desc: lv => `灯っているマスをすべて${lv === 3 ? 3 : 2}手のあいだ凍結する（闇に戻らなくなる）`,
+    cost: [3, 3, 3], limit: [1, 1, 1],
+    desc: lv => `灯っているマスをすべて${[1, 2, 3][lv - 1]}手のあいだ凍結する（闇に戻らなくなる）。1盤面1回まで`,
     use(S, lv) {
-      S.allCells().filter(i => !S.cell(i).dark).forEach(i => S.freeze(i, lv === 3 ? 3 : 2, false));
+      S.allCells().filter(i => !S.cell(i).dark).forEach(i => S.freeze(i, [1, 2, 3][lv - 1], false));
     },
   },
   shatter: {
     name: '氷葬', el: 'ice', rarity: 'uncommon', kind: 'active', target: 'cell',
     breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
-    cost: [2, 2, 1],
-    desc: lv => `${lv === 3 ? '3×3' : '十字5マス'}の闇を凍結。${lv === 1 ? 3 : 2}手後に砕けて灯る（封じられた闇も砕ける）`,
+    cost: [2, 2, 2], limit: [1, 1, 1],
+    desc: lv => `${lv === 3 ? '3×3' : '十字5マス'}の闇を凍結。${lv === 1 ? 3 : 2}手後に砕けて灯る（封じられた闇も砕ける）。1盤面1回まで`,
     use(S, lv, t) {
       S.area(t, lv === 3 ? 'square' : 'cross')
         .filter(i => S.cell(i).dark)
@@ -134,84 +128,80 @@ const SKILLS = {
   },
   permafrost: {
     name: '永久凍土', el: 'ice', rarity: 'uncommon', kind: 'passive',
-    desc: lv => `凍結の持続が+${lv}手` + (lv === 3 ? '。ステージ開始時に燐+1' : ''),
-    hooks: {
-      stageStart(S, lv) { if (lv === 3) S.gainEnergy(1); },
-    },
+    desc: lv => `凍結の持続が+${lv}手`,
   },
 
   // ---------------- 雷：ランダムに、連鎖的に灯す ----------------
   bolt: {
     name: '落雷', el: 'thunder', rarity: 'common', kind: 'active', target: 'none',
     breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
-    cost: [1, 1, 1],
-    desc: lv => `ランダムな闇マスを${lv + 1}つ灯す`,
+    cost: [2, 2, 2],
+    desc: lv => `ランダムな闇マスを${[2, 3, 4][lv - 1]}つ灯す`,
     use(S, lv) {
-      S.randomDark(lv + 1).forEach(i => S.light(i));
+      S.randomDark([2, 3, 4][lv - 1]).forEach(i => S.light(i));
     },
   },
   chainBolt: {
     name: '連鎖雷', el: 'thunder', rarity: 'uncommon', kind: 'active', target: 'cell',
     breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
-    cost: [2, 2, 2],
-    desc: lv => `闇マスから、つながった闇を伝って最大${[4, 6, 10][lv - 1]}マス灯す`,
+    cost: [3, 3, 3], limit: [1, 1, 1],
+    desc: lv => `闇マスから、つながった闇を伝って最大${[3, 4, 6][lv - 1]}マス灯す。1盤面1回まで`,
     use(S, lv, t) {
-      let n = [4, 6, 10][lv - 1];
+      let n = [3, 4, 6][lv - 1];
       if (S.flags.bloodstorm) { n *= 2; S.flags.bloodstorm = false; S.toast('血の嵐！'); }
       S.connectedDark(t, n).forEach(i => S.light(i));
     },
   },
   capacitor: {
     name: '蓄電', el: 'thunder', rarity: 'uncommon', kind: 'passive',
-    desc: lv => ['連灯達成で得る燐+1', '連灯達成に必要な数-1、得る燐+1', '連灯達成に必要な数-1、得る燐+2'][lv - 1],
+    desc: lv => ['連灯達成に必要な数-1', '連灯達成に必要な数-1。連灯の燐を1ステージ2回まで得られる', '連灯達成に必要な数-2。連灯の燐を1ステージ2回まで得られる'][lv - 1],
   },
   staticField: {
     name: '静電気', el: 'thunder', rarity: 'common', kind: 'passive',
-    desc: lv => `${[5, 4, 3][lv - 1]}回タップするたびに、ランダムな闇マス1つを灯す`,
+    desc: lv => `${[6, 5, 4][lv - 1]}回タップするたびに、ランダムな闇マス1つを灯す`,
   },
 
   // ---------------- 光：タップの「形」を変える・導きを得る ----------------
   pinpoint: {
     name: '一点照射', el: 'light', rarity: 'common', kind: 'active', target: 'cell',
-    cost: [2, 1, 1],
-    desc: lv => '1マスだけを反転する（封じられた闇には効かない）' + (lv === 3 ? '。灯せたら燐+1' : ''),
+    cost: [2, 2, 1],
+    desc: lv => '1マスだけを反転する' + (lv === 1 ? '（封じられた闇には効かない）' : '（封じられた闇も解いて反転する）'),
     use(S, lv, t) {
-      const before = S.cell(t).dark;
+      if (lv >= 2) S.unseal(t);
       S.toggle(t);
       if (S.hasCombo('mirrorlight') && S.mods.mirror > 0) {
         const m = S.mirror(t);
         if (m !== t) S.toggle(m);
       }
-      if (lv === 3 && before && !S.cell(t).dark) S.gainEnergy(1);
     },
   },
   diagonal: {
     name: '斜光', el: 'light', rarity: 'common', kind: 'active', target: 'none',
-    cost: [1, 1, 0], minCost: 0,
-    desc: lv => `次の${lv === 2 ? 2 : 1}回のタップが「×字」の形になる`,
+    cost: [1, 1, 1],
+    desc: lv => `次の${lv}回のタップが「×字」の形になる`,
     use(S, lv) {
-      S.addMod('diagonal', lv === 2 ? 2 : 1);
+      S.addMod('diagonal', lv + (S.hasSet('light', 2) ? 1 : 0));
       if (S.hasCombo('starlight')) S.addMod('lance', 1);
     },
   },
   lance: {
     name: '光槍', el: 'light', rarity: 'uncommon', kind: 'active', target: 'none',
-    cost: [2, 1, 1], minCost: 0,
-    desc: lv => `次の${lv === 3 ? 2 : 1}回のタップが「行と列すべて」を反転する`,
+    cost: [2, 2, 2],
+    desc: lv => `次の${lv}回のタップが「行と列すべて」を反転する`,
     use(S, lv) {
-      S.addMod('lance', lv === 3 ? 2 : 1);
+      S.addMod('lance', lv + (S.hasSet('light', 2) ? 1 : 0));
       if (S.hasCombo('starlight')) S.addMod('diagonal', 1);
     },
   },
   invert: {
     name: '反転世界', el: 'light', rarity: 'rare', kind: 'active', target: 'none',
-    cost: [3, 2, 1],
-    desc: () => '盤面のすべてのマスの光と闇を入れ替える（凍結・封印は除く）',
+    cost: [4, 4, 3], limit: [1, 1, 1],
+    desc: () => '盤面のすべてのマスの光と闇を入れ替える（凍結・封印は除く）。1盤面1回まで',
     use(S) { S.allCells().forEach(i => S.toggle(i)); },
   },
   guide: {
     name: '導きの光', el: 'light', rarity: 'common', kind: 'active', target: 'none',
-    // 強すぎたので調整：燐2・1ステージの回数制限あり。Lv1は「範囲」しか教えてくれない
+    // 強すぎたので調整：燐2・1盤面の回数制限あり。Lv1は「範囲」しか教えてくれない
     cost: [2, 2, 1], limit: [1, 1, 2],
     desc: lv => '蒼いランタンが、' + (lv === 1 ? '次に押すべきマスがある3×3の範囲を、ぼんやり照らす'
       : lv === 2 ? '次に押すべきマスを1つだけ示す' : '次に押すべきマスを2つまで示す')
@@ -222,62 +212,61 @@ const SKILLS = {
   // ---------------- 時：手数を操る ----------------
   rewind: {
     name: '巻き戻し', el: 'time', rarity: 'common', kind: 'active', target: 'none',
-    cost: [1, 0, 0], limit: [0, 2, 5], minCost: 0, noHistory: true,
-    desc: lv => '直前の行動を取り消す（手数も戻る。燐は戻らない）' + (lv >= 2 ? `。1ステージ${lv === 2 ? 2 : 5}回まで` : ''),
+    cost: [1, 1, 1], limit: [1, 2, 3], noHistory: true,
+    desc: lv => `直前の行動を取り消す（手数も戻る。燐は戻らない）。1盤面${lv}回まで`,
     canUse: S => (S.historyLength() === 0 ? '取り消せる行動がない' : null),
     use(S) { S.rewind(); },
   },
   haste: {
     name: '加速', el: 'time', rarity: 'common', kind: 'active', target: 'none',
-    cost: [2, 2, 1],
-    desc: lv => `手数+${lv === 1 ? 3 : 5}`,
-    use(S, lv) { S.addMoves(lv === 1 ? 3 : 5); },
+    cost: [2, 2, 2],
+    desc: lv => `手数+${[2, 3, 4][lv - 1]}`,
+    use(S, lv) { S.addMoves([2, 3, 4][lv - 1]); },
   },
   foresight: {
     name: '予知', el: 'time', rarity: 'uncommon', kind: 'passive',
-    desc: lv => `各ウェーブ開始時の手数+${[2, 3, 5][lv - 1]}`,
-    hooks: { waveStart(S, lv) { S.addMoves([2, 3, 5][lv - 1], true); } },
+    desc: lv => `各ウェーブ開始時の手数+${[1, 2, 3][lv - 1]}`,
+    hooks: { waveStart(S, lv) { S.addMoves([1, 2, 3][lv - 1], true); } },
   },
   stopwatch: {
     name: '時止め', el: 'time', rarity: 'rare', kind: 'active', target: 'none',
-    cost: [3, 2, 2],
-    desc: lv => `次の${lv === 3 ? 5 : 3}回のタップは手数を消費しない`,
-    use(S, lv) { S.addMod('stopwatch', lv === 3 ? 5 : 3); },
+    cost: [3, 3, 3], limit: [1, 1, 1],
+    desc: lv => `次の${[2, 3, 4][lv - 1]}回のタップは手数を消費しない。1盤面1回まで`,
+    use(S, lv) { S.addMod('stopwatch', [2, 3, 4][lv - 1]); },
   },
 
   // ---------------- 影：灯火を代償にした力 ----------------
   bloodPact: {
     name: '血の契約', el: 'shadow', rarity: 'uncommon', kind: 'active', target: 'none',
-    cost: [0, 0, 0], minCost: 0,
-    desc: lv => `灯火を1削り、燐+${lv + 2}`,
-    canUse: S => (S.hp() <= 1 ? '灯火が足りない' : null),
+    cost: [0, 0, 0], minCost: 0, limit: [1, 1, 1],
+    desc: lv => `灯火を${lv === 1 ? 2 : 1}削り、燐+${lv === 3 ? 3 : 2}。1盤面1回まで`,
+    canUse: (S, lv) => (S.hp() <= (lv === 1 ? 2 : 1) ? '灯火が足りない' : null),
     use(S, lv) {
-      S.damage(1, true);
-      S.gainEnergy(lv + 2);
+      S.damage(lv === 1 ? 2 : 1, true);
+      S.gainEnergy(lv === 3 ? 3 : 2);
       if (S.hasCombo('bloodstorm')) S.flags.bloodstorm = true;
     },
   },
   eclipse: {
     name: '日蝕', el: 'shadow', rarity: 'rare', kind: 'active', target: 'cell',
     breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
-    cost: [2, 2, 1],
-    desc: lv => `対象の行と列の闇をすべて灯す。その代償に、ランダムな${[3, 2, 1][lv - 1]}マスが闇に還る`,
+    cost: [3, 3, 3], limit: [1, 1, 1],
+    desc: lv => `対象の行と列の闇をすべて灯す。その代償に、ランダムな${[4, 3, 2][lv - 1]}マスが闇に還る。1盤面1回まで`,
     use(S, lv, t) {
       const area = S.area(t, 'rowcol');
       area.forEach(i => S.light(i));
-      S.randomLit([3, 2, 1][lv - 1], area).forEach(i => S.darken(i));
+      S.randomLit([4, 3, 2][lv - 1], area).forEach(i => S.darken(i));
     },
   },
   mirror: {
     name: '影写し', el: 'shadow', rarity: 'uncommon', kind: 'active', target: 'none',
-    cost: [1, 1, 0], minCost: 0,
-    desc: lv => `次の${lv === 1 ? 2 : 3}回のタップが、点対称の位置にも同時に起きる`,
-    use(S, lv) { S.addMod('mirror', lv === 1 ? 2 : 3); },
+    cost: [1, 1, 1],
+    desc: lv => `次の${lv}回のタップが、点対称の位置にも同時に起きる`,
+    use(S, lv) { S.addMod('mirror', lv); },
   },
   lastStand: {
     name: '背水', el: 'shadow', rarity: 'rare', kind: 'passive',
-    desc: lv => `灯火が最大の${lv === 3 ? '7割' : '半分'}以下のとき、全スキルのコスト-1` + (lv >= 2 ? '。ステージ開始時に燐+1' : ''),
-    hooks: { stageStart(S, lv) { if (lv >= 2) S.gainEnergy(1); } },
+    desc: lv => `灯火が最大の${['半分', '6割', '7割'][lv - 1]}以下のとき、全スキルのコスト-1（最低1）`,
   },
   soulHarvest: {
     name: '魂狩り', el: 'shadow', rarity: 'uncommon', kind: 'passive',
@@ -290,8 +279,14 @@ const SKILLS = {
   // ---------------- 無属性 ----------------
   focus: {
     name: '集中', el: 'none', rarity: 'common', kind: 'passive',
-    desc: lv => `ステージ開始時に燐+${lv}`,
-    hooks: { stageStart(S, lv) { S.gainEnergy(lv); } },
+    // 「毎回燐が湧く」と術が実質無料になるので、「燐が尽きていたら少しだけ戻す」安全網に変更
+    desc: lv => `ステージ開始時、燐が${lv === 3 ? 3 : 2}未満なら${lv === 3 ? 3 : 2}まで戻る` + (lv >= 2 ? '。燐の上限+1' : ''),
+    hooks: {
+      stageStart(S, lv) {
+        const want = lv === 3 ? 3 : 2;
+        if (S.energy() < want) S.gainEnergy(want - S.energy(), '集中');
+      },
+    },
   },
   greed: {
     name: '倹約', el: 'none', rarity: 'common', kind: 'passive',
@@ -306,10 +301,10 @@ const LOCKED_SKILLS = ['inferno', 'invert', 'stopwatch', 'eclipse', 'lastStand']
 // セット効果：同じ属性のスキルを2つ / 3つ装備すると発動
 // ------------------------------------------------------------
 const SETS = {
-  fire:    { 2: '炎スキルで3マス以上灯すと燐+1', 3: '炎スキルを使うたび、ランダムな闇1つも灯る' },
+  fire:    { 2: '炎スキルのコスト-1（最低1）', 3: '炎スキルを使うたび、ランダムな闇1つも灯る' },
   ice:     { 2: '凍結の持続+1手', 3: '凍結中のマスは、クリア判定で「灯っている」扱いになる' },
-  thunder: { 2: 'ステージ開始時に燐+1', 3: '雷スキルでマスを灯すと連灯+1' },
-  light:   { 2: '斜光・光槍のコスト-1', 3: '各ウェーブ開始時に、次に押すべきマスが1つ示される' },
+  thunder: { 2: '連灯達成に必要な数-1', 3: '雷スキルでマスを灯すと連灯+1' },
+  light:   { 2: '斜光・光槍の効果が1回ぶん増える', 3: '各ウェーブ開始時に、次に押すべきマスが1つ示される' },
   time:    { 2: '残り手数ボーナスの油が2倍', 3: '手数が0になったとき、1度だけ手数+3' },
   shadow:  { 2: '灯火が削られるとき、50%で無効化する', 3: '深い闇・楔の番人を越えると最大灯火+1' },
 };
@@ -319,7 +314,7 @@ const SETS = {
 // ------------------------------------------------------------
 const COMBOS = [
   { id: 'starlight',   name: '星光',   a: 'diagonal',  b: 'lance',       desc: '斜光か光槍を使うと、もう片方の効果も1回ぶん得る（×字＋行列＝星形）' },
-  { id: 'frostfire',   name: '氷炎',   a: 'freeze',    b: 'fireball',    desc: '火球の範囲にある凍結マス1つにつき燐+1' },
+  { id: 'frostfire',   name: '氷炎',   a: 'freeze',    b: 'fireball',    desc: '火球の範囲に凍結マスがあると燐+1' },
   { id: 'timebolt',    name: '時の雷', a: 'bolt',      b: 'rewind',      desc: '巻き戻しで落雷を取り消すと、落雷の燐が戻る（運命の引き直し）' },
   { id: 'mirrorlight', name: '鏡光',   a: 'mirror',    b: 'pinpoint',    desc: '影写しの効果中、一点照射も点対称の位置に届き、コスト-1' },
   { id: 'bloodstorm',  name: '血の嵐', a: 'bloodPact', b: 'chainBolt',   desc: '血の契約の後、次の連鎖雷で灯せる数が2倍' },
@@ -335,7 +330,7 @@ const RELICS = {
   lantern:     { name: '予備の油壺',     desc: '最大灯火+3（入手時に灯火も3回復）', onGain(R) { R.maxHp += 3; R.hp += 3; } },
   coin:        { name: '油商の鑑札',     desc: 'もらえる油+25%' },
   belt:        { name: '灯芯の束',       desc: 'スキル装備枠+1', onGain(R) { R.slots = Math.min(BALANCE.maxSlots, R.slots + 1); } },
-  battery:     { name: '燐石',           desc: 'ステージ開始時に燐+1' },
+  battery:     { name: '燐石',           desc: '燐の上限+2（入手時に燐が満ちる）', onGain(R) { R.energy = energyCap(); } },
   crown:       { name: '砂の冠',         desc: '各ウェーブ開始時の手数+2' },
   brokenMirror:{ name: '割れた鏡',       desc: '各ウェーブ開始時、最短の手のうち2手を自動で押してくれる' },
   sageStone:   { name: '星読みの眼',     desc: '報酬の選択肢が1つ増える' },
@@ -352,12 +347,12 @@ const RELICS = {
 // アイテム：使い切り。手数も燐も消費しない
 // ------------------------------------------------------------
 const ITEMS = {
-  bomb:   { name: '火薬玉',     breaksSeal: true, target: 'cell', desc: '3×3マスを灯す（封じられた闇も吹き飛ばす）', use(S, t) { S.area(t, 'square').forEach(i => S.light(i)); } },
-  elixir: { name: '燐の小瓶',   target: 'none', desc: '燐+3', use(S) { S.gainEnergy(3); } },
-  sand:   { name: '砂時計',     target: 'none', desc: '手数+4', use(S) { S.addMoves(4); } },
+  bomb:   { name: '火薬玉',     breaksSeal: true, target: 'cell', desc: '十字5マスを灯す（封じられた闇も吹き飛ばす）', use(S, t) { S.area(t, 'cross').forEach(i => S.light(i)); } },
+  elixir: { name: '燐の小瓶',   target: 'none', desc: '燐+2', use(S) { S.gainEnergy(2); } },
+  sand:   { name: '砂時計',     target: 'none', desc: '手数+3', use(S) { S.addMoves(3); } },
   potion: { name: '灯油の小瓶', target: 'none', desc: '灯火+3（マップでも使える）', anywhere: true, use(S) { S.heal(3); } },
-  scroll: { name: '啓示の巻物', target: 'none', desc: '最短の手をすべて示す', use(S) { S.showHints(99); } },
-  charm:  { name: '雷符',       breaksSeal: true, target: 'none', desc: 'ランダムな闇3つを灯す', use(S) { S.randomDark(3).forEach(i => S.light(i)); } },
+  scroll: { name: '啓示の巻物', target: 'none', desc: '次に押すべきマスを3つ示す', use(S) { S.showHints(3); } },
+  charm:  { name: '雷符',       breaksSeal: true, target: 'none', desc: 'ランダムな闇2つを灯す', use(S) { S.randomDark(2).forEach(i => S.light(i)); } },
   salt:   { name: '清めの塩',   breaksSeal: true, target: 'none', desc: 'すべての封印を解く（闇のまま、普通のマスに戻る）', use(S) { S.allCells().forEach(i => { S.cell(i).seal = false; }); } },
 };
 
@@ -367,7 +362,7 @@ const ITEMS = {
 const CURSES = {
   heavyHand: { name: '重い手',     desc: '各ウェーブの手数-2' },
   erosion:   { name: '侵蝕の呪い', desc: 'すべてのステージに「6手ごとに闇の手がマスを押す」が付く' },
-  drain:     { name: '枯渇',       desc: 'ステージ開始時の燐-1' },
+  drain:     { name: '枯渇',       desc: '燐の上限-2' },
 };
 
 // ------------------------------------------------------------
@@ -377,7 +372,7 @@ const CURSES = {
 const CHARS = {
   apprentice: {
     name: '蒼の灯芯', hp: 10, gold: 50,
-    skills: ['pinpoint', 'bolt', 'focus'], items: ['potion', 'bomb'],
+    skills: ['pinpoint', 'ember', 'focus'], items: ['potion', 'bomb'],
     desc: 'はじめからランタンに宿っていた芯。癖のない術で、どんな闇にも向き合える。',
   },
   miko: {
@@ -419,7 +414,7 @@ const UNLOCKS = [
   { id: 'up_hp2',    type: 'up', target: 'hp',     cost: 16, name: '里の祈りⅡ：最大灯火+1', req: 'up_hp1' },
   { id: 'up_hp3',    type: 'up', target: 'hp',     cost: 28, name: '里の祈りⅢ：最大灯火+1', req: 'up_hp2' },
   { id: 'up_gold',   type: 'up', target: 'gold',   cost: 10, name: '里の蓄え：はじめの油+40' },
-  { id: 'up_energy', type: 'up', target: 'energy', cost: 30, name: '燐石の研磨：ステージ開始時に燐+1' },
+  { id: 'up_energy', type: 'up', target: 'energy', cost: 30, name: '燐石の研磨：冒険開始時の燐+1' },
 ];
 
 // ------------------------------------------------------------

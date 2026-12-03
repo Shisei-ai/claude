@@ -4,7 +4,7 @@
 // 目的：盤面の「闇」をすべて灯すこと。
 // プレイヤーの行動は3種類だけです。
 //   1. マスをタップ（手数を1使う）
-//   2. スキルを使う（燐◆を使う。手数は使わない）
+//   2. スキルを使う（燐◆を使う。手数は使わない。燐は冒険全体で持ち越す貴重品）
 //   3. アイテムを使う（何も消費しない。使い切り）
 // どの行動も doAction() を通ります。doAction は
 //   ・巻き戻し用に状態を保存
@@ -38,7 +38,8 @@ function beginStage() {
     wave: 0, waves: sd.waves.length,
     board: null, init: null, spec: null, par: 0,
     moves: 0, movesMax: 0,
-    energy: 0, chain: 0, bestChain: 0,
+    energy: 0, chain: 0, bestChain: 0, chainPaid: 0,
+    waveTaps: 0, perfectWaves: 0, // 最短手数以内で灯しきった盤面の数
     mods: { diagonal: 0, lance: 0, mirror: 0, stopwatch: 0 },
     flags: { bloodstorm: false, timeSave: false, otTick: 0 },
     uses: {}, history: [], hints: [], fixes: [], hintArea: [],
@@ -47,15 +48,20 @@ function beginStage() {
     fx: [],
   };
   const S = G.stage;
-  S.energy = BALANCE.startEnergy
-    + (isUnlocked('up_energy') ? 1 : 0)
-    + (hasRelic('battery') ? 1 : 0)
-    - (hasCurse('drain') ? 1 : 0)
-    + (hasSet('thunder', 2) ? 1 : 0);
-  S.energy = Math.max(0, S.energy);
+  // 燐はステージごとに配られるのではなく、冒険全体の財布（G.run.energy）から持ち込む。
+  // ここで使った分は戻ってこない ＝ 「どこで使うか」を考える必要がある。
+  S.energy = Math.min(energyCap(), Math.max(0, R.energy ?? BALANCE.startEnergy));
   setupWave(0);
+  // 安全網：燐が尽きて「術がないと解けない盤面」で詰むのを防ぐ。足りない分だけ戻る
+  if (S.energy < BALANCE.minStageEnergy) gainEnergy(BALANCE.minStageEnergy - S.energy, '残り火：');
   runHooks('stageStart');
-  S.energy = Math.min(BALANCE.maxEnergy, S.energy);
+  S.energy = Math.min(energyCap(), S.energy);
+  syncEnergy();
+}
+
+/** ステージ中の燐を、冒険全体の財布に書き戻す */
+function syncEnergy() {
+  if (G.stage && G.run) G.run.energy = G.stage.energy;
 }
 
 function setupWave(w) {
@@ -73,6 +79,8 @@ function setupWave(w) {
   S.init = cloneBoard(S.board);
   S.moves = Math.max(1, wd.par + wd.spec.slack + (hasRelic('crown') ? 2 : 0) - (hasCurse('heavyHand') ? 2 : 0));
   S.movesMax = S.moves;
+  S.waveTaps = 0;
+  S.uses = {}; // 術の使用回数制限は「1盤面（1幕）ごと」に数え直す
   S.history = [];
   S.hints = [];
   S.fixes = [];
@@ -176,11 +184,25 @@ function connectedDark(t, n) {
   return out;
 }
 
+/** 灯ったマスのとなり（上下左右）にある闇を、ランダムに n 個灯す */
+function spreadFire(from, n) {
+  const b = G.stage.board;
+  const cand = new Set();
+  for (const i of from) {
+    const [x, y] = xyOf(b, i);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const j = idxOf(b, x + dx, y + dy);
+      if (j >= 0 && !b.cells[j].wall && b.cells[j].dark) cand.add(j);
+    }
+  }
+  rshuffle(G.run.rng, [...cand]).slice(0, n).forEach(i => cellLight(i));
+}
+
 // ---------- 資源 ----------
 function gainEnergy(n, src) {
   const S = G.stage;
   const before = S.energy;
-  S.energy = Math.min(BALANCE.maxEnergy, S.energy + n);
+  S.energy = Math.min(energyCap(), S.energy + n);
   if (S.energy > before) {
     toast(`${src ? src + ' ' : ''}燐+${S.energy - before}`, 'energy');
     fxPush({ t: 'energy', n: S.energy - before });
@@ -196,14 +218,20 @@ function addMoves(n, alsoMax) {
 
 function chainEvery() {
   let n = BALANCE.chainEvery;
-  if (equippedLv('capacitor') >= 2) n--;
+  const cap = equippedLv('capacitor');
+  n -= cap === 3 ? 2 : cap ? 1 : 0;
   if (hasRelic('chainCrown')) n--;
-  return Math.max(2, n);
+  if (hasSet('thunder', 2)) n--;
+  return Math.max(3, n);
 }
 
 function chainGain() {
-  const cap = equippedLv('capacitor');
-  return BALANCE.chainEnergy + (cap === 3 ? 2 : cap ? 1 : 0);
+  return BALANCE.chainEnergy;
+}
+
+/** 連灯で燐をもらえるのは1ステージに何回までか */
+function chainLimit() {
+  return BALANCE.chainLimit + (equippedLv('capacitor') >= 2 ? 1 : 0);
 }
 
 function addChain(k) {
@@ -214,7 +242,11 @@ function addChain(k) {
     G.run.stats.bestChain = Math.max(G.run.stats.bestChain, S.chain);
     if (S.chain % chainEvery() === 0) {
       fxPush({ t: 'chain', n: S.chain });
-      gainEnergy(chainGain(), `${S.chain}連灯！`);
+      // 連灯の燐は1ステージに chainLimit() 回まで（無限に湧かないように）
+      if (S.chainPaid < chainLimit()) {
+        S.chainPaid++;
+        gainEnergy(chainGain(), `${S.chain}連灯！`);
+      }
       sfx('chain');
       if (hasCombo('thunderfire')) randomDark(1).forEach(i => cellLight(i));
     }
@@ -300,7 +332,7 @@ function makeSnap() {
     board: cloneBoard(S.board),
     moves: S.moves, movesMax: S.movesMax,
     mods: { ...S.mods }, chain: S.chain,
-    erosionCount: S.erosionCount, staticCount: S.staticCount,
+    erosionCount: S.erosionCount, staticCount: S.staticCount, waveTaps: S.waveTaps,
   };
 }
 
@@ -315,6 +347,7 @@ function rewindOnce() {
   S.chain = snap.chain;
   S.erosionCount = snap.erosionCount;
   S.staticCount = snap.staticCount;
+  S.waveTaps = snap.waveTaps;
   S.hints = [];
   S.fixes = [];
   S.hintArea = [];
@@ -333,6 +366,8 @@ const API = {
   allCells: () => G.stage.board.cells.map((c, i) => i).filter(i => !G.stage.board.cells[i].wall),
   mirror: i => mirrorIndex(G.stage.board, i),
   light: i => cellLight(i),
+  unseal: i => { G.stage.board.cells[i].seal = false; },
+  energy: () => G.stage.energy,
   darken: i => cellDarken(i),
   toggle: i => cellToggle(i),
   freeze: (i, n, shatter) => freezeCell(i, n, shatter),
@@ -351,6 +386,7 @@ const API = {
   hp: () => G.run.hp,
   moves: () => G.stage.moves,
   hasCombo: id => hasCombo(id),
+  hasSet: (el, n) => hasSet(el, n),
   toast: t => toast(t),
   get flags() { return G.stage.flags; },
   get mods() { return G.stage.mods; },
@@ -369,8 +405,9 @@ function doAction(kind, info, fn) {
   if (fn() === false) { ACT = null; return false; }
   if (kind === 'tap') afterTap();
 
-  // 連灯：闇の数が減ったら+1、減らなかったら0に戻る
-  if (!ACT.skipChain && ACT.changed) {
+  // 連灯：タップで闇の数が減ったら+1、減らなかったら0に戻る。
+  // スキル・アイテムは連灯を伸ばさない（術で燐を稼いで、また術を使う…という循環を断つ）
+  if (kind === 'tap' && !ACT.skipChain && ACT.changed) {
     if (darkCount(S.board) < darkBefore) addChain(1);
     else S.chain = 0;
   }
@@ -386,6 +423,7 @@ function doAction(kind, info, fn) {
   }
   runHooks('afterAction', { lit: ACT.lit, kind });
   S.lastCells = ACT.cells;
+  syncEnergy();
   // 演出用：どこを起点に、どのマスが灯り／闇に戻ったか
   fxPush({ t: 'act', kind, origin: info.origin ?? null, el: info.el || null, lit: ACT.litCells, dark: ACT.darkCells });
   ACT = null;
@@ -403,6 +441,7 @@ function afterTap() {
   const S = G.stage;
   const b = S.board;
   S.taps++;
+  S.waveTaps++;
   G.run.stats.taps++;
 
   // 凍結の残り時間を1減らす。氷葬のマスは解けると同時に砕けて灯る
@@ -461,6 +500,13 @@ function erosionPress() {
 function checkClear() {
   const S = G.stage;
   if (!isCleared(S.board, hasSet('ice', 3))) return;
+  // 最短手数（par）以内のタップで灯しきったら「無駄のない灯し」：その場で燐を得る。
+  // 腕前がそのまま次の盤面（番人戦なら次の幕）で使える燐になる
+  if (S.waveTaps <= S.par) {
+    S.perfectWaves++;
+    gainEnergy(BALANCE.perfectEnergy, '無駄のない灯し！');
+    syncEnergy();
+  }
   S.clearing = S.wave + 1 < S.waves ? 'wave' : 'stage';
   fxPush({ t: 'clear', mode: S.clearing });
   sfx(S.clearing === 'wave' ? 'wave' : 'clear');
@@ -477,6 +523,7 @@ function continueAfterClear() {
   }
   S.done = true;
   runHooks('clear');
+  syncEnergy();
   onStageCleared(S.moves);
 }
 
@@ -529,11 +576,11 @@ function skillCost(inst) {
   const def = SKILLS[inst.id];
   const base = def.cost[inst.lv - 1];
   let c = base;
-  if ((inst.id === 'diagonal' || inst.id === 'lance') && hasSet('light', 2)) c--;
+  if (def.el === 'fire' && hasSet('fire', 2)) c--;
   if (inst.id === 'pinpoint' && hasCombo('mirrorlight') && G.stage && G.stage.mods.mirror > 0) c--;
   if (inst.id === 'invert' && hasCombo('whitenight')) c--;
   const ls = equippedLv('lastStand');
-  if (ls && G.run.hp <= G.run.maxHp * (ls === 3 ? 0.7 : 0.5)) c--;
+  if (ls && G.run.hp <= G.run.maxHp * [0.5, 0.6, 0.7][ls - 1]) c--;
   if (hasRelic('cursedRing')) c--;
   const floor = Math.min(base, def.minCost ?? 1);
   return Math.max(floor, c);
@@ -545,7 +592,7 @@ function skillBlockReason(inst) {
   const def = SKILLS[inst.id];
   if (def.kind !== 'active') return '常時発動のスキル';
   const limit = def.limit ? def.limit[inst.lv - 1] : 0;
-  if (limit && (S.uses[inst.uid] || 0) >= limit) return '今回はもう使えない';
+  if (limit && (S.uses[inst.uid] || 0) >= limit) return 'この盤面ではもう使えない';
   if (skillCost(inst) > S.energy) return '燐が足りない';
   if (def.canUse) return def.canUse(API, inst.lv);
   return null;
@@ -562,7 +609,7 @@ function useSkill(uid, target) {
     const c = S.board.cells[target];
     if (!c || c.wall) return false;
     if (inst.id === 'chainBolt' && !c.dark) { toast('闇のマスを選んでください', 'warn'); return false; }
-    if (inst.id === 'pinpoint' && c.seal) { toast('封じられた闇には効かない', 'warn'); return false; }
+    if (inst.id === 'pinpoint' && c.seal && inst.lv === 1) { toast('封じられた闇には効かない', 'warn'); return false; }
   }
   const cost = skillCost(inst);
   const ok = doAction('skill', { skillId: inst.id, cost, noHistory: def.noHistory, origin: target, el: def.el }, () => {
@@ -570,7 +617,9 @@ function useSkill(uid, target) {
     S.uses[uid] = (S.uses[uid] || 0) + 1;
     G.run.stats.skills++;
     def.use(API, inst.lv, target);
-    if (def.el === 'fire' && hasSet('fire', 2) && ACT.lit >= 3) gainEnergy(1, '炎の加護');
+    // 延焼（パッシブ）：炎の術で灯したマスのとなりの闇に燃え移る
+    const kd = equippedLv('kindling');
+    if (def.el === 'fire' && kd && ACT.litCells.length) spreadFire(ACT.litCells.slice(), kd);
     if (def.el === 'fire' && hasSet('fire', 3)) randomDark(1).forEach(i => cellLight(i));
     if (def.el === 'thunder' && hasSet('thunder', 3) && ACT.lit > 0) addChain(1);
   });
@@ -615,6 +664,7 @@ function retreatStage() {
   const S = G.stage;
   const cost = S.kind === 'boss' ? BALANCE.retreatHpBoss : BALANCE.retreatHp;
   S.done = true;
+  syncEnergy();
   if (runDamage(cost, false)) { endRun(false); return; }
   G.stage = null;
   finishRoom();

@@ -61,6 +61,7 @@ function topBar() {
   return `<header class="top">
     ${hpBar()}
     <div class="gold" aria-label="油 ${R.gold}"><span class="coin" aria-hidden="true"></span>${R.gold}</div>
+    ${G.stage ? '' : `<div class="rin" aria-label="燐 ${R.energy ?? 0}/${energyCap()}"><span class="rin-i" aria-hidden="true"></span>${R.energy ?? 0}<small>/${energyCap()}</small></div>`}
     <div class="floor"><small>${ACTS[act - 1].name}</small> <b>${local}</b>/${BALANCE.floorsPerAct}</div>
   </header>`;
 }
@@ -476,7 +477,7 @@ SCREENS.stage = () => {
     const sel = UI.sel && UI.sel.kind === 'skill' && UI.sel.id === s.uid;
     let costPips = '';
     for (let k = 0; k < cost; k++) costPips += `<i class="${k < S.energy ? 'have' : ''}"></i>`;
-    const why = block === '燐が足りない' ? '燐不足' : block === '今回はもう使えない' ? '使用済' : block ? '不可' : '';
+    const why = block === '燐が足りない' ? '燐不足' : block === 'この盤面ではもう使えない' ? '使用済' : block ? '不可' : '';
     return `<button class="sk ${sel ? 'sel' : ''} ${block ? 'dim' : 'ready'}" data-act="skill" data-uid="${s.uid}" style="--c:${ELEMENTS[def.el].color}">
       <span class="sk-el">${ELEMENTS[def.el].name}</span>
       <span class="sk-n">${def.name}<small>${s.lv > 1 ? 'Lv' + s.lv : ''}</small></span>
@@ -505,9 +506,9 @@ SCREENS.stage = () => {
   } else if (over) {
     info = `<div class="info danger"><div><b>手数切れ</b><br>この先は灯すたびに、ランタンの灯火が${BALANCE.overtimeHp}ずつ削れる。術で決めるか、退くことも考えよう。</div></div>`;
   } else if (R.floor === 1 && G.meta.runs <= 1) {
-    info = `<div class="info"><div><b>灯し方</b><br>マスをタップすると、そのマスと上下左右の「灯/闇」が入れ替わる。すべてのマスを灯せばクリア。闇を減らし続けると「連灯」となり、燐が貯まる。</div></div>`;
+    info = `<div class="info"><div><b>灯し方</b><br>マスをタップすると、そのマスと上下左右の「灯/闇」が入れ替わる。すべてのマスを灯せばクリア。燐は冒険全体で持ち越す貴重品。術は「ここぞ」で使おう。</div></div>`;
   } else {
-    info = `<div class="info muted"><div>術を選ぶと説明が出ます。燐は連灯（${chainEvery()}回続けて闇を減らす）で回復。</div></div>`;
+    info = `<div class="info muted"><div>術を選ぶと説明が出ます。燐は持ち越し制：クリアで+、最短手数（${S.par}手）以内で灯せばさらに+。</div></div>`;
   }
 
   return `<div class="screen stage ${S.clearing ? 'clearing' : ''}">
@@ -541,7 +542,7 @@ SCREENS.stage = () => {
 function pips(n, prev) {
   const from = prev == null ? 0 : prev;
   let s = '';
-  for (let k = 0; k < BALANCE.maxEnergy; k++) {
+  for (let k = 0; k < energyCap(); k++) {
     const isNew = k < n && k >= from;
     s += `<i class="${k < n ? 'on' : ''} ${isNew ? 'new' : ''}" style="--k:${Math.max(0, k - from)}"></i>`;
   }
@@ -557,7 +558,7 @@ function chainMeter(S, burst) {
   return `<div class="chain ${S.chain ? 'on' : ''} ${burst ? 'burst' : ''}">
     <small>連灯</small><b>${S.chain}</b>
     <span class="cmeter">${seg}</span>
-    <small class="cnext">あと${every - fill}で燐</small></div>`;
+    <small class="cnext">${S.chainPaid >= chainLimit() ? '燐は受取済' : `あと${every - fill}で燐`}</small></div>`;
 }
 
 SCREENS.reward = () => {
@@ -728,8 +729,10 @@ SCREENS.howto = () => `<div class="screen howto">
     <h3>2. 手数と灯火</h3>
     <p>タップには<b>手数</b>が必要です。手数が尽きても灯すことはできますが、そのたびにランタンの<b>灯火</b>（体力）が削れます。灯火が0になると、冒険は終わり。</p>
     <h3>3. 術と燐</h3>
-    <p>術（スキル）は手数を使わず、<b>燐</b>を燃やして使います。闇の数を<b>続けて減らす</b>と「連灯」が伸び、一定数ごとに燐が湧きます。</p>
-    <p>塔を登るほど、ふつうのタップでは<b>絶対に灯しきれない盤面</b>が現れます。封じられた闇（「封」）、錠（タップ不可）、×字の法則、輪廻の回廊、闇の手……。術で法則をねじ曲げて、押し通りましょう。</p>
+    <p>術（スキル）は手数を使わず、<b>燐</b>を燃やして使います。燐は<b>冒険全体で持ち越す</b>貴重品で、ステージの中ではほとんど湧きません。</p>
+    <p>燐を得る主な方法は、<b>ステージをクリアすること</b>。さらに、盤面を<b>最短手数以内</b>で灯しきると「無駄のない灯し」として、その場で燐が湧きます（番人戦なら幕ごと）。タップで闇を続けて減らす「連灯」でも、1ステージに1度だけ燐が湧きます。灯の間で火に当たっても回復します。</p>
+    <p>つまり、<b>腕前で燐を稼ぎ、詰まったときや強敵で術を切る</b>のが基本の流れです。</p>
+    <p>塔を登るほど、ふつうのタップでは<b>絶対に灯しきれない盤面</b>が現れます。封じられた闇（「封」）、錠（タップ不可）、×字の法則、輪廻の回廊、闇の手……。術で法則をねじ曲げて、押し通りましょう。「封」は<b>先に破ってから</b>タップすると、最短手数で解ける形に戻ります。</p>
     <h3>4. 付け替えと組み合わせ</h3>
     <p>宿せる術は4つまで（増やせます）。同じ属性を2つ・3つ宿すと<b>セット効果</b>、特定の2つを組み合わせると<b>コンボ</b>が起こります。同じ術をもう一度覚えるとレベルアップ。</p>
     <h3>5. 何度でも</h3>
@@ -847,6 +850,7 @@ const ACTIONS = {
     const saved = loadRun();
     if (!saved) return;
     G.run = saved;
+    if (saved.energy == null) saved.energy = BALANCE.startEnergy; // 燐を持ち越す前の古いセーブ
     UI.lastFloor = saved.floor; // 続きからは演出なし
     if (saved.phase === 'stage') beginStage();
     go(saved.phase === 'stage' ? 'stage' : saved.phase);
