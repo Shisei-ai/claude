@@ -859,3 +859,151 @@ h1 small { display: block; font: 700 12px/1 "Zen Kaku Gothic New", sans-serif; c
 .fv-boss small { font-size: 12px; color: #ffd0e0; letter-spacing: .12em; }
 /* 闇の核に押されたマス：押し直せば元に戻る、という目印 */
 .cell.rule-mark { outline: 2px dashed #b48bff; outline-offset: -5px; }
+
+/* ============================================================
+   番人の撃破・冒険の結末
+   ============================================================ */
+/* 盤面で番人を鎮めた瞬間：灯ったマスが白くはじけ、紫の欠片が飛び散る */
+.board.boss-break .cell.lit { animation: bossFlash .9s ease both; }
+@keyframes bossFlash { 0% { filter: brightness(1); } 30% { filter: brightness(2.2) saturate(.3); } 100% { filter: brightness(1.15); } }
+.fx-shard {
+  width: 10px; height: 14px; margin: -7px 0 0 -5px;
+  background: linear-gradient(160deg, #e3d6ff, #6b3fd0); clip-path: polygon(50% 0, 100% 100%, 0 70%);
+  filter: drop-shadow(0 0 4px #9d6bff);
+  animation: shardFly 1s cubic-bezier(.15,.7,.3,1) var(--delay) both;
+}
+@keyframes shardFly { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(.5); } }
+
+/* 撃破の幕：番人の名がひび割れて沈み、「鎮」の印が押される */
+.boss-veil { cursor: pointer; background: radial-gradient(circle at 50% 45%, #22143c, #03040a 70%); animation: veilIn .4s ease both; }
+.bd-in { position: relative; display: grid; justify-items: center; gap: 12px; padding: 0 26px; max-width: 460px; }
+.bd-light {
+  position: absolute; left: 50%; top: -60px; width: 280px; height: 280px; margin-left: -140px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.4), rgba(76,195,255,.15) 40%, transparent 70%);
+  animation: avLight 3s ease-out 1.1s both;
+}
+.bd-in small { position: relative; font-size: 12px; letter-spacing: .45em; color: #c7a6ff; animation: rise .7s ease .1s both; }
+.bd-name { position: relative; display: grid; place-items: center; padding: 6px 0; }
+.bd-name b {
+  grid-area: 1 / 1; font: 800 clamp(30px, 9vw, 40px)/1.2 "Shippori Mincho B1", serif; letter-spacing: .12em;
+  color: #efe6ff; text-shadow: 0 0 18px #9d6bff, 0 0 40px #6b3fd0;
+  animation: rise .8s ease .2s both, bossFade 1.2s ease 1.1s forwards;
+}
+/* ひびが入って、色と形を失っていく */
+@keyframes bossFade {
+  0% { filter: none; }
+  12% { transform: translateX(-3px) skewX(-6deg); }
+  24% { transform: translateX(3px) skewX(4deg); }
+  100% { opacity: .45; filter: blur(1px) grayscale(1); transform: none; }
+}
+.bd-seal {
+  grid-area: 1 / 1; justify-self: end; margin-right: -46px; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 10px;
+  font: 800 38px/1 "Shippori Mincho B1", serif; font-style: normal; color: #fff;
+  border: 3px solid #bfeaff; background: rgba(43,127,255,.18);
+  box-shadow: 0 0 22px var(--ao), inset 0 0 14px rgba(76,195,255,.5); text-shadow: 0 0 12px var(--ao);
+  animation: stamp .45s cubic-bezier(.3,1.6,.5,1) 1.5s both;
+}
+@keyframes stamp { from { opacity: 0; transform: scale(2.4) rotate(-12deg); } to { opacity: 1; transform: rotate(-6deg); } }
+.bd-shard {
+  position: absolute; left: 50%; top: 50%; width: 9px; height: 13px;
+  background: linear-gradient(160deg, #e3d6ff, #6b3fd0); clip-path: polygon(50% 0, 100% 100%, 0 70%);
+  animation: shardFly 1s cubic-bezier(.15,.7,.3,1) var(--delay) both;
+}
+.bd-fall { position: relative; margin: 0; font: 700 15px/1.9 "Shippori Mincho B1", serif; color: #d5dcef; animation: rise 1s ease 2s both; }
+.bd-sub { position: relative; font: 700 13px/1 "Shippori Mincho B1", serif; letter-spacing: .3em; color: var(--ao); text-shadow: 0 0 10px var(--ao); animation: rise .8s ease 2.6s both; }
+.boss-veil .av-skip { animation-delay: 2.9s; }
+
+/* 幕の上に置く、直前の盤面の写し */
+.ghost-board { z-index: 1; pointer-events: none; }
+.ghost-board .cell { transition: none; }
+
+/* 倒れる：灯ったマスがばらばらに消え、画面が闇に沈む */
+.fall-veil { cursor: pointer; animation: fallBg 2.8s ease forwards; }
+@keyframes fallBg {
+  0% { background: rgba(60,0,10,0); box-shadow: inset 0 0 0 rgba(255,60,60,0); }
+  15% { background: rgba(60,0,10,.25); box-shadow: inset 0 0 120px rgba(255,60,60,.5); }
+  100% { background: #03050a; box-shadow: inset 0 0 0 rgba(255,60,60,0); }
+}
+.fall-veil .ghost-board { animation: ghostSink 2.4s ease .6s forwards; }
+@keyframes ghostSink { to { opacity: 0; transform: translateY(14px) scale(.96); filter: blur(2px); } }
+.fall-veil .cell.lit { animation: snuffOut .5s ease var(--fd) forwards; }
+.fall-veil .cell .flm { animation: flmOut .5s ease var(--fd) forwards; }
+@keyframes snuffOut { to { filter: brightness(.08) saturate(0); box-shadow: none; } }
+@keyframes flmOut { to { opacity: 0; transform: translate(-50%, -120%) scale(.2); } }
+.fl-in { position: relative; z-index: 2; display: grid; justify-items: center; gap: 14px; }
+.fl-in b { font: 800 clamp(30px, 9vw, 40px)/1.2 "Shippori Mincho B1", serif; letter-spacing: .2em; color: #9fb3cc; animation: rise 1.2s ease 1.5s both; }
+/* 最後のひとつの火の粉が、ゆっくり落ちて消える */
+.fl-ember { width: 6px; height: 6px; border-radius: 50%; background: #ffd9b0; box-shadow: 0 0 10px #ff9a6b, 0 0 20px #ff6b5e; animation: lastEmber 2.4s ease-in 1.2s both; }
+@keyframes lastEmber { 0% { opacity: 0; transform: translateY(-40px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(30px) scale(.3); } }
+
+/* 夜明け：盤面から光があふれ、白い光が画面を満たす */
+.dawn-veil { cursor: pointer; background: rgba(3,5,10,.4); animation: veilIn .3s ease both; overflow: hidden; }
+.dawn-veil .cell.lit { animation: dawnCell .7s ease var(--fd) both; }
+@keyframes dawnCell { 50% { filter: brightness(2.6); } 100% { filter: brightness(1.8) saturate(.4); } }
+.dawn-veil .ghost-board { animation: ghostGlow 2s ease .4s forwards; }
+@keyframes ghostGlow { to { box-shadow: 0 0 80px 30px rgba(191,234,255,.9); opacity: 0; transform: scale(1.06); } }
+.dw-light {
+  position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; z-index: 2;
+  background: radial-gradient(circle, #fff 0 30%, rgba(191,234,255,.9) 50%, rgba(76,195,255,.3) 75%, transparent 100%);
+  animation: dawnGrow 2.4s cubic-bezier(.5,0,.3,1) .5s both;
+}
+@keyframes dawnGrow { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; } 100% { opacity: .96; transform: scale(60); } }
+.dw-in { position: relative; z-index: 3; display: grid; justify-items: center; gap: 8px; }
+.dw-in small { font-size: 12px; letter-spacing: .5em; color: #2b5a8a; animation: rise .8s ease 1.6s both; }
+.dw-in b { font: 800 clamp(28px, 8.5vw, 38px)/1.2 "Shippori Mincho B1", serif; letter-spacing: .15em; color: #0d2a4a; text-shadow: 0 0 16px #fff; animation: rise 1s ease 1.8s both; }
+
+/* ---------- 顛末の画面 ---------- */
+.tale { position: relative; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; cursor: pointer; overflow: hidden; padding-top: calc(28px + var(--safe-t)); padding-bottom: calc(28px + var(--safe-b)); }
+.tale > *:not(.tale-sky) { position: relative; }
+.tale-sky { position: absolute; inset: 0; pointer-events: none; }
+/* 勝ち：地平から、わずかに夜が明けていく */
+.tale.win .tale-sky { background: linear-gradient(to top, rgba(255,214,150,.22), rgba(120,190,255,.14) 30%, transparent 65%); animation: skyDawn 9s ease calc(var(--base) + 1s) both; }
+@keyframes skyDawn { from { opacity: 0; } }
+/* 負け：冷たい闇 */
+.tale.lose .tale-sky { background: radial-gradient(circle at 50% 18%, rgba(40,50,70,.35), transparent 60%); }
+.tale-h { font-size: 12px; letter-spacing: .4em; color: var(--muted); animation: rise 1s ease calc(var(--base) - .4s) both; }
+.tale-lines { display: grid; gap: 9px; max-width: 460px; padding: 0 6px; }
+.tale-lines p { margin: 0; text-align: center; font: 700 14.5px/1.85 "Shippori Mincho B1", serif; color: #c9d6e8; animation: rise 1.3s ease calc(var(--base) + var(--k) * var(--step)) both; }
+.tale.win .tale-lines p:last-child { color: var(--flame); text-shadow: 0 0 14px rgba(76,195,255,.55); }
+.tale.lose .tale-lines p { color: #a9b6c9; }
+.tale-btn { margin-top: 10px; animation: rise 1s ease calc(var(--base) + var(--k) * var(--step)) both; }
+.tale-skip { font-size: 11px; color: #4f5d75; animation: rise .8s ease calc(var(--base) + 1s) both; }
+.tale.skip .tale-lines p, .tale.skip .tale-btn, .tale.skip .tale-h { animation-delay: 0s; animation-duration: .35s; }
+.tale.skip .tale-skip { display: none; }
+/* 夜明けの幕のあと：白い光が、ゆっくり引いていく */
+.tale.after-dawn::before { content: ""; position: fixed; inset: 0; z-index: 5; pointer-events: none; background: #f4f8fc; animation: dawnFade 2.2s ease 2.9s both; }
+@keyframes dawnFade { from { opacity: 1; } to { opacity: 0; } }
+/* ランタン：勝てば炎が大きく育ち、負ければ細くなって消える */
+.tale-lantern { width: 44px; height: 64px; margin-bottom: 8px; display: grid; place-items: center; animation: rise 1s ease calc(var(--base) - .6s) both; }
+.tale-lantern i { grid-area: 1 / 1; }
+.tl-body { width: 34px; height: 46px; border-radius: 10px 10px 14px 14px; border: 2px solid #3a5476; background: rgba(20,40,70,.5); }
+.tl-flame { width: 12px; height: 20px; margin-top: 4px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: radial-gradient(circle at 50% 72%, #fff 0 30%, #9fe0ff 55%, transparent 75%); }
+.tl-glow { width: 120px; height: 120px; border-radius: 50%; background: radial-gradient(circle, rgba(76,195,255,.35), transparent 65%); }
+.tale.win .tl-flame { animation: flm 1.8s ease-in-out infinite, flameGrow 6s ease calc(var(--base) + 1s) both; }
+.tale.win .tl-glow { animation: glowGrow 7s ease calc(var(--base) + 1s) both; }
+@keyframes flameGrow { from { transform: scale(.6); } to { transform: scale(1.3); } }
+@keyframes glowGrow { from { transform: scale(.5); opacity: .4; } to { transform: scale(2.2); opacity: 1; } }
+.tale.lose .tl-flame { animation: flameDie 5s ease-in calc(var(--base) + .5s) both; }
+.tale.lose .tl-glow { animation: glowDie 5s ease-in calc(var(--base) + .5s) both; }
+@keyframes flameDie { 0% { transform: scale(1); } 60% { transform: scale(.5, .7); opacity: .8; } 80% { transform: scale(.8, .3); } 100% { transform: scale(0); opacity: 0; } }
+@keyframes glowDie { to { transform: scale(.3); opacity: 0; } }
+
+/* ---------- 結果画面の「辿った道」 ---------- */
+.trail-h { text-align: center; margin: 6px 0 8px; }
+.trail { display: flex; align-items: stretch; justify-content: center; gap: 4px; }
+.trail-arrow { align-self: center; font-style: normal; color: #3a4a66; }
+.trail-step {
+  flex: 1 1 0; display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; text-align: center;
+  background: var(--panel); border: 1px solid var(--line);
+}
+.trail-step small { font-size: 10px; color: var(--muted); }
+.trail-step b { font: 700 13px/1.3 "Shippori Mincho B1", serif; }
+.trail-step span { font-size: 10px; color: var(--muted); }
+.trail-step em { margin-top: 3px; font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 99px; background: #1a2336; color: var(--muted); }
+.trail-step.beaten { border-color: rgba(76,195,255,.45); box-shadow: 0 0 12px rgba(76,195,255,.15); }
+.trail-step.beaten em { background: rgba(76,195,255,.18); color: var(--ao); }
+.trail-step.fell { border-color: rgba(255,107,94,.45); }
+.trail-step.fell em { background: rgba(255,107,94,.16); color: var(--danger); }
+.trail-step.fled em { background: rgba(217,178,106,.16); color: var(--oil); }
+.trail-step.unseen { opacity: .5; }
+.row-btns { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }

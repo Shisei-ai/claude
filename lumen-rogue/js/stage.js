@@ -435,7 +435,7 @@ function doAction(kind, info, fn) {
 
   if (S.dead) {
     S.done = true;
-    endRun(false);
+    endRun(false, 'stage');
     return true;
   }
   checkClear();
@@ -571,7 +571,7 @@ function timeLimitCheck() {
   S.lastCells = S.board.cells.map((c, i) => i);
   fxPush({ t: 'timeReset' });
   toast('刻喰らいが時を喰らった。盤面が最初に戻る（灯火-2）', 'warn');
-  if (runDamage(2)) { S.done = true; endRun(false); }
+  if (runDamage(2)) { S.done = true; endRun(false, 'timeReset'); }
 }
 
 /** 侵蝕が押すマス：押すと闇が増えるマスの中からランダムに選ぶ */
@@ -602,8 +602,9 @@ function checkClear() {
     syncEnergy();
   }
   S.clearing = S.wave + 1 < S.waves ? 'wave' : 'stage';
-  fxPush({ t: 'clear', mode: S.clearing });
-  sfx(S.clearing === 'wave' ? 'wave' : 'clear');
+  const bossDown = S.clearing === 'stage' && S.kind === 'boss'; // 番人の最後の幕を灯した
+  fxPush({ t: 'clear', mode: S.clearing, boss: bossDown });
+  sfx(bossDown ? 'bossBreak' : S.clearing === 'wave' ? 'wave' : 'clear');
 }
 
 /** クリア演出の後に呼ばれる */
@@ -777,7 +778,8 @@ function retreatStage() {
   const cost = S.kind === 'boss' ? BALANCE.retreatHpBoss : BALANCE.retreatHp;
   S.done = true;
   syncEnergy();
-  if (runDamage(cost, false)) { endRun(false); return; }
+  if (S.kind === 'boss') (G.run.stats.fled = G.run.stats.fled || []).push(G.run.stageData.boss);
+  if (runDamage(cost, false)) { endRun(false, 'retreat'); return; }
   G.stage = null;
   finishRoom();
 }

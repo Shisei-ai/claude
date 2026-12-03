@@ -86,6 +86,7 @@ function newRun({ charId, asc = 0, daily = false }) {
     gold: ch.gold + (isUnlocked('up_gold') ? 40 : 0),
     floor: 1,
     route: ['ash', null, null], // 進む層。2・3層目は「分かれ道」で決まる
+    routeHow: ['start', null, null], // その層へどう進んだか（'chose'＝分かれ道で選んだ／それ以外＝霧が決めた）。顛末の文に使う
     skills: [], equipped: [], nextUid: 1,
     slots: BALANCE.baseSlots, itemCap: BALANCE.itemCap,
     items: [], relics: [], curses: [],
@@ -93,7 +94,8 @@ function newRun({ charId, asc = 0, daily = false }) {
     stageData: null, reward: null, shop: null, event: null,
     seenEvents: [],
     bonusShards: 0,   // 道中で人々を助けて得た陽の欠片
-    stats: { clears: 0, elites: 0, bosses: 0, taps: 0, skills: 0, bestChain: 0 },
+    // beaten：鎮めた番人 / fled：退いて通り過ぎた番人（どちらも番人のid。顛末の文に使う）
+    stats: { clears: 0, elites: 0, bosses: 0, taps: 0, skills: 0, bestChain: 0, beaten: [], fled: [] },
   };
   ch.skills.forEach(id => gainSkill(id));
   ch.items.forEach(id => gainItem(id));
@@ -445,6 +447,7 @@ function onStageCleared(movesLeft) {
   R.stats.clears += 1;
 
   // 最後の楔の番人：この先に塔はないので、報酬は選ばせずにそのまま結末へ
+  if (kind === 'boss') (R.stats.beaten = R.stats.beaten || []).push(R.stageData.boss);
   if (kind === 'boss' && R.floor >= TOTAL_FLOORS) {
     R.stats.bosses += 1;
     R.stageData = null;
@@ -463,6 +466,8 @@ function onStageCleared(movesLeft) {
     steps.push({ title: '術を1つ覚える', options: genCardOptions(3 + extra, { skillOnly: true, rareBoost: true }) });
   } else if (kind === 'boss') {
     R.stats.bosses += 1;
+    // 撃破の幕を出す合図（画面側が一度だけ読んで消す。セーブには入れない）
+    G.bossDown = { id: R.stageData.boss, act };
     const heal = Math.ceil(R.maxHp * BALANCE.bossHealRate);
     healRun(heal);
     lines.push(`楔の番人の闇が晴れた。灯火+${heal}`);
@@ -732,6 +737,7 @@ function eventChoose(i) {
     if (!opt) return;
     if (opt.route) {
       R.route[R.event.depth - 1] = opt.route;
+      (R.routeHow = R.routeHow || [])[R.event.depth - 1] = 'chose';
       const a = ACTS[opt.route];
       R.event.result = `あなたは「${a.name}」へ続く道を選んだ。その奥で、${BOSSES[a.boss].name}が待っている。`;
     } else {
@@ -752,9 +758,23 @@ function eventChoose(i) {
 // ============================================================
 // ランの終了
 // ============================================================
-function endRun(win) {
+/**
+ * 冒険を終える。
+ *   win   : 塔の頂まで灯したか
+ *   cause : 倒れた原因（'stage'＝盤面で灯火が尽きた / 'timeReset'＝刻限 / 'retreat'＝退く途中 / 'abandon'＝自分でやめた）
+ */
+function endRun(win, cause = 'stage') {
   const R = G.run;
   const M = G.meta;
+  // どこで倒れたかを、顛末の文のために覚えておく
+  if (!win) {
+    const sd = R.stageData;
+    R.fall = {
+      floor: Math.max(1, R.floor), cause,
+      kind: sd ? sd.kind : null, name: sd ? sd.name : null, boss: sd ? sd.boss : null,
+      wave: G.stage ? G.stage.wave + 1 : null, waves: G.stage ? G.stage.waves : null,
+    };
+  }
   const cleared = win ? TOTAL_FLOORS : R.floor - 1;
   let shards = cleared + R.stats.bosses * 4 + R.stats.elites * 2 + (win ? 15 : 0);
   shards = Math.round(shards * (1 + R.asc * 0.25)) + (R.bonusShards || 0);
@@ -770,10 +790,71 @@ function endRun(win) {
   if (R.daily && M.daily.date === todayStr()) M.daily.best = Math.max(M.daily.best, cleared);
 
   G.lastRun = { win, shards, cleared, run: R };
+  G.lastRun.tale = composeTale(G.lastRun);
   R.phase = 'over';
   G.stage = null;
   saveMeta();
   clearRun();
+}
+
+// ============================================================
+// 冒険の顛末：その回の記録（辿った層・鎮めた番人・倒れた場所）から、
+// 結末の画面で1行ずつ浮かべる物語の文を組み立てる
+// ============================================================
+const KANJI_NUM = ['一', '二', '三', '四', '五'];
+
+function composeTale(L) {
+  const R = L.run;
+  const lines = [];
+  const beaten = (R.stats && R.stats.beaten) || [];
+  const fled = (R.stats && R.stats.fled) || [];
+  const how = R.routeHow || [];
+  const ch = CHARS[R.charId];
+  const lastAct = L.win ? BALANCE.acts : actOf(R.fall ? R.fall.floor : Math.max(1, R.floor));
+
+  lines.push(`${R.asc > 0 ? `夜深${R.asc}の、ひときわ深い闇の夜。` : ''}${ch.name}を宿した蒼いランタンを携え、あなたは塔へ挑んだ。`);
+
+  for (let act = 1; act <= lastAct; act++) {
+    const info = actInfo(act, R);
+    const boss = BOSSES[info.boss];
+    // 層に入ったいきさつ（分かれ道で選んだか、霧が決めたか）
+    if (act === 1) lines.push(`第一層「${info.name}」。灰の降る回廊を、ひとつずつ灯して進んだ。`);
+    else if (how[act - 1] === 'chose') lines.push(`分かれ道で、あなたは「${info.name}」へ続く道を選んだ。`);
+    else lines.push(`霧に導かれるまま、あなたは「${info.name}」へ踏み入った。`);
+
+    const inThisAct = !L.win && act === lastAct;
+    if (inThisAct) break; // 倒れた層は、あとでまとめて語る
+    if (beaten.includes(info.boss)) lines.push(`${boss.name}の「${boss.rule}」を越えて──${boss.fall}`);
+    else if (fled.includes(info.boss)) lines.push(`${boss.name}とは刃を交えきれず、楔を残したまま、その横を抜けた。`);
+  }
+
+  if (L.win) {
+    lines.push(...LORE.victory);
+    return lines;
+  }
+
+  // ---- 倒れたところ ----
+  const F = R.fall || { floor: Math.max(1, R.floor), cause: 'stage' };
+  const info = actInfo(actOf(F.floor), R);
+  const where = `「${info.name}」の${localOf(F.floor)}階`;
+  if (F.cause === 'abandon') {
+    lines.push(`${where}で、あなたは自らランタンの灯を伏せた。`);
+  } else if (F.cause === 'retreat') {
+    lines.push(`${where}。退こうとしたその背に闇が追いすがり、灯火は尽きた。`);
+  } else if (F.kind === 'boss' && F.boss) {
+    const boss = BOSSES[F.boss];
+    lines.push(`${where}。${boss.name}の「${boss.rule}」の前に、${F.waves > 1 ? `第${KANJI_NUM[F.wave - 1] || F.wave}幕で、` : ''}灯火は尽きた。`);
+    lines.push(boss.triumph);
+  } else if (F.kind === 'elite') {
+    lines.push(`${where}。強き闇「${F.name}」の盤面を灯しきれず、灯火は尽きた。`);
+  } else if (F.kind) {
+    lines.push(`${where}。闇の盤面を灯しきれず、灯火は尽きた。`);
+  } else {
+    lines.push(`${where}で、灯火は尽きた。`);
+  }
+  if (F.cause !== 'abandon') lines.push(...LORE.defeat);
+  else lines.push(LORE.defeat[1], LORE.defeat[2]);
+  return lines;
 }
 
 function buyUnlock(id) {

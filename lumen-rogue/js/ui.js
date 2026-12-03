@@ -21,7 +21,11 @@ const UI = {
   prevHp: null,        // 前回描いたときの灯火（増減の演出用）
   prevEnergy: null,    // 前回描いたときの燐（増えた点を光らせる）
   lastFloor: null,     // 前回描いたときの階（階が変わったら移行の演出）
+  tale: 'done',        // 結末の「顛末」の見せ方：'play'＝1行ずつ浮かべ中 / 'all'＝早送り / 'done'＝結果画面
+  taleAt: 0,           // 顛末を出しはじめた時刻（ms）
+  taleBase: 0.6,       // 1行目が浮かぶまでの待ち時間（秒）。直前に幕の演出があるときは長くする
 };
+const TALE_STEP = 1.1; // 顛末の1行ごとの間隔（秒）
 
 // ---------- 小道具 ----------
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -693,14 +697,69 @@ SCREENS.event = () => {
   </div>`;
 };
 
+/** 顛末：冒険の物語を1行ずつ浮かべる（タップで早送り → もう一度タップで結果へ） */
+function taleScreen(L) {
+  const lines = L.tale || [];
+  const n = lines.length;
+  const afterDawn = L.win && UI.taleBase > 1 && UI.tale === 'play';
+  return `<div class="screen tale ${L.win ? 'win' : 'lose'} ${UI.tale === 'all' ? 'skip' : ''} ${afterDawn ? 'after-dawn' : ''}" data-act="taleNext" style="--base:${UI.taleBase}s;--step:${TALE_STEP}s">
+    <div class="tale-sky"></div>
+    <div class="tale-lantern"><i class="tl-body"></i><i class="tl-flame"></i><i class="tl-glow"></i></div>
+    <small class="tale-h">── 冒険の顛末 ──</small>
+    <div class="tale-lines">${lines.map((t, k) => `<p style="--k:${k}">${esc(t)}</p>`).join('')}</div>
+    <button class="btn primary tale-btn" style="--k:${n}" data-act="taleDone">${L.win ? '夜明けを見届ける' : '結果を見る'}</button>
+    <span class="tale-skip">タップで早送り</span>
+  </div>`;
+}
+
+/** 顛末の行が浮かぶ時刻に合わせて、その行までスクロールする */
+let taleTimers = [];
+function followTale() {
+  taleTimers.forEach(clearTimeout);
+  taleTimers = [];
+  const items = [...document.querySelectorAll('.tale-lines p, .tale-btn')];
+  const passed = Date.now() - UI.taleAt;
+  items.forEach((el, k) => {
+    const at = (UI.taleBase + k * TALE_STEP) * 1000 + 300 - passed;
+    if (at < 0) return;
+    taleTimers.push(setTimeout(() => {
+      if (!el.isConnected || UI.tale !== 'play') return;
+      const r = el.getBoundingClientRect();
+      if (r.bottom > window.innerHeight - 12) window.scrollBy({ top: r.bottom - window.innerHeight + 48, behavior: 'smooth' });
+    }, at));
+  });
+}
+
+/** 結果画面の「辿った道」：層ごとに、番人を鎮めた／退いた／そこで倒れた／未踏 */
+function trailHtml(L) {
+  const R = L.run;
+  const beaten = R.stats.beaten || [];
+  const fled = R.stats.fled || [];
+  const fellAct = L.win ? 0 : actOf(R.fall ? R.fall.floor : Math.max(1, R.floor));
+  const steps = [];
+  for (let act = 1; act <= BALANCE.acts; act++) {
+    const id = routeOf(act, R);
+    let st, label, name, boss;
+    if (id) { name = ACTS[id].name; boss = BOSSES[ACTS[id].boss].name; } else { name = '？'; boss = '──'; }
+    if (id && beaten.includes(ACTS[id].boss)) { st = 'beaten'; label = '鎮めた'; }
+    else if (act === fellAct) { st = 'fell'; label = '倒れた'; }
+    else if (id && fled.includes(ACTS[id].boss)) { st = 'fled'; label = '退いた'; }
+    else { st = 'unseen'; label = '未踏'; }
+    steps.push(`<div class="trail-step ${st}"><small>第${act}層</small><b>${esc(name)}</b><span>${esc(boss)}</span><em>${label}</em></div>`);
+  }
+  return `<div class="trail">${steps.join('<i class="trail-arrow">›</i>')}</div>`;
+}
+
 SCREENS.over = () => {
   const L = G.lastRun;
   const R = L.run;
   const M = G.meta;
+  if (UI.tale !== 'done') return taleScreen(L);
   const next = UNLOCKS.filter(u => !isUnlocked(u.id) && (!u.req || isUnlocked(u.req))).sort((a, b) => a.cost - b.cost)[0];
   return `<div class="screen over ${L.win ? 'win' : 'lose'}">
     <h2 class="glow">${L.win ? '夜明けの兆し' : '灯火、尽きる'}</h2>
-    <div class="lore">${(L.win ? LORE.victory : LORE.defeat).map((t, k) => `<p style="animation-delay:${k * 0.7}s">${esc(t)}</p>`).join('')}</div>
+    <h3 class="trail-h">辿った道</h3>
+    ${trailHtml(L)}
     <p class="lead">${L.win ? 'より深い夜（夜深）に挑めるようになった。' : `${CHARS[R.charId].name}の灯は、${actInfo(actOf(Math.max(1, R.floor)), R).name} ${localOf(Math.max(1, R.floor))}階で尽きた。`}</p>
     <div class="result-grid">
       <div><small>到達</small><b>${L.cleared}</b><small>階</small></div>
@@ -724,7 +783,10 @@ SCREENS.over = () => {
       <button class="btn" data-act="go" data-to="lab">残り火の里へ</button>
       <button class="btn primary" data-act="go" data-to="chars">もう一度、塔へ</button>
     </div>
-    <button class="btn ghost small center-b" data-act="go" data-to="title">タイトルへ</button>
+    <div class="row-btns">
+      <button class="btn ghost small" data-act="taleAgain">顛末をもう一度</button>
+      <button class="btn ghost small" data-act="go" data-to="title">タイトルへ</button>
+    </div>
   </div>`;
 };
 
@@ -854,6 +916,17 @@ function render() {
       if (!(UI.screen === 'loadout' && p === 'shop')) UI.screen = p;
     } else if (p === 'map' && !['map', 'loadout', 'bag', 'relics', 'title'].includes(UI.screen)) UI.screen = 'map';
   }
+  // 冒険が終わった瞬間：直前の盤面を使って、倒れる／夜明けの演出を出し、顛末を始める
+  if (UI.screen === 'over' && app.dataset.screen !== 'over' && G.lastRun) {
+    const board = app.dataset.screen === 'stage' ? app.querySelector('.board') : null;
+    UI.tale = 'play';
+    UI.taleAt = Date.now();
+    UI.taleBase = 0.6;
+    if (board && !FX.reduce) {
+      if (G.lastRun.win) FX.dawn(board); else FX.fall(board);
+      UI.taleBase = 3.0;
+    }
+  }
   const fn = SCREENS[UI.screen] || SCREENS.title;
   app.innerHTML = fn();
   // 画面が切り替わったときだけフェードインさせる（タップのたびにちらつかないように）
@@ -874,6 +947,14 @@ function render() {
     UI.lastFloor = G.run.floor;
   }
   FX.afterRender();
+  // 顛末：行が浮かぶたびに、その行が画面に入るようにスクロールする（小さい画面向け）
+  if (UI.screen === 'over' && UI.tale === 'play') followTale();
+  // 番人を鎮めた直後（報酬画面に移ったところ）で、撃破の幕を出す
+  if (G.bossDown && UI.screen === 'reward') {
+    const b = G.bossDown;
+    G.bossDown = null;
+    FX.bossDown(b.id, b.act);
+  }
 
   // クリア演出のあと、自動で次へ進む
   if (UI.screen === 'stage' && G.stage && G.stage.clearing && !clearTimer) {
@@ -883,7 +964,7 @@ function render() {
       continueAfterClear();
       render();
       window.scrollTo(0, 0);
-    }, G.stage.clearing === 'wave' ? 900 : G.stage.kind === 'boss' && G.run.floor >= TOTAL_FLOORS ? 2200 : 1300);
+    }, G.stage.clearing === 'wave' ? 900 : G.stage.kind === 'boss' ? (G.run.floor >= TOTAL_FLOORS ? 2200 : 1700) : 1300);
   }
 }
 
@@ -907,6 +988,16 @@ const ACTIONS = {
     if (d.to === 'title' && G.run) { G.stage = null; saveRun(); G.run = null; }
     go(d.to);
   },
+  // 顛末：1回目のタップで残りの行を一度に出し、全部出ていたら結果画面へ
+  taleNext: () => {
+    const L = G.lastRun;
+    const total = (UI.taleBase + (L.tale.length + 1) * TALE_STEP) * 1000;
+    if (UI.tale === 'play' && Date.now() - UI.taleAt < total) UI.tale = 'all';
+    else UI.tale = 'done';
+    render();
+  },
+  taleDone: () => { UI.tale = 'done'; render(); window.scrollTo(0, 0); },
+  taleAgain: () => { UI.tale = 'play'; UI.taleAt = Date.now(); UI.taleBase = 0.6; render(); window.scrollTo(0, 0); },
   sound: () => { G.meta.settings.sound = !G.meta.settings.sound; saveMeta(); render(); },
   continue: () => {
     const saved = loadRun();
@@ -953,7 +1044,7 @@ const ACTIONS = {
   },
   abandon: () => openModal({
     title: '灯を手放す', body: '<p>この冒険を終了します。陽の欠片は到達階に応じて持ち帰れます。</p>',
-    buttons: [{ label: 'やめる' }, { label: '終了する', primary: true, fn: () => { endRun(false); go('over'); } }],
+    buttons: [{ label: 'やめる' }, { label: '終了する', primary: true, fn: () => { endRun(false, 'abandon'); go('over'); } }],
   }),
 
   // ---- ステージ ----

@@ -162,6 +162,21 @@ const FX = (() => {
       } else if (e.t === 'clear') {
         // 全灯：盤面全体から火の粉が昇り、中心から大きな光の輪が広がる
         const bc = centerOf('.board');
+        if (bc && e.boss) {
+          // 番人を鎮めた：紫の闇が砕けて散り、盤面がひときわ強く輝く
+          ring(bc.x, bc.y, '#9d6bff', bc.r.width * 1.1, 700);
+          setTimeout(() => ring(bc.x, bc.y, '#ffffff', bc.r.width * 1.8, 1100), 250);
+          shake('.board', 'fx-tremble');
+          const bd = document.querySelector('.board');
+          if (bd) bd.classList.add('boss-break');
+          for (let k = 0; k < 14; k++) {
+            const a = (k / 14) * Math.PI * 2;
+            spawn('fx-shard', bc.x, bc.y, {
+              '--dx': Math.cos(a) * rnd(90, 170) + 'px', '--dy': Math.sin(a) * rnd(90, 170) + 'px',
+              '--r': rnd(-200, 200).toFixed(0) + 'deg', '--delay': rnd(0, 120).toFixed(0) + 'ms',
+            }, 1100);
+          }
+        }
         if (bc) {
           ring(bc.x, bc.y, '#bfeaff', bc.r.width * 1.3, 900);
           const cells = b.cells.map((c, i) => i).filter(i => !b.cells[i].wall);
@@ -195,6 +210,7 @@ const FX = (() => {
     };
     if (tapToSkip) v.addEventListener('click', close);
     setTimeout(close, life);
+    return v;
   }
 
   /** 次の階へ：古い階数が上へ抜け、新しい階数が下から昇ってくる */
@@ -225,8 +241,65 @@ const FX = (() => {
     sfx('act');
   }
 
+  // ---------- 番人の撃破・冒険の結末 ----------
+  /** 直前の盤面の写しを、幕の上の同じ位置に置く（画面が切り替わっても、盤面が続いて見える） */
+  function boardGhost(v, boardEl) {
+    const r = boardEl.getBoundingClientRect();
+    const g = boardEl.cloneNode(true);
+    g.classList.add('ghost-board');
+    Object.assign(g.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: 0 });
+    g.querySelectorAll('[data-act]').forEach(c => c.removeAttribute('data-act'));
+    v.prepend(g);
+    return g;
+  }
+
+  /** 番人を鎮めた：番人の名が砕け、「鎮」の印が押され、楔がひとつ解ける */
+  function bossDown(id, act) {
+    const B = BOSSES[id];
+    const v = veil('boss-veil', `
+      <div class="bd-in">
+        <i class="bd-light"></i>
+        <small>第${KANJI[act - 1]}層の楔</small>
+        <div class="bd-name"><b>${B.name}</b><em class="bd-seal">鎮</em></div>
+        <p class="bd-fall">${B.fall}</p>
+        <span class="bd-sub">楔が、ひとつ解けた</span>
+        <span class="av-skip">タップで進む</span>
+      </div>`, 4200, true);
+    if (!reduce && v) {
+      for (let k = 0; k < 10; k++) {
+        const s = document.createElement('i');
+        s.className = 'bd-shard';
+        s.style.setProperty('--dx', rnd(-150, 150).toFixed(0) + 'px');
+        s.style.setProperty('--dy', rnd(-120, 80).toFixed(0) + 'px');
+        s.style.setProperty('--r', rnd(-260, 260).toFixed(0) + 'deg');
+        s.style.setProperty('--delay', (1100 + rnd(0, 150)).toFixed(0) + 'ms');
+        v.querySelector('.bd-name').appendChild(s);
+      }
+    }
+    sfx('bossDown');
+  }
+
+  /** 灯火が尽きた：盤面の灯がひとつずつ消え、画面が闇に沈む */
+  function fall(boardEl) {
+    const v = veil('fall-veil', `<div class="fl-in"><i class="fl-ember"></i><b>灯火、尽きる</b></div>`, 3000, true);
+    const g = boardGhost(v, boardEl);
+    g.querySelectorAll('.cell').forEach(c => c.style.setProperty('--fd', Math.round(rnd(0, 1300)) + 'ms'));
+    sfx('fall');
+  }
+
+  /** 塔の頂を灯した：盤面から光があふれ、画面が白く染まる */
+  function dawn(boardEl) {
+    const v = veil('dawn-veil', `<i class="dw-light"></i><div class="dw-in"><small>楔の頂</small><b>蒼い灯が、ともる</b></div>`, 3200, true);
+    const g = boardGhost(v, boardEl);
+    g.querySelectorAll('.cell').forEach(c => c.style.setProperty('--fd', Math.round(rnd(0, 500)) + 'ms'));
+    sfx('dawn');
+  }
+
   return {
     reduce,
+    bossDown,
+    fall,
+    dawn,
     delayOf,
     /** 階が変わったときに呼ぶ。層の始まりなら大きな演出、それ以外は小さな演出 */
     floorChange(floor) {

@@ -265,6 +265,63 @@ check('分かれ道を選ばなければ霧が道を決める', bt.fogPick);
 check('分かれ道の扉が出現する', bt.branchSeen > 3 && bt.branchSeen < 60, String(bt.branchSeen));
 console.log(`  番人の理・分かれ道を検証（分かれ道の扉：60回中${bt.branchSeen}回）`);
 
+// ---------- 1.8 撃破の記録と、冒険の顛末 ----------
+run(`
+  var taleT = {};
+  {
+    // 番人（灯籠守）を鎮める → 記録と撃破の幕の合図
+    const S = bossStage(['ash','mirror','night'], 1);
+    G.run.stageData.kind = 'boss';
+    onStageCleared(0);
+    taleT.beatenRec = G.run.stats.beaten.includes('keeper') && G.bossDown && G.bossDown.id === 'keeper';
+    G.bossDown = null;
+  }
+  {
+    // 踏破：辿った層と、鎮めた番人それぞれの一文が入る
+    newRun({ charId: 'miko', asc: 0 });
+    G.run.route = ['ash', 'clock', 'sun'];
+    G.run.routeHow = ['start', 'chose', null];
+    G.run.stats.beaten = ['keeper', 'devourer', 'blacksun'];
+    endRun(true);
+    const t = G.lastRun.tale.join('\\n');
+    taleT.win = t.includes('刻の書庫') && t.includes('選んだ') && t.includes('霧に導かれる') && t.includes(BOSSES.devourer.fall) && t.includes(BOSSES.blacksun.fall) && G.lastRun.tale[G.lastRun.tale.length - 1] === LORE.victory[LORE.victory.length - 1];
+  }
+  {
+    // 番人の前で倒れる：どこで・どの番人に・何幕目で、が入る
+    const S = bossStage(['ash','mirror','night'], 2);
+    G.run.stats.beaten = ['keeper'];
+    endRun(false, 'stage');
+    const t = G.lastRun.tale.join('\\n');
+    taleT.loseBoss = t.includes(BOSSES.keeper.fall) && t.includes('双鏡の魔女') && t.includes('第一幕') && t.includes(BOSSES.twin.triumph) && !G.lastRun.win;
+  }
+  {
+    // 番人から退いた → 顛末に「横を抜けた」、そのあと道中で倒れる
+    const S = bossStage(['ash','mirror','night'], 1);
+    G.run.hp = 10;
+    retreatStage();
+    const fled = G.run.stats.fled.includes('keeper');
+    G.run.floor = BALANCE.floorsPerAct + 2;
+    G.run.stageData = { kind: 'battle', name: '闇の部屋', boss: null };
+    endRun(false, 'stage');
+    const t = G.lastRun.tale.join('\\n');
+    taleT.fled = fled && t.includes('横を抜けた') && t.includes('2階') && t.includes('闇の盤面を灯しきれず');
+  }
+  {
+    // 自分でやめた
+    newRun({ charId: 'miko', asc: 0 });
+    G.run.floor = 2;
+    endRun(false, 'abandon');
+    taleT.abandon = G.lastRun.tale.join('').includes('自らランタンの灯を伏せた');
+  }
+`);
+const tt = run('taleT');
+check('番人を鎮めると記録され、撃破の幕の合図が立つ', tt.beatenRec);
+check('顛末（踏破）：辿った層・選び方・番人ごとの一文', tt.win);
+check('顛末（番人の前で倒れる）', tt.loseBoss);
+check('顛末（番人から退いたあと道中で倒れる）', tt.fled);
+check('顛末（自分でやめた）', tt.abandon);
+console.log('  冒険の顛末の文を検証');
+
 // ---------- 2. ボットに冒険させる ----------
 console.log('2. ボットによる通しプレイ');
 run(`

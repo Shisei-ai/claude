@@ -78,6 +78,26 @@ function sfx(kind, arg) {
         tone(PENTA[1], 0.18, 'sine', 0.05);
         tone(PENTA[3], 0.28, 'sine', 0.05, 0.12);
         break;
+      case 'bossBreak': // 番人の最後の盤面を灯した：低い衝撃と、ひび割れるような高音
+        tone(90, 0.7, 'sawtooth', 0.07, 0, 40);
+        [7, 5, 4, 2, 0].forEach((k, j) => tone(PENTA[k] * 2, 0.08, 'square', 0.025, 0.05 + j * 0.04));
+        [0, 2, 4, 5, 7].forEach((k, j) => tone(PENTA[k], 0.4, 'triangle', 0.06, 0.3 + j * 0.08));
+        break;
+      case 'bossDown': // 撃破の幕：重い鐘のような響き
+        tone(110, 1.6, 'sine', 0.08, 0, 82);
+        tone(220, 1.2, 'triangle', 0.04, 0.02);
+        [4, 2, 0].forEach((k, j) => tone(PENTA[k], 0.8, 'sine', 0.045, 0.6 + j * 0.22));
+        break;
+      case 'fall': // 倒れる：灯が細くなっていくように、音が下がって消える
+        tone(PENTA[4], 0.6, 'triangle', 0.06, 0, PENTA[0]);
+        [3, 1, 0].forEach((k, j) => tone(PENTA[k] / 2, 0.7, 'sine', 0.05, 0.4 + j * 0.35));
+        tone(98, 1.8, 'sine', 0.06, 1.2, 55);
+        break;
+      case 'dawn': // 夜明け：低い響きから、高く明るい和音が開いていく
+        tone(130, 2.2, 'sine', 0.06, 0, 196);
+        [0, 2, 4, 5, 7].forEach((k, j) => tone(PENTA[k], 1.4, 'triangle', 0.05, 0.4 + j * 0.2));
+        tone(PENTA[7] * 2, 1.6, 'sine', 0.03, 1.5);
+        break;
       case 'act': // 新しい層へ：低い響きの上に、ゆっくり開く和音
         tone(130, 1.2, 'sine', 0.07, 0, 98);
         [0, 2, 4, 7].forEach((k, j) => tone(PENTA[k], 0.9, 'triangle', 0.045, 0.25 + j * 0.18));
