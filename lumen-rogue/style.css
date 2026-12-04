@@ -1007,3 +1007,10 @@ h1 small { display: block; font: 700 12px/1 "Zen Kaku Gothic New", sans-serif; c
 .trail-step.fled em { background: rgba(217,178,106,.16); color: var(--oil); }
 .trail-step.unseen { opacity: .5; }
 .row-btns { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+
+/* ---------- 音の設定 ---------- */
+.sound-row .btn { font-size: 13px; }
+.vol-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; }
+.vol-row > span { font-weight: 700; white-space: nowrap; }
+.vol-btns { display: flex; gap: 6px; }
+.vol-btns .btn { min-width: 44px; padding-left: 10px; padding-right: 10px; }

@@ -24,7 +24,7 @@ function defaultMeta() {
     bestChain: 0,
     discovered: { skills: [], relics: [], combos: [] },
     daily: { date: '', best: 0, tries: 0 },
-    settings: { sound: true, vibrate: true },
+    settings: { bgm: 2, se: 2, vibrate: true }, // bgm/se：音量の段階（0切 1小 2中 3大）
     seenHowto: false,
     seenPrologue: false,
   };
@@ -39,6 +39,9 @@ function loadMeta() {
       Object.assign(m, saved);
       m.discovered = Object.assign(defaultMeta().discovered, saved.discovered || {});
       m.settings = Object.assign(defaultMeta().settings, saved.settings || {});
+      // 以前の「音 オン/オフ」だけの設定からの引き継ぎ
+      if (saved.settings && saved.settings.sound === false && saved.settings.se == null) { m.settings.se = 0; m.settings.bgm = 0; }
+      delete m.settings.sound;
       m.daily = Object.assign(defaultMeta().daily, saved.daily || {});
     }
   } catch (e) { /* 保存できない環境でも遊べるようにする */ }

@@ -21,9 +21,13 @@ let ACT = null; // 今まさに処理中の行動の記録（何マス灯った�
  * 「何が起きたか」だけを G.stage.fx に記録し、描画側（ui.js / fx.js）が読んで演出にする。
  * テストなど画面がない環境ではたまる一方なので、古いものから捨てる。
  */
+// 盤面の出来事のうち、専用の効果音があるもの（演出をオフにしていても音は鳴らす）
+const EVENT_SFX = { energy: 'energy', erosion: 'erosion', pulse: 'pulse', core: 'core', timeReset: 'timeReset', devour: 'devour' };
+
 function fxPush(e) {
   const S = G.stage;
   if (!S) return;
+  if (EVENT_SFX[e.t]) sfx(EVENT_SFX[e.t]);
   if (!S.fx) S.fx = [];
   S.fx.push(e);
   if (S.fx.length > 30) S.fx.shift();
@@ -631,6 +635,7 @@ function tapCell(i) {
   const c = S.board.cells[i];
   if (c.wall) return false;
   if (c.lock) { toast('錠のかかったマスはタップできない', 'warn'); return false; }
+  const darkB = darkCount(S.board);
 
   const ok = doAction('tap', { origin: i }, () => {
     let overtime = false;
@@ -673,7 +678,8 @@ function tapCell(i) {
     if (S.hints.includes(i)) S.hints = S.hints.filter(h => h !== i);
     else S.hints = [];
   });
-  if (ok) sfx('tap', darkCount(S.board));
+  // タップ音：灯しきりに近いほど高く、闇を増やしてしまったら低くこもった音
+  if (ok) sfx('tap', { dark: darkCount(S.board), total: S.board.cells.filter(x => !x.wall).length, worse: darkCount(S.board) > darkB });
   if (ok) timeLimitCheck();
   return ok;
 }

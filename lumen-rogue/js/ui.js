@@ -148,7 +148,10 @@ SCREENS.title = () => {
         <button class="btn ghost" data-act="go" data-to="howto">遊び方</button>
         <button class="btn ghost" data-act="go" data-to="prologue">はじまり</button>
       </div>
-      <button class="btn ghost small" data-act="sound">音 ${M.settings.sound ? 'オン' : 'オフ'}</button>
+      <div class="row2 sound-row">
+        <button class="btn ghost small" data-act="vol" data-k="bgm">音楽 ${VOL_NAMES[M.settings.bgm]}</button>
+        <button class="btn ghost small" data-act="vol" data-k="se">効果音 ${VOL_NAMES[M.settings.se]}</button>
+      </div>
     </div>
     <p class="stats">挑戦 ${M.runs}回 ・ 踏破 ${M.wins}回 ・ 最高到達 ${M.bestFloor}階 ・ 最大連灯 ${M.bestChain}</p>
   </div>`;
@@ -341,6 +344,7 @@ SCREENS.map = () => {
     </div>
     <div class="bottom-btns">
       <button class="btn ghost small" data-act="go" data-to="title">中断する</button>
+      <button class="btn ghost small" data-act="soundMenu">音の設定</button>
       <button class="btn ghost small" data-act="abandon">灯を手放す</button>
     </div>
   </div>`;
@@ -927,6 +931,9 @@ function render() {
       UI.taleBase = 3.0;
     }
   }
+  // 場面に合わせて曲を変える（結末は、倒れる／夜明けの演出が終わるころに始める）
+  const [song, lv] = sceneMusic();
+  BGM.set(song, lv, UI.screen === 'over' && app.dataset.screen !== 'over' && UI.taleBase > 1 ? { delay: 2.4, fadeOut: 0.8, fadeIn: 2.5 } : {});
   const fn = SCREENS[UI.screen] || SCREENS.title;
   app.innerHTML = fn();
   // 画面が切り替わったときだけフェードインさせる（タップのたびにちらつかないように）
@@ -998,7 +1005,17 @@ const ACTIONS = {
   },
   taleDone: () => { UI.tale = 'done'; render(); window.scrollTo(0, 0); },
   taleAgain: () => { UI.tale = 'play'; UI.taleAt = Date.now(); UI.taleBase = 0.6; render(); window.scrollTo(0, 0); },
-  sound: () => { G.meta.settings.sound = !G.meta.settings.sound; saveMeta(); render(); },
+  // 音量：タップするたびに 切→小→中→大→切… と切り替える（data-l があればその段階にする）
+  vol: d => {
+    const st = G.meta.settings;
+    st[d.k] = d.l != null ? Number(d.l) : (st[d.k] + 1) % VOL_LEVELS.length;
+    saveMeta();
+    unlockAudio();
+    BGM.refresh();
+    if (d.k === 'se') sfx('pick');
+    if (UI.modal && UI.modal.sound) soundMenu(); else render();
+  },
+  soundMenu: () => soundMenu(),
   continue: () => {
     const saved = loadRun();
     if (!saved) return;
@@ -1102,7 +1119,7 @@ const ACTIONS = {
   },
   reset: () => openModal({
     title: '盤面リセット', body: '<p>盤面を最初の状態に戻します。<b>使った手数と燐は戻りません。</b></p>',
-    buttons: [{ label: 'やめる' }, { label: 'リセット', primary: true, fn: () => { resetBoard(); UI.sel = null; render(); } }],
+    buttons: [{ label: 'やめる' }, { label: 'リセット', primary: true, fn: () => { resetBoard(); sfx('rewind'); UI.sel = null; render(); } }],
   }),
   retreat: () => {
     const cost = G.stage.kind === 'boss' ? BALANCE.retreatHpBoss : BALANCE.retreatHp;
@@ -1167,11 +1184,62 @@ const ACTIONS = {
   },
 };
 
+// ボタンごとの効果音（書いていないボタンは、ごく小さな「カチッ」）
+const ACT_SFX = {
+  room: 'select', startRun: 'select', continue: 'select', daily: 'select',
+  pick: 'pick', restHeal: 'heal', pickChar: 'pick',
+  eventOpt: () => (G.run && G.run.event && G.run.event.id === 'branch' ? 'branch' : 'pick'),
+};
+// 自分で音を鳴らすボタン・音のいらない操作
+const NO_UI_SFX = new Set(['cell', 'skill', 'unequip', 'buy', 'restUpgrade', 'unlock', 'vol', 'taleNext', 'modalClose', 'fireSel']);
+
 function bindUI() {
+  // スマホは「画面に触れた瞬間」でないと音を出せないので、最初に触れたときに音の準備をする
+  const unlock = () => unlockAudio();
+  document.addEventListener('pointerdown', unlock);
+  document.addEventListener('keydown', unlock);
   document.addEventListener('click', e => {
+    unlockAudio();
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled) return;
-    const fn = ACTIONS[el.dataset.act];
+    const act = el.dataset.act;
+    const fn = ACTIONS[act];
+    if (!NO_UI_SFX.has(act)) {
+      const s = ACT_SFX[act];
+      sfx(typeof s === 'function' ? s() : s || 'ui');
+    }
     if (fn) fn(el.dataset, el);
   });
+}
+
+/** 音の設定（冒険の途中でも変えられるように、地図画面から開く） */
+function soundMenu() {
+  const st = G.meta.settings;
+  const row = (k, label) => `<div class="vol-row"><span>${label}</span><div class="vol-btns">${VOL_NAMES.map((n, l) =>
+    `<button class="btn small ${st[k] === l ? 'primary' : 'ghost'}" data-act="vol" data-k="${k}" data-l="${l}">${n}</button>`).join('')}</div></div>`;
+  openModal({
+    sound: true,
+    title: '音の設定',
+    body: `${row('bgm', '音楽')}${row('se', '効果音')}<p class="note">音楽は場面ごとに変わります。盤面に入ると、層の曲に太鼓や低音が加わります。</p>`,
+    buttons: [{ label: '閉じる', primary: true }],
+  });
+}
+
+/** 今の場面に合う曲を選ぶ。[曲の名前, 強さ] */
+function sceneMusic() {
+  const s = UI.screen;
+  if (s === 'over' && G.lastRun) return [G.lastRun.win ? 'dawn' : 'requiem', 0];
+  if (['chars', 'lab', 'codex'].includes(s)) return ['village', 0];
+  if (!G.run || ['title', 'prologue', 'howto'].includes(s)) return ['title', 0];
+  const R = G.run;
+  const route = routeOf(actOf(Math.max(1, R.floor)), R) || 'ash';
+  if (s === 'stage' && G.stage) {
+    if (G.stage.kind === 'boss' && R.stageData && R.stageData.boss) return ['boss_' + R.stageData.boss, G.stage.moves === 0 ? 3 : 1];
+    const lv = G.stage.moves === 0 && G.stage.mods.stopwatch === 0 ? 3 : G.stage.kind === 'elite' ? 2 : 1;
+    return [route, lv];
+  }
+  if (s === 'shop') return ['shop', 0];
+  if (s === 'rest') return ['rest', 0];
+  if (s === 'event') return ['event', R.event && R.event.id === 'branch' ? 1 : 0];
+  return [route, 0];
 }
