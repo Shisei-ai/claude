@@ -611,7 +611,7 @@ SCREENS.reward = () => {
   const step = rw.steps[rw.step];
   const opts = step ? step.options.map((o, i) => {
     const full = o.kind === 'item' && R.items.length >= R.itemCap;
-    return `<button class="pick" data-act="pick" data-i="${i}" ${full ? 'disabled' : ''}>${optionCard(o)}${full ? '<span class="stock-tag">持ちきれない</span>' : ''}</button>`;
+    return `<button class="pick" data-act="pick" data-i="${i}">${optionCard(o)}${full ? '<span class="stock-tag">持ち物と入れ替え</span>' : ''}</button>`;
   }).join('') : '';
   return `<div class="screen reward">
     ${topBar()}
@@ -900,6 +900,44 @@ function miniDemo() {
 // モーダル（確認ダイアログ）
 // ============================================================
 function openModal(m) { UI.modal = m; renderModal(); }
+
+/**
+ * 道具を持ちきれないとき：どれを手放して入れ替えるかを選ぶ。
+ *   newId  : 新しく手に入れる道具
+ *   onSwap : 手放す道具の番号を受け取る（その番号の場所に新しい道具が入る）
+ *   note   : 買い物なら値段など、補足
+ * 「その場で使える道具」（灯油の小瓶）は、手放す代わりに使って空けることもできる
+ */
+function itemSwapModal(newId, onSwap, note = '', { onCancel = null, sticky = false } = {}) {
+  const R = G.run;
+  const it = ITEMS[newId];
+  const held = R.items.map(id => `<li><b>${ITEMS[id].name}</b><small>${esc(ITEMS[id].desc)}</small></li>`).join('');
+  const buttons = [];
+  R.items.forEach((id, i) => {
+    if (ITEMS[id].anywhere) buttons.push({ label: `${ITEMS[id].name}をここで使う`, fn: () => { healRun(3); toast('灯火+3', 'good'); onSwap(i); } });
+    buttons.push({ label: `${ITEMS[id].name}を手放す`, fn: () => onSwap(i) });
+  });
+  buttons.push({ label: `${it.name}をあきらめる`, fn: () => onCancel && onCancel() });
+  openModal({
+    cls: 'swap',
+    title: `持ち物がいっぱい（${R.items.length}/${R.itemCap}）`,
+    body: `<div class="swap-new"><small>新しい道具${note ? `・${esc(note)}` : ''}</small><b>${it.name}</b><p>${esc(it.desc)}</p></div>
+      <p class="swap-q">入れ替えるなら、手放す道具を選ぶ</p><ul class="swap-held">${held}</ul>`,
+    buttons,
+    // 囁きの部屋などで手に入れた道具は、背景を押して閉じても、もう一度尋ねる
+    onClose: sticky ? () => showPendingItems() : null,
+  });
+}
+
+/** 判断待ちの道具（持ちきれなかった分）があれば、入れ替えを尋ねる */
+function showPendingItems() {
+  const R = G.run;
+  if (!R || !R.pendingItems || !R.pendingItems.length || UI.modal) return;
+  itemSwapModal(R.pendingItems[0], k => { resolvePendingItem(k); sfx('buy'); render(); }, '持ちきれない', {
+    onCancel: () => { resolvePendingItem(null); render(); },
+    sticky: true,
+  });
+}
 function closeModal() { UI.modal = null; renderModal(); }
 
 function renderModal() {
@@ -909,7 +947,7 @@ function renderModal() {
   const m = UI.modal;
   box.className = 'show';
   box.innerHTML = `<div class="modal-bg" data-act="modalClose"></div>
-    <div class="modal-card" role="dialog" aria-modal="true">
+    <div class="modal-card ${m.cls || ''}" role="dialog" aria-modal="true">
       <h3>${esc(m.title)}</h3>
       <div class="modal-body">${m.body}</div>
       <div class="modal-btns">${m.buttons.map((b, i) => `<button class="btn ${b.primary ? 'primary' : 'ghost'}" data-act="modalBtn" data-i="${i}">${esc(b.label)}</button>`).join('')}</div>
@@ -954,6 +992,8 @@ function render() {
   if (app.dataset.screen !== UI.screen) app.firstElementChild?.classList.add('enter');
   app.dataset.screen = UI.screen;
   renderModal();
+  // 持ちきれなかった道具があれば、入れ替えるかどうかを尋ねる（パズル中は邪魔しない）
+  if (G.run && G.run.pendingItems && G.run.pendingItems.length && UI.screen !== 'stage' && UI.screen !== 'over') showPendingItems();
 
   // 灯火が減った／増えたら、画面の縁を色づける
   if (G.run && G.run.phase !== 'over') {
@@ -1145,15 +1185,24 @@ const ACTIONS = {
 
   // ---- 報酬・店・休憩・イベント ----
   pick: d => {
-    if (pickReward(Number(d.i)) === false) toast('持ちきれない', 'warn');
-    sfx('buy');
-    render();
-    window.scrollTo(0, 0);
+    const i = Number(d.i);
+    const done = () => { sfx('buy'); render(); window.scrollTo(0, 0); };
+    if (pickReward(i) === false) {
+      const opt = G.run.reward.steps[G.run.reward.step].options[i];
+      itemSwapModal(opt.id, k => { pickReward(i, k); done(); });
+      return;
+    }
+    done();
   },
   skipPick: () => { skipReward(); render(); window.scrollTo(0, 0); },
   rewardDone: () => { finishRoom(); render(); window.scrollTo(0, 0); },
   buy: d => {
     const err = shopBuy(d.kind, Number(d.i));
+    if (err === 'アイテムがいっぱい') {
+      const e = G.run.shop.items[Number(d.i)];
+      itemSwapModal(e.id, k => { shopBuy('item', Number(d.i), k); UI.shopMsg = ''; sfx('buy'); render(); }, `油${e.price}で買う`);
+      return;
+    }
     UI.shopMsg = err || '';
     if (!err) sfx('buy');
     render();
@@ -1196,7 +1245,7 @@ const ACTIONS = {
   },
 
   // ---- モーダル ----
-  modalClose: () => closeModal(),
+  modalClose: () => { const m = UI.modal; closeModal(); if (m && m.onClose) m.onClose(); },
   modalBtn: d => {
     const b = UI.modal && UI.modal.buttons[Number(d.i)];
     closeModal();

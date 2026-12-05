@@ -342,6 +342,43 @@ check('遺物「蔵の合鍵」：次の店から3回', sh.key === 3);
 check('油売り：残り回数はセーブ・読み込みで保たれる', sh.resumed === 2);
 console.log('  油売りの「他の棚を見る」を検証');
 
+// ---------- 1.77b 持ちきれない道具の入れ替え ----------
+run(`
+  var swT = {};
+  newRun({ charId: 'apprentice', asc: 0 });
+  const R = G.run;
+  R.items = ['bomb', 'sand', 'potion']; R.itemCap = 3; R.gold = 500;
+  // 報酬：入れ替えを選ばなければ受け取れない。選べば、その場所に入る
+  R.reward = { title: 't', lines: [], step: 0, steps: [{ title: 't', options: [{ kind: 'item', id: 'salt' }] }, { title: 't2', options: [{ kind: 'item', id: 'charm' }] }] };
+  R.phase = 'reward';
+  swT.rewardBlocked = pickReward(0) === false && R.reward.step === 0;
+  swT.rewardSwap = pickReward(0, 1) === true && JSON.stringify(R.items) === '["bomb","salt","potion"]' && R.reward.step === 1;
+  // 店：油を払って入れ替える
+  genShop();
+  R.shop.items[0] = { id: 'elixir', price: 40, sold: false };
+  const g = R.gold;
+  swT.shopBlocked = shopBuy('item', 0) === 'アイテムがいっぱい' && R.gold === g;
+  swT.shopSwap = shopBuy('item', 0, 0) === null && R.gold === g - 40 && R.items[0] === 'elixir' && R.items.length === 3 && R.shop.items[0].sold;
+  // 囁きの部屋：持ちきれない分は判断待ちになり、入れ替え・あきらめを選べる
+  queueItem('scroll'); queueItem('bomb');
+  resolvePendingItem(2);
+  swT.pendingSwap = R.items[2] === 'scroll' && R.pendingItems.length === 1;
+  resolvePendingItem(null);
+  swT.pendingGiveUp = R.pendingItems.length === 0 && R.items.length === 3 && !R.items.includes('bomb');
+  // 判断待ちはセーブに残る
+  queueItem('charm'); saveRun();
+  swT.pendingSaved = JSON.stringify(loadRun().pendingItems) === '["charm"]';
+`);
+const sw = run('swT');
+check('道具の入れ替え：報酬は、入れ替えを選ぶまで受け取れない', sw.rewardBlocked);
+check('道具の入れ替え：報酬で選んだ道具の場所に入る', sw.rewardSwap);
+check('道具の入れ替え：店では入れ替えを選ぶまで油を払わない', sw.shopBlocked);
+check('道具の入れ替え：店で油を払って入れ替える', sw.shopSwap);
+check('道具の入れ替え：持ちきれない分は判断待ちになり、入れ替えられる', sw.pendingSwap);
+check('道具の入れ替え：判断待ちをあきらめられる', sw.pendingGiveUp);
+check('道具の入れ替え：判断待ちはセーブに残る', sw.pendingSaved);
+console.log('  持ちきれない道具の入れ替えを検証');
+
 // ---------- 1.78 新しい術とコンボ ----------
 run(`
   var skT = {};

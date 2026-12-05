@@ -564,6 +564,31 @@ function gainRelic(id) {
   if (RELICS[id].onGain) RELICS[id].onGain(R);
 }
 
+/**
+ * 持ちきれないとき：index の道具を手放して、代わりに id を持つ。
+ * 手放した道具は戻らない（入れ替えはプレイヤーが選んだときだけ行う）
+ */
+function swapItem(index, id) {
+  const R = G.run;
+  if (!ITEMS[id] || index < 0 || index >= R.items.length) return false;
+  R.items[index] = id;
+  saveRun();
+  return true;
+}
+
+/** 持ちきれなかった道具を「入れ替えるかどうか」の判断待ちとして預ける（囁きの部屋など） */
+function queueItem(id) {
+  (G.run.pendingItems = G.run.pendingItems || []).push(id);
+}
+
+/** 判断待ちの道具を1つ片付ける。swapIndex が null ならあきらめる */
+function resolvePendingItem(swapIndex) {
+  const R = G.run;
+  const id = (R.pendingItems || []).shift();
+  if (id && swapIndex != null) swapItem(swapIndex, id);
+  saveRun();
+}
+
 /** アイテムを得る。持ちきれなければ false */
 function gainItem(id) {
   const R = G.run;
@@ -600,14 +625,20 @@ function unequip(uid) {
   R.equipped = R.equipped.filter(u => u !== uid);
 }
 
-function pickReward(i) {
+/**
+ * 報酬を選ぶ。道具を持ちきれないときは false を返す（画面側が入れ替えを尋ねる）。
+ * swapIndex を渡すと、その道具を手放して入れ替える
+ */
+function pickReward(i, swapIndex = null) {
   const R = G.run;
   const step = R.reward.steps[R.reward.step];
   const opt = step && step.options[i];
   if (!opt) return;
+  if (opt.kind === 'item' && R.items.length >= R.itemCap) {
+    if (swapIndex == null || !swapItem(swapIndex, opt.id)) return false;
+  } else if (opt.kind === 'item') gainItem(opt.id);
   if (opt.kind === 'skill') gainSkill(opt.id);
   if (opt.kind === 'relic') gainRelic(opt.id);
-  if (opt.kind === 'item' && !gainItem(opt.id)) return false;
   advanceReward();
   return true;
 }
@@ -686,8 +717,8 @@ function shopReroll() {
   return null;
 }
 
-/** 買い物。結果メッセージを返す */
-function shopBuy(kind, index) {
+/** 買い物。結果メッセージを返す。道具を持ちきれないときは swapIndex の道具と入れ替える */
+function shopBuy(kind, index, swapIndex = null) {
   const R = G.run;
   const S = R.shop;
   let entry;
@@ -698,13 +729,14 @@ function shopBuy(kind, index) {
   if (kind === 'cleanse') entry = { price: priceOf(BALANCE.prices.cleanse), sold: S.cleanseSold };
   if (!entry || entry.sold) return '売り切れ';
   if (R.gold < entry.price) return '油が足りない';
-  if (kind === 'item' && R.items.length >= R.itemCap) return 'アイテムがいっぱい';
+  const swap = kind === 'item' && R.items.length >= R.itemCap;
+  if (swap && (swapIndex == null || swapIndex < 0 || swapIndex >= R.items.length)) return 'アイテムがいっぱい';
   if (kind === 'heal' && R.hp >= R.maxHp) return '灯火は満ちている';
   if (kind === 'cleanse' && !R.curses.length) return '呪いはない';
 
   R.gold -= entry.price;
   if (kind === 'skill') { gainSkill(entry.id); entry.sold = true; }
-  if (kind === 'item') { gainItem(entry.id); entry.sold = true; }
+  if (kind === 'item') { if (swap) R.items[swapIndex] = entry.id; else gainItem(entry.id); entry.sold = true; }
   if (kind === 'relic') { gainRelic(entry.id); entry.sold = true; }
   if (kind === 'heal') { healRun(4); S.healSold = true; }
   if (kind === 'cleanse') { R.curses.shift(); S.cleanseSold = true; }
@@ -750,6 +782,7 @@ const EVENT_API = {
   gainRelic: id => gainRelic(id),
   randomItem: () => randomItemId(),
   gainItem: id => gainItem(id),
+  queueItem: id => queueItem(id),
   addCurse: () => addCurse(),
   upgradeRandomSkill() {
     const cands = G.run.skills.filter(s => s.lv < 3);

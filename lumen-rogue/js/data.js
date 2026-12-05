@@ -708,7 +708,8 @@ const EVENTS = [
     text: '誰かが灯した小さな灯の名残。消えかけながら、あなたのランタンに寄り添ってくる。',
     options: [
       { label: '連れて行く → ランダムなアイテム2つ',
-        run: (R, A) => { const got = [A.randomItem(), A.randomItem()].filter(id => A.gainItem(id)); return got.length ? `迷い灯が${got.map(id => ITEMS[id].name).join('と')}のありかを照らした。` : '持ちきれなかった……。'; } },
+        // 持ちきれない分は、入れ替えるかどうかをあとで尋ねる
+        run: (R, A) => { const ids = [A.randomItem(), A.randomItem()]; ids.forEach(id => { if (!A.gainItem(id)) A.queueItem(id); }); return `迷い灯が${ids.map(id => ITEMS[id].name).join('と')}のありかを照らした。`; } },
       { label: '見送る → 油+30', run: R => { R.gold += 30; return '灯はお礼のように、油の滴を残して消えた。油+30。'; } },
     ],
   },
