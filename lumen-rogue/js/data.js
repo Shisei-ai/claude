@@ -119,7 +119,7 @@ const SKILLS = {
     use(S, lv, t) { S.light(t); },
   },
   inferno: {
-    name: '業火', el: 'fire', rarity: 'rare', kind: 'active', target: 'cell',
+    name: '業火', el: 'fire', rarity: 'legend', kind: 'active', target: 'cell',
     breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
     cost: [4, 3, 4], limit: [1, 1, 1],
     desc: lv => (lv < 3 ? '対象の行をすべて灯す' : '対象の行と列をすべて灯す') + '。1盤面1回まで',
@@ -160,7 +160,7 @@ const SKILLS = {
     },
   },
   permafrost: {
-    name: '永久凍土', el: 'ice', rarity: 'uncommon', kind: 'passive',
+    name: '永久凍土', el: 'ice', rarity: 'common', kind: 'passive',
     desc: lv => `凍結の持続が+${lv}手`,
   },
 
@@ -175,7 +175,7 @@ const SKILLS = {
     },
   },
   chainBolt: {
-    name: '連鎖雷', el: 'thunder', rarity: 'uncommon', kind: 'active', target: 'cell',
+    name: '連鎖雷', el: 'thunder', rarity: 'rare', kind: 'active', target: 'cell',
     breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
     cost: [3, 3, 3], limit: [1, 1, 1],
     desc: lv => `闇マスから、つながった闇を伝って最大${[3, 4, 6][lv - 1]}マス灯す。1盤面1回まで`,
@@ -196,7 +196,7 @@ const SKILLS = {
 
   // ---------------- 光：タップの「形」を変える・導きを得る ----------------
   pinpoint: {
-    name: '一点照射', el: 'light', rarity: 'common', kind: 'active', target: 'cell',
+    name: '一点照射', el: 'light', rarity: 'uncommon', kind: 'active', target: 'cell',
     breaksSeal: true, // 封じられた闇を破れる（マップで「破る手段」として数える）
     cost: [2, 2, 1], limit: [1, 0, 0],
     desc: lv => '1マスだけを反転する（封じられた闇も解いて反転する）' + (lv === 1 ? '。1盤面1回まで' : ''),
@@ -228,13 +228,13 @@ const SKILLS = {
     },
   },
   invert: {
-    name: '反転世界', el: 'light', rarity: 'rare', kind: 'active', target: 'none',
+    name: '反転世界', el: 'light', rarity: 'legend', kind: 'active', target: 'none',
     cost: [4, 4, 3], limit: [1, 1, 1],
     desc: () => '盤面のすべてのマスの光と闇を入れ替える（凍結・封印は除く）。1盤面1回まで',
     use(S) { S.allCells().forEach(i => S.toggle(i)); },
   },
   guide: {
-    name: '導きの光', el: 'light', rarity: 'common', kind: 'active', target: 'none',
+    name: '導きの光', el: 'light', rarity: 'rare', kind: 'active', target: 'none',
     // 強すぎたので調整：燐2・1盤面の回数制限あり。Lv1は「範囲」しか教えてくれない
     cost: [2, 2, 1], limit: [1, 1, 2],
     desc: lv => '蒼いランタンが、' + (lv === 1 ? '次に押すべきマスがある3×3の範囲を、ぼんやり照らす'
@@ -263,7 +263,7 @@ const SKILLS = {
     hooks: { waveStart(S, lv) { S.addMoves([1, 2, 3][lv - 1], true); } },
   },
   stopwatch: {
-    name: '時止め', el: 'time', rarity: 'rare', kind: 'active', target: 'none',
+    name: '時止め', el: 'time', rarity: 'legend', kind: 'active', target: 'none',
     cost: [3, 3, 3], limit: [1, 1, 1],
     desc: lv => `次の${[2, 3, 4][lv - 1]}回のタップは手数を消費しない。1盤面1回まで`,
     use(S, lv) { S.addMod('stopwatch', [2, 3, 4][lv - 1]); },
@@ -306,7 +306,7 @@ const SKILLS = {
     desc: lv => `灯火が最大の${['半分', '6割', '7割'][lv - 1]}以下のとき、全スキルのコスト-1（最低1）`,
   },
   soulHarvest: {
-    name: '魂狩り', el: 'shadow', rarity: 'uncommon', kind: 'passive',
+    name: '魂狩り', el: 'shadow', rarity: 'common', kind: 'passive',
     desc: lv => `クリア時に手数が${[3, 2, 1][lv - 1]}以上残っていれば灯火+1`,
     hooks: {
       clear(S, lv) { if (S.moves() >= [3, 2, 1][lv - 1]) S.heal(1, '魂狩り'); },
@@ -340,7 +340,7 @@ const SKILLS = {
 
   // ---------------- 炎 ----------------
   wildfire: {
-    name: '野火', el: 'fire', rarity: 'uncommon', kind: 'active', target: 'cell', needsDark: true,
+    name: '野火', el: 'fire', rarity: 'common', kind: 'active', target: 'cell', needsDark: true,
     breaksSeal: true,
     cost: [2, 2, 1], limit: [1, 1, 1],
     // 闇が長く続く列ほど得をする＝盤面の「形」を見て狙う術
@@ -348,7 +348,7 @@ const SKILLS = {
     use(S, lv, t) { S.darkRun(t, lv === 1 ? 'h' : 'hv').forEach(i => S.light(i)); },
   },
   heatHaze: {
-    name: '陽炎', el: 'fire', rarity: 'uncommon', kind: 'passive',
+    name: '陽炎', el: 'fire', rarity: 'rare', kind: 'passive',
     // 炎の術 → 手数を使わないタップ。「灯す」と「押す」をつなぐ
     desc: lv => `炎の術を使うと、次の${lv}回のタップは手数を消費しない`,
   },
@@ -374,7 +374,7 @@ const SKILLS = {
     },
   },
   icicle: {
-    name: '氷柱', el: 'ice', rarity: 'uncommon', kind: 'active', target: 'cell',
+    name: '氷柱', el: 'ice', rarity: 'rare', kind: 'active', target: 'cell',
     cost: [2, 2, 2], limit: [1, 1, 1],
     // 盤面を「凍った線」で区切って、小さな盤面として解く
     desc: lv => `対象の${lv === 3 ? '行と列' : '行'}を、灯も闇もまとめて${lv === 1 ? 2 : 3}手のあいだ凍結する。1盤面1回まで`,
@@ -437,7 +437,7 @@ const SKILLS = {
     desc: lv => `「無駄のない灯し」のたび、灯火+1（1ステージ${lv}回まで）`,
   },
   stasis: {
-    name: '停滞', el: 'time', rarity: 'uncommon', kind: 'active', target: 'none',
+    name: '停滞', el: 'time', rarity: 'rare', kind: 'active', target: 'none',
     cost: [2, 2, 2], limit: [1, 1, 1],
     // 番人の理や闇の手への「答え」になる術。刻限（時が戻る理）は止められない
     desc: lv => `次の${[4, 6, 8][lv - 1]}回のタップのあいだ、闇の手と番人の理（鼓動・闇の核・貪光）が止まる。1盤面1回まで`,
@@ -476,12 +476,12 @@ const SKILLS = {
 
   // ---------------- 無属性 ----------------
   prism: {
-    name: '七色の灯', el: 'none', rarity: 'rare', kind: 'passive',
+    name: '七色の灯', el: 'none', rarity: 'legend', kind: 'passive',
     // セット効果（同じ属性を集める）とは逆向きの道：ばらばらの属性を集めるほど得をする
     desc: lv => `宿した術の属性（無を除く）が${lv === 1 ? 4 : 3}種類以上なら、全スキルのコスト-1（最低1）` + (lv === 3 ? '。燐の上限+1' : ''),
   },
   whetstone: {
-    name: '研鑽', el: 'none', rarity: 'common', kind: 'passive',
+    name: '研鑽', el: 'none', rarity: 'uncommon', kind: 'passive',
     desc: lv => `灯の間で芯を整えると、宿したほかの術${lv === 3 ? 2 : 1}つもLv+1` + (lv >= 2 ? '。さらに灯火+2' : ''),
   },
 };

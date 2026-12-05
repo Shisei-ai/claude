@@ -503,17 +503,31 @@ run(`
     skT.c_stormfront = S.chain === 2; }
 
   checkClear = realCheckClear;
-  // ---- 報酬のシナジー枠：関係のある術だけが出る ----
+  // ---- レア度と出会える場所 ----
   { newRun({ charId: 'apprentice', asc: 0 });
-    const rel = new Set(relatedSkillIds());
-    const old = BALANCE.relatedChance; BALANCE.relatedChance = 1;
-    let ok = rel.size > 0;
-    for (let k = 0; k < 60; k++) {
-      const o = genCardOptions(3, { skillOnly: true });
-      if (!rel.has(o[0].id)) ok = false;
-    }
-    BALANCE.relatedChance = old;
-    skT.related = ok; }
+    G.meta.unlocked = UNLOCKS.map(u => u.id); // 秘伝も含め、すべて解放した状態で
+    const score = { common: 0, uncommon: 1, rare: 2, legend: 3 };
+    const draw = (src, floor, n = 400) => {
+      G.run.floor = floor; G.run.skills = [];
+      const out = { avg: 0, legend: 0, rare: 0 };
+      for (let k = 0; k < n; k++) {
+        const r = SKILLS[randomSkillId(null, src)].rarity;
+        out.avg += score[r] / n; if (r === 'legend') out.legend++; if (r === 'rare') out.rare++;
+      }
+      return out;
+    };
+    const b1 = draw('battle', 2), e1 = draw('elite', 2), e2 = draw('elite', 10), bo2 = draw('boss', 14), sh3 = draw('shop', 16), b3 = draw('battle', 16);
+    skT.rarityOrder = b1.avg < e1.avg && e1.avg < bo2.avg && b1.avg < b3.avg;
+    skT.legendWhere = b1.legend + b3.legend + sh3.legend + e1.legend === 0 && e2.legend > 0 && bo2.legend > 0;
+    // 秘伝が解放されていなければ、秘伝の枠は1つ下（レア）になる
+    G.meta.unlocked = [];
+    let leaked = 0;
+    G.run.floor = 14;
+    for (let k = 0; k < 200; k++) if (SKILLS[randomSkillId('legend')].rarity !== 'rare') leaked++;
+    skT.legendFallback = leaked === 0;
+    // どの属性にも、いろいろなレア度がある
+    const els = Object.keys(ELEMENTS).filter(e => e !== 'none');
+    skT.spread = els.every(e => new Set(Object.values(SKILLS).filter(d => d.el === e).map(d => d.rarity)).size >= 3); }
 
   // ---- 全ての術を、いろいろな盤面で何度も使っても壊れない ----
   { let ok = true, msg = '';
@@ -560,7 +574,8 @@ for (const [k, label] of Object.entries({
   whetstone: '研鑽：芯を整えるとほかの術も育つ',
   c_aurora: 'コンボ極光：光環で灯ったマスが凍る', c_frozentime: 'コンボ凍てる刻：停滞中は凍結が減らない', c_crimson: 'コンボ紅月：血の契約のあと身代わりが無償',
   c_rebirth: 'コンボ再誕：時渡りでタップ数を数え直す', c_icemirror: 'コンボ氷鏡：点対称の行も凍る', c_stormfront: 'コンボ前線：帯電中は減らなくても連灯+1',
-  related: '報酬のシナジー枠：関係のある術だけが出る', robust: 'すべての術を色々な盤面で使っても壊れない（NaN・例外なし）',
+  rarityOrder: 'レア度：ふつうの部屋 < 深い闇 < 番人、浅い層 < 深い層', legendWhere: '秘伝は深い闇（第2層から）と番人からだけ出る',
+  legendFallback: '秘伝が未解放なら、その枠はレアになる', spread: 'どの属性にも3段階以上のレア度がある', robust: 'すべての術を色々な盤面で使っても壊れない（NaN・例外なし）',
 })) check(label, sk[k], k === 'robust' ? sk.robustMsg : '');
 console.log('  新しい術とコンボを検証');
 

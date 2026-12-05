@@ -163,7 +163,7 @@ frostPillar: {
 - `clearEnergy` / `perfectEnergy` … クリア・無駄のない灯しで得る燐
 - `overtimeHp: 1` … 手数切れ後のタップで削れる灯火
 - `shopRerolls: 1` / `storeKeyRerolls: 2` … 油売りの「他の棚を見る」の回数と、遺物「蔵の合鍵」で増える回数
-- `relatedChance: 0.5` … 報酬の最初の術の枠が「今のビルドと関係のある術」（同じ属性・コンボの相手）になる確率
+- `skillOdds` … 術のレア度の出やすさ。手に入れる場所（ふつうの部屋・油売り・深い闇・番人）と層ごとの重み。術のレア度は `data.js` の `rarity`
 
 ### セーブデータを消したい
 ブラウザの開発者ツールで `localStorage` の `lumen_rogue_meta_v1`（永続データ）と

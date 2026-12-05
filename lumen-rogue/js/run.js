@@ -459,12 +459,12 @@ function onStageCleared(movesLeft) {
   const steps = [];
   const extra = hasRelic('sageStone') ? 1 : 0;
   if (kind === 'battle') {
-    steps.push({ title: '闇の中で拾ったもの（1つ選ぶ）', options: genCardOptions(3 + extra, {}) });
+    steps.push({ title: '闇の中で拾ったもの（1つ選ぶ）', options: genCardOptions(3 + extra, { source: 'battle' }) });
   } else if (kind === 'elite') {
     R.stats.elites += 1;
     const id = randomRelicId();
     if (id) { gainRelic(id); lines.push(`光の遺物「${RELICS[id].name}」を手に入れた`); }
-    steps.push({ title: '術を1つ覚える', options: genCardOptions(3 + extra, { skillOnly: true, rareBoost: true }) });
+    steps.push({ title: '術を1つ覚える', options: genCardOptions(3 + extra, { skillOnly: true, source: 'elite' }) });
   } else if (kind === 'boss') {
     R.stats.bosses += 1;
     // 撃破の幕を出す合図（画面側が一度だけ読んで消す。セーブには入れない）
@@ -474,7 +474,7 @@ function onStageCleared(movesLeft) {
     lines.push(`楔の番人の闇が晴れた。灯火+${heal}`);
     const relics = rshuffle(R.rng, relicPool()).slice(0, 3);
     if (relics.length) steps.push({ title: '光の遺物を1つ選ぶ', options: relics.map(id => ({ kind: 'relic', id })) });
-    steps.push({ title: '術を1つ覚える', options: genCardOptions(3 + extra, { skillOnly: true, rareBoost: true }) });
+    steps.push({ title: '術を1つ覚える', options: genCardOptions(3 + extra, { skillOnly: true, source: 'boss' }) });
   }
   R.reward = { title: kind === 'boss' ? `${R.stageData.name}を退けた` : '闇は灯された', lines, steps, step: 0 };
   R.stageData = null;
@@ -483,7 +483,7 @@ function onStageCleared(movesLeft) {
   saveRun();
 }
 
-function genCardOptions(n, { skillOnly = false, rareBoost = false }) {
+function genCardOptions(n, { skillOnly = false, source = 'battle' }) {
   const R = G.run;
   const out = [];
   const usedSkills = new Set();
@@ -492,9 +492,7 @@ function genCardOptions(n, { skillOnly = false, rareBoost = false }) {
       out.push({ kind: 'item', id: randomItemId() });
       continue;
     }
-    // 最初の術の枠は、ときどき「今のビルドと関係のある術」から選ぶ（レア度の出やすさはそのまま）
-    const related = !usedSkills.size && rchance(R.rng, BALANCE.relatedChance);
-    const id = randomSkillId(null, rareBoost, usedSkills, related);
+    const id = randomSkillId(null, source, usedSkills);
     if (id) { usedSkills.add(id); out.push({ kind: 'skill', id }); }
     else out.push({ kind: 'item', id: randomItemId() });
   }
@@ -511,39 +509,28 @@ function skillPool() {
 }
 
 /**
- * 今のビルドと「関係のある」術：宿した術と同じ属性（無属性は除く）か、持っている術とコンボになる術。
- * 術の種類が多いと、狙った術にはなかなか出会えない。報酬の1枠をここから選んで、ビルドを育てやすくする
+ * 術を1つ選ぶ。
+ *   rarity : レア度を指定（囁きの「レアスキルを得る」など）。null なら source の重みで決める
+ *   source : どこで手に入れるか（battle / shop / elite / boss）。config.js の skillOdds を見る
+ * 選んだレア度の術がもう残っていなければ、1つ下のレア度から（それもなければ上から）選ぶ。
+ * 「たまたま上のレア度に化ける」ことがないよう、まず下へ探す
  */
-function relatedSkillIds(partnersOnly = false) {
+function randomSkillId(rarity = null, source = 'battle', exclude = new Set()) {
   const R = G.run;
-  const els = new Set(equippedSkills().map(s => SKILLS[s.id].el).filter(el => el !== 'none'));
-  const owned = new Set(R.skills.map(s => s.id));
-  const partners = new Set();
-  COMBOS.forEach(c => {
-    if (owned.has(c.a)) partners.add(c.b);
-    if (owned.has(c.b)) partners.add(c.a);
-  });
-  return skillPool().filter(id => partners.has(id) || (!partnersOnly && els.has(SKILLS[id].el)));
-}
-
-function randomSkillId(rarity = null, rareBoost = false, exclude = new Set(), related = false) {
-  const R = G.run;
-  let pool = skillPool().filter(id => !exclude.has(id));
-  if (related) {
-    // 半分はコンボの相手を優先（コンボは2つの術がそろわないと見つからないので、出会いを増やす）
-    const partners = relatedSkillIds(true);
-    const rel = new Set(partners.length && rchance(R.rng, 0.5) ? partners : relatedSkillIds());
-    const rp = pool.filter(id => rel.has(id));
-    if (rp.length) pool = rp;
-  }
+  const pool = skillPool().filter(id => !exclude.has(id));
   if (!pool.length) return null;
   if (!rarity) {
-    const w = { ...BALANCE.rarityWeights[actOf(Math.min(R.floor, TOTAL_FLOORS)) - 1] };
-    if (rareBoost) { w.uncommon += 15; w.rare += 15; }
-    rarity = rweighted(R.rng, Object.entries(w));
+    const table = BALANCE.skillOdds[source] || BALANCE.skillOdds.battle;
+    const w = table[actOf(Math.min(R.floor, TOTAL_FLOORS)) - 1];
+    rarity = rweighted(R.rng, Object.entries(w).filter(([, v]) => v > 0));
   }
-  const ofRarity = pool.filter(id => SKILLS[id].rarity === rarity);
-  return rpick(R.rng, ofRarity.length ? ofRarity : pool);
+  const k = RARITIES.indexOf(rarity);
+  const order = [...RARITIES.slice(0, k + 1).reverse(), ...RARITIES.slice(k + 1)];
+  for (const r of order) {
+    const of = pool.filter(id => SKILLS[id].rarity === r);
+    if (of.length) return rpick(R.rng, of);
+  }
+  return rpick(R.rng, pool);
 }
 
 const relicPool = () => Object.keys(RELICS).filter(id => !G.run.relics.includes(id));
@@ -653,7 +640,7 @@ function stockShelves(avoid = new Set()) {
   const used = new Set(avoid);
   const skills = [];
   for (let k = 0; k < 3; k++) {
-    const id = randomSkillId(null, false, used) || randomSkillId(null, false, new Set(skills.map(s => s.id)));
+    const id = randomSkillId(null, 'shop', used) || randomSkillId(null, 'shop', new Set(skills.map(s => s.id)));
     if (!id) break;
     used.add(id);
     skills.push({ id, price: priceOf(BALANCE.prices[SKILLS[id].rarity]), sold: false });

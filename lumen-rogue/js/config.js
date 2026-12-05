@@ -41,19 +41,36 @@ const BALANCE = {
   branchChance: 0.55,   // 囁きの部屋が「分かれ道」になる確率（次の層の道が未定のとき）
   branchSkipGold: 25,   // 分かれ道で「霧に任せる」を選んだときの油         // 報酬を見送ったときにもらえる油
 
-  // 報酬の術の最初の枠が「今のビルドと関係のある術」（同じ属性・コンボの相手）になる確率。
-  // 術の種類が多いほど狙った術に出会いにくくなるので、その分を補う
-  relatedChance: 0.5,
-
-  // レア度ごとの出現重み（層ごと）
-  rarityWeights: [
-    { common: 62, uncommon: 31, rare: 7 },
-    { common: 50, uncommon: 38, rare: 12 },
-    { common: 40, uncommon: 42, rare: 18 },
-  ],
+  // --- 術のレア度と、どこで出会えるか ---
+  // レア度は「その属性の中での強さ」で決めてある（data.js の rarity）。
+  //   common コモン < uncommon アンコモン < rare レア < legend 秘伝
+  // 手に入れる場所 × 層ごとの出現の重み。深い場所・強い相手ほど、強い術に出会える。
+  // 秘伝は「深い闇」と「楔の番人」からしか出ない（それも第2層から）。思い通りに出会えないのも冒険のうち
+  skillOdds: {
+    battle: [ // 闇溜まり（ふつうの部屋）・囁きの部屋の拾いもの
+      { common: 72, uncommon: 26, rare: 2, legend: 0 },
+      { common: 58, uncommon: 36, rare: 6, legend: 0 },
+      { common: 46, uncommon: 44, rare: 10, legend: 0 },
+    ],
+    shop: [   // 油売りの棚
+      { common: 60, uncommon: 34, rare: 6, legend: 0 },
+      { common: 48, uncommon: 40, rare: 12, legend: 0 },
+      { common: 38, uncommon: 46, rare: 16, legend: 0 },
+    ],
+    elite: [  // 深い闇
+      { common: 30, uncommon: 55, rare: 15, legend: 0 },
+      { common: 18, uncommon: 52, rare: 27, legend: 3 },
+      { common: 8, uncommon: 46, rare: 38, legend: 8 },
+    ],
+    boss: [   // 楔の番人
+      { common: 0, uncommon: 52, rare: 44, legend: 4 },
+      { common: 0, uncommon: 36, rare: 50, legend: 14 },
+      { common: 0, uncommon: 25, rare: 50, legend: 25 },
+    ],
+  },
 
   // 油売りの値段
-  prices: { common: 50, uncommon: 80, rare: 120, item: 35, relic: 150, heal: 35, cleanse: 60 },
+  prices: { common: 50, uncommon: 80, rare: 120, legend: 180, item: 35, relic: 150, heal: 35, cleanse: 60 },
   shopRerolls: 1,       // 油売りで「他の棚を見る」（品揃えの引き直し）ができる回数。店ごと・無料
   storeKeyRerolls: 2,   // 遺物「蔵の合鍵」で増える回数
 };
@@ -69,4 +86,5 @@ const ELEMENTS = {
   none:    { name: '無', color: '#c9b9a6' },
 };
 
-const RARITY_NAME = { common: 'コモン', uncommon: 'アンコモン', rare: 'レア' };
+const RARITY_NAME = { common: 'コモン', uncommon: 'アンコモン', rare: 'レア', legend: '秘伝' };
+const RARITIES = ['common', 'uncommon', 'rare', 'legend']; // 弱い順
