@@ -546,7 +546,7 @@ SCREENS.stage = () => {
     // 番人戦：その番人の理と攻略のヒント
     info = `<div class="info rule"><div><b>理：${esc(boss.rule)}</b> ─ ${esc(boss.ruleDesc)}<br><small>${esc(boss.tip)}</small></div></div>`;
   } else if (R.floor === 1 && G.meta.runs <= 1) {
-    info = `<div class="info"><div><b>灯し方</b><br>マスに触れると、そのマスと上下左右の「灯/闇」が入れ替わる。すべて灯せばクリア。<br><b>コツ：</b>闇が「十字」に並んでいたら、その<b>真ん中</b>を押す。指を置くと変わるマスが光って見え、離すと確定。盤の外へ指をずらせば取り消せる。</div></div>`;
+    info = `<div class="info"><div><b>灯し方</b><br>マスをタップすると、そのマスと上下左右の「灯/闇」が入れ替わる。すべてのマスを灯せばクリア。指を置くと入れ替わるマスが光り、盤の外へずらして離せば取り消せる。燐は冒険全体で持ち越す貴重品。術は「ここぞ」で使おう。</div></div>`;
   } else {
     info = `<div class="info muted"><div>術を選ぶと説明が出ます。燐は持ち越し制：クリアで+、最短手数（${S.par}手）以内で灯せばさらに+。</div></div>`;
   }
@@ -734,50 +734,6 @@ function followTale() {
   });
 }
 
-/**
- * 結果のシェア用テキスト（ネタバレにならない程度の要約）。
- * 層ごとの結末を記号で並べる：◉鎮めた ✕倒れた ◌退いた ・未踏
- */
-function shareText(L) {
-  const R = L.run;
-  const beaten = R.stats.beaten || [];
-  const fled = R.stats.fled || [];
-  const fellAct = L.win ? 0 : actOf(R.fall ? R.fall.floor : Math.max(1, R.floor));
-  let marks = '';
-  for (let act = 1; act <= BALANCE.acts; act++) {
-    const id = routeOf(act, R);
-    if (id && beaten.includes(ACTS[id].boss)) marks += '◉';
-    else if (act === fellAct) marks += '✕';
-    else if (id && fled.includes(ACTS[id].boss)) marks += '◌';
-    else marks += '・';
-  }
-  const mode = R.daily ? `今宵の塔 ${R.dailyDate || todayStr()}` : (R.asc ? `夜深${R.asc}` : '宵');
-  const end = L.win ? '夜明けの兆し' : `${actInfo(actOf(Math.max(1, R.floor)), R).name} ${localOf(Math.max(1, R.floor))}階で灯尽く`;
-  const lines = [
-    '蒼灯 AZURE LANTERN ─ 楔の塔へ',
-    `${mode} ／ ${CHARS[R.charId].name}`,
-    `${marks} ${end}`,
-    `到達${L.cleared}階 ・ 最大連灯${R.stats.bestChain} ・ タップ${R.stats.taps}`,
-  ];
-  if (/^https?:/.test(location.href)) lines.push(location.href.split('#')[0]);
-  return lines.join('\n');
-}
-
-async function shareResult() {
-  const text = shareText(G.lastRun);
-  try {
-    if (navigator.share) { await navigator.share({ text }); return; }
-  } catch (e) {
-    if (e && e.name === 'AbortError') return; // 共有シートを閉じただけ
-  }
-  try {
-    await navigator.clipboard.writeText(text);
-    toast('結果をコピーしました', 'good');
-  } catch (e) {
-    toast('コピーできませんでした', 'warn');
-  }
-}
-
 /** 結果画面の「辿った道」：層ごとに、番人を鎮めた／退いた／そこで倒れた／未踏 */
 function trailHtml(L) {
   const R = L.run;
@@ -832,7 +788,6 @@ SCREENS.over = () => {
       <button class="btn primary" data-act="go" data-to="chars">もう一度、塔へ</button>
     </div>
     <div class="row-btns">
-      <button class="btn ghost small" data-act="share">結果をシェア</button>
       <button class="btn ghost small" data-act="taleAgain">顛末をもう一度</button>
       <button class="btn ghost small" data-act="go" data-to="title">タイトルへ</button>
     </div>
@@ -896,29 +851,20 @@ SCREENS.howto = () => `<div class="screen howto">
     <h3>1. 闇を灯す</h3>
     <p>マスをタップすると、<b>そのマスと上下左右</b>の「灯」と「闇」が入れ替わります。盤面の<b>すべてのマスを灯せば</b>その部屋は「全灯」。</p>
     <div class="mini">${miniDemo()}</div>
-    <h3>2. 盤面の読み方</h3>
-    <p>盤面は「灯った盤面を、何か所か押した」形をしています。<b>押した跡を見つけて、もう一度押せば</b>元に戻ります。</p>
-    <div class="shapes">
-      ${shapeCard(5, 4, [7, 11, 12, 13, 17], [12], '闇の十字は、その真ん中')}
-      ${shapeCard(5, 4, [0, 1, 5], [0], '端では欠けた形になる')}
-      ${shapeCard(5, 4, [1, 5, 6, 7, 11, 4, 8, 9, 14], [6, 9], 'つながった島は、十字に分けて読む')}
-      ${shapeCard(5, 4, [1, 5, 6, 12, 13, 17], [6, 12], '重なったマスは、灯って見える')}
-    </div>
-    <p>浅い階では、押した跡は離れた「闇の島」として見えます。深くなるほど、跡がとなり合い、重なって、読むのが難しくなります。</p>
-    <p><b>押す前に確かめられます。</b>マスに指を置くと、反転するマスが光ります（蒼＝灯る、赤い縁＝闇に戻る）。指をずらせば狙い直せて、<b>盤面の外まで指をずらして離せば取り消し</b>です。</p>
-    <h3>3. 手数と灯火</h3>
+    <p>マスに指を置くと、入れ替わるマスが光ります。指を離すと確定、<b>盤面の外まで指をずらして離せば取り消し</b>です。</p>
+    <h3>2. 手数と灯火</h3>
     <p>タップには<b>手数</b>が必要です。手数が尽きても灯すことはできますが、そのたびにランタンの<b>灯火</b>（体力）が削れます。灯火が0になると、冒険は終わり。</p>
-    <h3>4. 術と燐</h3>
+    <h3>3. 術と燐</h3>
     <p>術（スキル）は手数を使わず、<b>燐</b>を燃やして使います。燐は<b>冒険全体で持ち越す</b>貴重品で、ステージの中ではほとんど湧きません。</p>
     <p>燐を得る主な方法は、<b>ステージをクリアすること</b>。さらに、盤面を<b>最短手数以内</b>で灯しきると「無駄のない灯し」として、その場で燐が湧きます（番人戦なら幕ごと）。タップで闇を続けて減らす「連灯」でも、1ステージに1度だけ燐が湧きます。灯の間で火に当たっても回復します。</p>
     <p>つまり、<b>腕前で燐を稼ぎ、詰まったときや強敵で術を切る</b>のが基本の流れです。</p>
     <p>塔を登るほど、ふつうのタップでは<b>絶対に灯しきれない盤面</b>が現れます。封じられた闇（「封」）、錠（タップ不可）、×字の法則、輪廻の回廊、闇の手……。術で法則をねじ曲げて、押し通りましょう。「封」は<b>先に破ってから</b>タップすると、最短手数で解ける形に戻ります。</p>
-    <h3>5. 付け替えと組み合わせ</h3>
+    <h3>4. 付け替えと組み合わせ</h3>
     <p>宿せる術は4つまで（増やせます）。同じ属性を2つ・3つ宿すと<b>セット効果</b>、特定の2つを組み合わせると<b>コンボ</b>が起こります。同じ術をもう一度覚えるとレベルアップ。</p>
-    <h3>6. 分かれ道と楔の番人</h3>
+    <h3>5. 分かれ道と楔の番人</h3>
     <p>囁きの部屋が<b>「分かれ道」</b>になっていることがあります。選んだ道によって、次に進む<b>層</b>と、その奥で待つ<b>楔の番人</b>が変わります。選ばなければ、道は霧が決めます。</p>
     <p>番人はそれぞれ固有の<b>「理（ことわり）」</b>を持ちます。心臓が脈打つ、すべてが鏡写しになる、手数切れで時が戻る……。扉に書かれた理を読んで、備えてから挑みましょう。最後の番人からは退けません。</p>
-    <h3>7. 何度でも</h3>
+    <h3>6. 何度でも</h3>
     <p>冒険は<b>いつでも中断できます</b>。アプリを閉じても、次に開いたとき「続きから」で盤面の途中から再開できます。</p>
     <p>灯火が尽きても、塔で拾った「陽の欠片」は持ち帰れます。<b>残り火の里</b>に捧げると新しい灯芯や術が手に入ります。日付ごとに同じ塔へ挑める「今宵の塔」も。</p>
   </div>
@@ -931,15 +877,6 @@ SCREENS.prologue = () => `<div class="screen prologue">
   <div class="lore">${LORE.prologue.map((t, k) => `<p style="animation-delay:${0.4 + k * 1.1}s">${esc(t)}</p>`).join('')}</div>
   <div class="bottom-btns"><button class="btn primary" data-act="prologueDone" style="animation-delay:1.6s">導きに従う</button></div>
 </div>`;
-
-/** 遊び方の図：闇のマスと、押すべきマス（・印）を示す小さな盤面 */
-function shapeCard(w, h, dark, centers, label) {
-  const cells = Array.from({ length: w * h }, (_, i) => {
-    const cls = [dark.includes(i) ? '' : 'lit', centers.includes(i) ? 'ctr' : ''].join(' ');
-    return `<i class="${cls}"></i>`;
-  }).join('');
-  return `<div class="shape"><div class="minib" style="--w:${w}">${cells}</div><small>${label}</small></div>`;
-}
 
 function miniDemo() {
   // 3×3 で中央をタップした例
@@ -1071,7 +1008,6 @@ const ACTIONS = {
     render();
   },
   taleDone: () => { UI.tale = 'done'; render(); window.scrollTo(0, 0); },
-  share: () => { shareResult(); },
   taleAgain: () => { UI.tale = 'play'; UI.taleAt = Date.now(); UI.taleBase = 0.6; render(); window.scrollTo(0, 0); },
   // 音量：タップするたびに 切→小→中→大→切… と切り替える（data-l があればその段階にする）
   vol: d => {

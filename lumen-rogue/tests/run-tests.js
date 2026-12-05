@@ -265,41 +265,10 @@ check('分かれ道を選ばなければ霧が道を決める', bt.fogPick);
 check('分かれ道の扉が出現する', bt.branchSeen > 3 && bt.branchSeen < 60, String(bt.branchSeen));
 console.log(`  番人の理・分かれ道を検証（分かれ道の扉：60回中${bt.branchSeen}回）`);
 
-// ---------- 1.75 遊びやすさ：読める盤面・タップの予告・途中保存 ----------
+// ---------- 1.75 遊びやすさ：タップの予告・途中保存 ----------
 run(`
-  var qolT = { apart: true, overlapOk: true, preview: true, resume: false };
+  var qolT = { preview: true, resume: false };
   newRun({ charId: 'apprentice', asc: 0 });
-  // 浅い階：押した跡（形）どうしが重ならず、となり合いもしない（闇の島として見える）
-  for (let k = 0; k < 40; k++) {
-    const spec = makeSpec('battle', 1, 1 + (k % 4));
-    spec.walls = 0; spec.locks = 0;
-    const g = genBoard(G.run.rng, spec);
-    const P = solveBoard(g.board).presses;
-    const near = new Map();
-    let ok = true, touched = 0;
-    for (const p of P) {
-      const cells = pressCells(g.board, p);
-      if (cells.some(j => near.has(j) && near.get(j) === 'cover')) ok = false;
-      if (cells.some(j => near.has(j))) touched++;
-      cells.forEach(j => {
-        near.set(j, 'cover');
-        const [x, y] = xyOf(g.board, j);
-        [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx, dy]) => { const q = idxOf(g.board, x + dx, y + dy); if (q >= 0 && !near.has(q)) near.set(q, 'near'); });
-      });
-    }
-    if (!ok || touched > spec.touch) qolT.apart = false;
-  }
-  // 深い階：重なるマスの数が予算以内
-  for (let k = 0; k < 30; k++) {
-    const spec = makeSpec('battle', 3, 6);
-    spec.walls = 0; spec.locks = 0; spec.seals = 0; spec.noise = 0;
-    const g = genBoard(G.run.rng, spec);
-    const P = solveBoard(g.board).presses;
-    const cover = {};
-    let ov = 0;
-    P.forEach(p => pressCells(g.board, p).forEach(j => { if (cover[j]) ov++; cover[j] = 1; }));
-    if (ov > spec.overlap) qolT.overlapOk = false;
-  }
   // タップの予告は、実際にタップして反転したマスと一致する（斜め・鏡写しも）
   for (const [route, floor, type, mod] of [[['ash'], 3, 'battle', null], [['ash','mirror'], 9, 'battle', 'diagonal'], [['ash','mirror'], 14, 'boss', null]]) {
     newRun({ charId: 'apprentice', asc: 0 });
@@ -336,11 +305,9 @@ run(`
   }
 `);
 const qt = run('qolT');
-check('浅い階の盤面は、押した跡が離れている（闇の島として読める）', qt.apart);
-check('深い階の盤面も、押した跡の重なりは予算以内', qt.overlapOk);
 check('タップの予告と、実際に反転したマスが一致する', qt.preview);
 check('盤面の途中で保存して、同じ状態から再開できる', qt.resume);
-console.log('  読める盤面・タップの予告・途中保存を検証');
+console.log('  タップの予告・途中保存を検証');
 
 // ---------- 1.8 撃破の記録と、冒険の顛末 ----------
 run(`

@@ -168,38 +168,7 @@ function genBoard(rng, spec) {
     // 鏡写しでは i と点対称のマスは同じボタンなので、片方だけを候補にする
     const pressable = alive.filter(i => !b.cells[i].lock && (!b.mirrorTap || mirrorIndex(b, i) >= i));
     const presses = Math.min(spec.presses, Math.floor(pressable.length * 0.65));
-    // 「読める盤面」：押した跡（十字などの形）どうしが重なるマスを、spec.overlap マスまでに抑える。
-    // 重ならない十字は「闇の十字の真ん中を押す」と見て解ける。重なりが増えるほど、
-    // 形を頭の中でほどく必要が出てくる ＝ 深い階ほど重なりを許して、読みの難しさを上げる
-    // spec.touch は「ほかの形ととなり合ってよい形」の数。0 なら、ひとつひとつの十字が
-    // 離れた「闇の島」として見える（いちばん読みやすい）。となり合うと島がつながって、見分けが要る
-    const budget = spec.overlap ?? Infinity;
-    const touchMax = spec.touch ?? Infinity;
-    let touched = 0;
-    const cover = new Uint8Array(b.cells.length);
-    const near = new Uint8Array(b.cells.length); // 形のマスと、その上下左右
-    const P = [];
-    let used = 0;
-    for (const p of rshuffle(rng, pressable)) {
-      if (P.length >= presses) break;
-      const cells = pressCells(b, p);
-      const ov = cells.filter(j => cover[j]).length;
-      const touches = ov === 0 && cells.some(j => near[j]);
-      if (used + ov > budget) continue;
-      if (touches && touched >= touchMax) continue;
-      P.push(p);
-      used += ov;
-      if (touches) touched++;
-      cells.forEach(j => {
-        cover[j]++;
-        near[j] = 1;
-        const [x, y] = xyOf(b, j);
-        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
-          const k = idxOf(b, x + dx, y + dy);
-          if (k >= 0) near[k] = 1;
-        });
-      });
-    }
+    const P = rshuffle(rng, pressable).slice(0, presses);
     for (const p of P) {
       for (const c of pressCells(b, p)) b.cells[c].dark = !b.cells[c].dark;
     }
@@ -257,7 +226,7 @@ function genBoard(rng, spec) {
     }
     const result = { board: b, par: Math.max(1, par), solvable: sol.solvable };
     // あまりに短手数で解ける盤面は作り直す（数回まで）
-    if (par >= Math.ceil(P.length * 0.6) || attempt > 25) return result;
+    if (par >= Math.ceil(presses * 0.6) || attempt > 25) return result;
     if (!best || par > best.par) best = result;
   }
   if (best) return best;
