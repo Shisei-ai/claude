@@ -120,7 +120,8 @@ function energyCap() {
   return Math.max(2, BALANCE.maxEnergy
     + (hasRelic('battery') ? 2 : 0)
     - (hasCurse('drain') ? 2 : 0)
-    + (equippedLv('focus') >= 2 ? 1 : 0));
+    + (equippedLv('focus') >= 2 ? 1 : 0)
+    + (equippedLv('prism') === 3 ? 1 : 0));
 }
 
 /** ステージの外で燐を得る。実際に増えた量を返す（上限で切り捨て） */
@@ -491,7 +492,9 @@ function genCardOptions(n, { skillOnly = false, rareBoost = false }) {
       out.push({ kind: 'item', id: randomItemId() });
       continue;
     }
-    const id = randomSkillId(null, rareBoost, usedSkills);
+    // 最初の術の枠は、ときどき「今のビルドと関係のある術」から選ぶ（レア度の出やすさはそのまま）
+    const related = !usedSkills.size && rchance(R.rng, BALANCE.relatedChance);
+    const id = randomSkillId(null, rareBoost, usedSkills, related);
     if (id) { usedSkills.add(id); out.push({ kind: 'skill', id }); }
     else out.push({ kind: 'item', id: randomItemId() });
   }
@@ -507,9 +510,32 @@ function skillPool() {
   });
 }
 
-function randomSkillId(rarity = null, rareBoost = false, exclude = new Set()) {
+/**
+ * 今のビルドと「関係のある」術：宿した術と同じ属性（無属性は除く）か、持っている術とコンボになる術。
+ * 術の種類が多いと、狙った術にはなかなか出会えない。報酬の1枠をここから選んで、ビルドを育てやすくする
+ */
+function relatedSkillIds(partnersOnly = false) {
   const R = G.run;
-  const pool = skillPool().filter(id => !exclude.has(id));
+  const els = new Set(equippedSkills().map(s => SKILLS[s.id].el).filter(el => el !== 'none'));
+  const owned = new Set(R.skills.map(s => s.id));
+  const partners = new Set();
+  COMBOS.forEach(c => {
+    if (owned.has(c.a)) partners.add(c.b);
+    if (owned.has(c.b)) partners.add(c.a);
+  });
+  return skillPool().filter(id => partners.has(id) || (!partnersOnly && els.has(SKILLS[id].el)));
+}
+
+function randomSkillId(rarity = null, rareBoost = false, exclude = new Set(), related = false) {
+  const R = G.run;
+  let pool = skillPool().filter(id => !exclude.has(id));
+  if (related) {
+    // 半分はコンボの相手を優先（コンボは2つの術がそろわないと見つからないので、出会いを増やす）
+    const partners = relatedSkillIds(true);
+    const rel = new Set(partners.length && rchance(R.rng, 0.5) ? partners : relatedSkillIds());
+    const rp = pool.filter(id => rel.has(id));
+    if (rp.length) pool = rp;
+  }
   if (!pool.length) return null;
   if (!rarity) {
     const w = { ...BALANCE.rarityWeights[actOf(Math.min(R.floor, TOTAL_FLOORS)) - 1] };
@@ -713,6 +739,13 @@ function restUpgrade(uid) {
   const s = G.run.skills.find(x => x.uid === uid);
   if (!s || s.lv >= 3) return;
   s.lv += 1;
+  // 研鑽：宿したほかの術も育つ
+  const ws = equippedLv('whetstone');
+  if (ws) {
+    const others = equippedSkills().filter(x => x.uid !== uid && x.id !== 'whetstone' && x.lv < 3);
+    rshuffle(G.run.rng, others).slice(0, ws === 3 ? 2 : 1).forEach(x => { x.lv += 1; });
+    if (ws >= 2) healRun(2);
+  }
   finishRoom();
 }
 

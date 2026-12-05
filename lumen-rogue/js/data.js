@@ -278,6 +278,7 @@ const SKILLS = {
     use(S, lv) {
       S.damage(lv === 1 ? 2 : 1, true);
       S.gainEnergy(lv === 3 ? 3 : 2);
+      S.flags.pactUsed = true; // 紅月（身代わり）用
       if (S.hasCombo('bloodstorm')) S.flags.bloodstorm = true;
     },
   },
@@ -289,7 +290,8 @@ const SKILLS = {
     use(S, lv, t) {
       const area = S.area(t, 'rowcol');
       area.forEach(i => S.light(i));
-      S.randomLit([4, 3, 2][lv - 1], area).forEach(i => S.darken(i));
+      const newmoon = S.hasCombo('newmoon') && S.hp() <= S.maxHp() / 2;
+      if (!newmoon) S.randomLit([4, 3, 2][lv - 1], area).forEach(i => S.darken(i));
     },
   },
   mirror: {
@@ -327,10 +329,165 @@ const SKILLS = {
     name: '倹約', el: 'none', rarity: 'common', kind: 'passive',
     desc: lv => `クリア時にもらえる油+${[30, 60, 100][lv - 1]}%`,
   },
+
+  // ============================================================
+  // ここから下は「ビルドの軸」を増やすために足した術。
+  // 方針：
+  //  ・術から燐が湧く循環は作らない（燐はあくまで腕前と部屋のクリアで得る）
+  //  ・盤面を「読みやすく」はしない。ルールをねじ曲げる・資源を変換する・番人の理に抗う、のどれか
+  //  ・他属性の術と自然に噛み合う「きっかけ」（炎の術を使った／凍ったマスがある／連灯／手数切れ）を持たせる
+  // ============================================================
+
+  // ---------------- 炎 ----------------
+  wildfire: {
+    name: '野火', el: 'fire', rarity: 'uncommon', kind: 'active', target: 'cell', needsDark: true,
+    breaksSeal: true,
+    cost: [2, 2, 1], limit: [1, 1, 1],
+    // 闇が長く続く列ほど得をする＝盤面の「形」を見て狙う術
+    desc: lv => `対象の闇から${lv === 1 ? '左右' : '上下左右'}へ、闇が続くかぎり灯す（封じられた闇も焼く）。1盤面1回まで`,
+    use(S, lv, t) { S.darkRun(t, lv === 1 ? 'h' : 'hv').forEach(i => S.light(i)); },
+  },
+  heatHaze: {
+    name: '陽炎', el: 'fire', rarity: 'uncommon', kind: 'passive',
+    // 炎の術 → 手数を使わないタップ。「灯す」と「押す」をつなぐ
+    desc: lv => `炎の術を使うと、次の${lv}回のタップは手数を消費しない`,
+  },
+  shiranui: {
+    name: '不知火', el: 'fire', rarity: 'rare', kind: 'active', target: 'none',
+    breaksSeal: true,
+    cost: [3, 2, 2], limit: [1, 1, 1],
+    desc: lv => '封じられた闇をすべて灯す' + (lv === 3 ? '。錠のかかった闇も灯す' : '') + '。1盤面1回まで',
+    use(S, lv) {
+      const lit = S.allCells().filter(i => S.cell(i).seal || (lv === 3 && S.cell(i).lock && S.cell(i).dark));
+      lit.forEach(i => S.light(i));
+      if (S.hasCombo('wisp')) lit.forEach(i => S.spread([i], 1));
+    },
+  },
+
+  // ---------------- 氷 ----------------
+  frostward: {
+    name: '霜の守り', el: 'ice', rarity: 'common', kind: 'active', target: 'cell',
+    cost: [1, 1, 1],
+    desc: lv => `対象の十字5マスのうち、灯っているマスを${[2, 3, 4][lv - 1]}手のあいだ凍結する（闇に戻らなくなる）`,
+    use(S, lv, t) {
+      S.area(t, S.hasCombo('rime') ? 'square' : 'cross').filter(i => !S.cell(i).dark).forEach(i => S.freeze(i, [2, 3, 4][lv - 1], false));
+    },
+  },
+  icicle: {
+    name: '氷柱', el: 'ice', rarity: 'uncommon', kind: 'active', target: 'cell',
+    cost: [2, 2, 2], limit: [1, 1, 1],
+    // 盤面を「凍った線」で区切って、小さな盤面として解く
+    desc: lv => `対象の${lv === 3 ? '行と列' : '行'}を、灯も闇もまとめて${lv === 1 ? 2 : 3}手のあいだ凍結する。1盤面1回まで`,
+    use(S, lv, t) {
+      const shape = lv === 3 ? 'rowcol' : 'row';
+      const cells = new Set(S.area(t, shape));
+      if (S.hasCombo('icemirror')) S.area(S.mirror(t), shape).forEach(i => cells.add(i));
+      const fall = S.hasCombo('glacierfall');
+      cells.forEach(i => S.freeze(i, lv === 1 ? 2 : 3, fall && S.cell(i).dark));
+    },
+  },
+  hibernate: {
+    name: '冬籠り', el: 'ice', rarity: 'uncommon', kind: 'passive',
+    // 「削られない」にすると、安い凍結術と合わせて手数の制限そのものが消えてしまうので、最大でも4回に1回は削られる
+    desc: lv => `凍ったマスが盤面にある間、手数切れのタップで灯火が削られるのが${lv + 1}タップに1回になる`,
+  },
+
+  // ---------------- 雷 ----------------
+  charge: {
+    name: '帯電', el: 'thunder', rarity: 'common', kind: 'active', target: 'none',
+    cost: [1, 1, 1],
+    desc: lv => `次の${lv + 1}回のタップは、闇が減らなくても連灯が途切れない`,
+    use(S, lv) { S.addMod('charge', lv + 1); },
+  },
+  thunderclap: {
+    name: '雷鳴', el: 'thunder', rarity: 'uncommon', kind: 'passive',
+    // 闇を減らし続ける「良いタップ」の連なりが、手数になって返ってくる
+    desc: lv => `連灯が${[4, 3, 2][lv - 1]}の倍数に達するたび、手数+1`,
+  },
+  thunderNet: {
+    name: '雷網', el: 'thunder', rarity: 'rare', kind: 'active', target: 'none',
+    breaksSeal: true,
+    cost: [3, 2, 2], limit: [1, 1, 1],
+    desc: lv => `闇のかたまり（つながった闇）ごとに、ランダムな${lv === 3 ? 2 : 1}マスを灯す。1盤面1回まで`,
+    use(S, lv) { S.darkIslands().forEach(isl => S.pickFrom(isl, lv === 3 ? 2 : 1).forEach(i => S.light(i))); },
+  },
+
+  // ---------------- 光 ----------------
+  halo: {
+    name: '光環', el: 'light', rarity: 'uncommon', kind: 'active', target: 'none',
+    cost: [2, 2, 1],
+    desc: lv => `次の${lv === 1 ? 1 : 2}回のタップが「3×3」の形になる`,
+    use(S, lv) { S.addMod('halo', (lv === 1 ? 1 : 2) + (S.hasSet('light', 2) ? 1 : 0)); },
+  },
+  sweep: {
+    name: '横薙ぎ', el: 'light', rarity: 'common', kind: 'active', target: 'none',
+    cost: [1, 1, 1],
+    desc: lv => `次の${lv}回のタップが「横一列の3マス」の形になる`,
+    use(S, lv) { S.addMod('sweep', lv + (S.hasSet('light', 2) ? 1 : 0)); },
+  },
+  afterglow: {
+    name: '残光', el: 'light', rarity: 'uncommon', kind: 'passive',
+    // 形を変えたタップを「うまく」使えたときだけ得をする＝読みの腕前に報いる
+    desc: lv => `形を変えたタップ（斜光・光槍・光環・横薙ぎ）で闇が${[4, 3, 2][lv - 1]}つ以上減ったら、手数を消費しない`,
+  },
+
+  // ---------------- 時 ----------------
+  stillness: {
+    name: '静謐', el: 'time', rarity: 'uncommon', kind: 'passive',
+    desc: lv => `「無駄のない灯し」のたび、灯火+1（1ステージ${lv}回まで）`,
+  },
+  stasis: {
+    name: '停滞', el: 'time', rarity: 'uncommon', kind: 'active', target: 'none',
+    cost: [2, 2, 2], limit: [1, 1, 1],
+    // 番人の理や闇の手への「答え」になる術。刻限（時が戻る理）は止められない
+    desc: lv => `次の${[4, 6, 8][lv - 1]}回のタップのあいだ、闇の手と番人の理（鼓動・闇の核・貪光）が止まる。1盤面1回まで`,
+    use(S, lv) { S.addMod('stasis', [4, 6, 8][lv - 1]); },
+  },
+  timeWalk: {
+    name: '時渡り', el: 'time', rarity: 'rare', kind: 'active', target: 'none',
+    cost: [3, 2, 2], limit: [1, 1, 2], noHistory: true,
+    desc: lv => `盤面と手数を、この盤面の始まりに戻す。1盤面${lv === 3 ? 2 : 1}回まで`,
+    use(S) { S.timeWalk(); },
+  },
+
+  // ---------------- 影 ----------------
+  shadowstep: {
+    name: '影踏み', el: 'shadow', rarity: 'uncommon', kind: 'passive',
+    desc: lv => `手数切れのタップで灯火が削られるとき、燐があれば代わりに燐1を払う（1盤面${lv + 1}回まで）`,
+  },
+  duskveil: {
+    name: '宵闇の衣', el: 'shadow', rarity: 'common', kind: 'passive',
+    desc: lv => `灯火が最大の半分以下なら、各盤面の手数+${lv}`,
+    hooks: { waveStart(S, lv) { if (S.hp() <= S.maxHp() / 2) S.addMoves(lv, true); } },
+  },
+  sacrifice: {
+    name: '身代わり', el: 'shadow', rarity: 'uncommon', kind: 'active', target: 'cell',
+    breaksSeal: true,
+    cost: [0, 0, 0], minCost: 0, limit: [1, 1, 2],
+    desc: lv => `灯火を${lv === 1 ? 2 : 1}削り、対象をタップしたのと同じ形で反転する（手数は使わない。封じられた闇も解く）。1盤面${lv === 3 ? 2 : 1}回まで`,
+    canUse: (S, lv) => (!S.flags.pactUsed || !S.hasCombo('crimson')) && S.hp() <= (lv === 1 ? 2 : 1) ? '灯火が足りない' : null,
+    use(S, lv, t) {
+      if (!(S.flags.pactUsed && S.hasCombo('crimson'))) S.damage(lv === 1 ? 2 : 1);
+      const at = [t];
+      if (S.hasCombo('twilight') && S.mods.mirror > 0 && S.mirror(t) !== t) at.push(S.mirror(t));
+      at.forEach(p => S.pressShape(p).forEach(i => { S.unseal(i); S.toggle(i); }));
+    },
+  },
+
+  // ---------------- 無属性 ----------------
+  prism: {
+    name: '七色の灯', el: 'none', rarity: 'rare', kind: 'passive',
+    // セット効果（同じ属性を集める）とは逆向きの道：ばらばらの属性を集めるほど得をする
+    desc: lv => `宿した術の属性（無を除く）が${lv === 1 ? 4 : 3}種類以上なら、全スキルのコスト-1（最低1）` + (lv === 3 ? '。燐の上限+1' : ''),
+  },
+  whetstone: {
+    name: '研鑽', el: 'none', rarity: 'common', kind: 'passive',
+    desc: lv => `灯の間で芯を整えると、宿したほかの術${lv === 3 ? 2 : 1}つもLv+1` + (lv >= 2 ? '。さらに灯火+2' : ''),
+  },
 };
 
 // 最初は封じられていて、残り火の里で解放するスキル
-const LOCKED_SKILLS = ['inferno', 'invert', 'stopwatch', 'eclipse', 'lastStand'];
+const LOCKED_SKILLS = ['inferno', 'invert', 'stopwatch', 'eclipse', 'lastStand', 'shiranui', 'thunderNet', 'timeWalk', 'prism'];
 
 // ------------------------------------------------------------
 // セット効果：同じ属性のスキルを2つ / 3つ装備すると発動
@@ -339,7 +496,7 @@ const SETS = {
   fire:    { 2: '炎スキルのコスト-1（最低1）', 3: '炎スキルを使うたび、ランダムな闇1つも灯る' },
   ice:     { 2: '凍結の持続+1手', 3: '凍結中のマスは、クリア判定で「灯っている」扱いになる' },
   thunder: { 2: '連灯達成に必要な数-1', 3: '雷スキルでマスを灯すと連灯+1' },
-  light:   { 2: '斜光・光槍の効果が1回ぶん増える', 3: '各ウェーブ開始時に、次に押すべきマスが1つ示される' },
+  light:   { 2: '斜光・光槍・光環・横薙ぎの効果が1回ぶん増える', 3: '各ウェーブ開始時に、次に押すべきマスが1つ示される' },
   time:    { 2: '残り手数ボーナスの油が2倍', 3: '手数が0になったとき、1度だけ手数+3' },
   shadow:  { 2: '灯火が削られるとき、50%で無効化する', 3: '深い闇・楔の番人を越えると最大灯火+1' },
 };
@@ -356,6 +513,23 @@ const COMBOS = [
   { id: 'eternity',    name: '永劫',   a: 'stopwatch', b: 'staticField', desc: '時止め中は、静電気のカウントが2倍速で進む' },
   { id: 'whitenight',  name: '白夜',   a: 'glacier',   b: 'invert',      desc: '反転世界のコスト-1（最低1）。凍った灯は闇に反転しない' },
   { id: 'thunderfire', name: '雷火',   a: 'kindling',  b: 'capacitor',   desc: '連灯達成のたびに、ランダムな闇1つを灯す' },
+  // ---- 新しい術とつなぐコンボ ----
+  { id: 'frozentime',  name: '凍てる刻', a: 'stasis',     b: 'glacier',     desc: '停滞の効果中は、凍結の残り時間が減らない' },
+  { id: 'stormfront',  name: '前線',     a: 'charge',     b: 'thunderclap', desc: '帯電の効果中は、闇が減らなかったタップも連灯+1になる' },
+  { id: 'aurora',      name: '極光',     a: 'halo',       b: 'frostward',   desc: '光環のタップで灯ったマスは、1手のあいだ凍る（すぐ闇に戻らない）' },
+  { id: 'longnight',   name: '長夜',     a: 'duskveil',   b: 'lastStand',   desc: '灯火が最大の半分以下なら、手数切れで灯火が削られるのが2タップに1回になる' },
+  { id: 'crimson',     name: '紅月',     a: 'sacrifice',  b: 'bloodPact',   desc: '血の契約を使ったステージでは、身代わりが灯火を削らない' },
+  { id: 'blazeclock',  name: '劫火の刻', a: 'heatHaze',   b: 'stopwatch',   desc: '手数を消費しないタップが残っている間、炎の術のコスト-1（最低1）' },
+  { id: 'rebirth',     name: '再誕',     a: 'stillness',  b: 'timeWalk',    desc: '時渡りで戻すと、タップの数も数え直す（もう一度「無駄のない灯し」を狙える）' },
+  { id: 'icemirror',   name: '氷鏡',     a: 'icicle',     b: 'mirror',      desc: '氷柱が、点対称の位置の行（列）も凍らせる' },
+  { id: 'twilight',    name: '黄昏',     a: 'sacrifice',  b: 'mirror',      desc: '影写しの効果中、身代わりも点対称の位置に届く' },
+  { id: 'livewire',    name: '活線',     a: 'charge',     b: 'staticField', desc: '帯電の効果中は、静電気のカウントが2倍速で進む' },
+  { id: 'wildland',    name: '燎原',     a: 'wildfire',   b: 'kindling',    desc: '野火で灯したマスからは、延焼が2倍燃え移る' },
+  { id: 'sunspear',    name: '陽槍',     a: 'afterglow',  b: 'lance',       desc: '光槍のタップは、闇を1つでも減らせば手数を消費しない' },
+  { id: 'glacierfall', name: '氷瀑',     a: 'icicle',     b: 'shatter',     desc: '氷柱で凍らせた闇は、溶けると砕けて灯る' },
+  { id: 'rime',        name: '樹氷',     a: 'frostward',  b: 'permafrost',  desc: '霜の守りの範囲が3×3になる' },
+  { id: 'newmoon',     name: '新月',     a: 'eclipse',    b: 'duskveil',    desc: '灯火が最大の半分以下なら、日蝕の代償（闇に還るマス）がなくなる' },
+  { id: 'wisp',        name: '狐火',     a: 'shiranui',   b: 'ember',       desc: '不知火で灯したマスから、となりの闇へ1つずつ火が移る' },
 ];
 
 // ------------------------------------------------------------
@@ -447,6 +621,10 @@ const UNLOCKS = [
   { id: 'skill_stopwatch', type: 'skill', target: 'stopwatch',  cost: 14, name: '術の記憶：時止め' },
   { id: 'skill_eclipse',   type: 'skill', target: 'eclipse',    cost: 14, name: '術の記憶：日蝕' },
   { id: 'skill_lastStand', type: 'skill', target: 'lastStand',  cost: 18, name: '術の記憶：背水' },
+  { id: 'skill_shiranui',  type: 'skill', target: 'shiranui',   cost: 12, name: '術の記憶：不知火' },
+  { id: 'skill_thunderNet',type: 'skill', target: 'thunderNet', cost: 12, name: '術の記憶：雷網' },
+  { id: 'skill_timeWalk',  type: 'skill', target: 'timeWalk',   cost: 16, name: '術の記憶：時渡り' },
+  { id: 'skill_prism',     type: 'skill', target: 'prism',      cost: 22, name: '術の記憶：七色の灯' },
   { id: 'up_hp1',    type: 'up', target: 'hp',     cost: 8,  name: '里の祈りⅠ：最大灯火+1' },
   { id: 'up_hp2',    type: 'up', target: 'hp',     cost: 16, name: '里の祈りⅡ：最大灯火+1', req: 'up_hp1' },
   { id: 'up_hp3',    type: 'up', target: 'hp',     cost: 28, name: '里の祈りⅢ：最大灯火+1', req: 'up_hp2' },

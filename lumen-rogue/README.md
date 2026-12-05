@@ -135,9 +135,9 @@ lumen-rogue/
 `js/data.js` の `SKILLS` に1つ書き足すだけです。報酬・店・図鑑に自動で出てきます。
 
 ```js
-// 例：対象の列をすべて灯す「氷柱」
-icicle: {
-  name: '氷柱', el: 'ice', rarity: 'uncommon', kind: 'active', target: 'cell',
+// 例：対象の列をすべて灯す「霜柱」（id は SKILLS の中で重ならない名前にする）
+frostPillar: {
+  name: '霜柱', el: 'ice', rarity: 'uncommon', kind: 'active', target: 'cell',
   cost: [2, 2, 2],                       // Lv1〜3 の燐の消費
   limit: [1, 1, 1],                      // 1盤面あたりの使用回数（省略で無制限）
   desc: lv => '対象の列をすべて灯す',
@@ -149,7 +149,12 @@ icicle: {
 
 `S` で使える主な道具：`S.light(i)` 灯す（封じられた闇も破る） / `S.darken(i)` 闇に戻す / `S.toggle(i)` 反転 /
 `S.freeze(i, 手数)` 凍結 / `S.area(i, 'square')` 範囲取得 / `S.randomDark(n)` ランダムな闇マス /
-`S.gainEnergy(n)` 燐を得る / `S.addMoves(n)` 手数追加
+`S.gainEnergy(n)` 燐を得る / `S.addMoves(n)` 手数追加 /
+`S.addMod('halo', n)` 次のn回のタップの形を変える（diagonal・lance・halo・sweep・mirror・stopwatch・charge・stasis） /
+`S.darkRun(i, 'h')` 闇が続く列 / `S.darkIslands()` 闇のかたまりの一覧 / `S.pressShape(i)` タップと同じ形のマス
+
+ほかの術と噛み合わせたいときは、`COMBOS` に `{ id, name, a: '術1', b: '術2', desc }` を足し、
+効果の側で `S.hasCombo('id')` を調べます。
 
 ### 難しさを変える
 `js/config.js` の `BALANCE` を変更します。例えば：
@@ -158,6 +163,7 @@ icicle: {
 - `clearEnergy` / `perfectEnergy` … クリア・無駄のない灯しで得る燐
 - `overtimeHp: 1` … 手数切れ後のタップで削れる灯火
 - `shopRerolls: 1` / `storeKeyRerolls: 2` … 油売りの「他の棚を見る」の回数と、遺物「蔵の合鍵」で増える回数
+- `relatedChance: 0.5` … 報酬の最初の術の枠が「今のビルドと関係のある術」（同じ属性・コンボの相手）になる確率
 
 ### セーブデータを消したい
 ブラウザの開発者ツールで `localStorage` の `lumen_rogue_meta_v1`（永続データ）と

@@ -342,6 +342,228 @@ check('遺物「蔵の合鍵」：次の店から3回', sh.key === 3);
 check('油売り：残り回数はセーブ・読み込みで保たれる', sh.resumed === 2);
 console.log('  油売りの「他の棚を見る」を検証');
 
+// ---------- 1.78 新しい術とコンボ ----------
+run(`
+  var skT = {};
+  // 検証用の盤面は「すべて灯った」状態から作るので、その場でクリアにならないよう判定を止めておく
+  var realCheckClear = checkClear;
+  checkClear = () => {};
+  // 指定の術だけを宿し、5×5 の素直な盤面（すべて灯った状態）を用意する
+  function setupSk(ids, lv = 1) {
+    newRun({ charId: 'apprentice', asc: 0 });
+    const R = G.run;
+    R.skills = []; R.equipped = []; R.slots = 6; R.hp = 10; R.maxHp = 10;
+    ids.forEach(id => { const s = gainSkill(id); s.lv = lv; });
+    const spec = makeSpec('battle', 1, 3);
+    spec.w = 5; spec.h = 5; spec.walls = 0; spec.locks = 0; spec.seals = 0; spec.noise = 0; spec.erosion = 0;
+    prepareStage({ type: 'battle', spec });
+    const S = G.stage;
+    S.energy = 6;
+    S.board.cells.forEach(c => { c.dark = false; c.seal = false; c.frozen = 0; c.lock = false; c.wall = false; });
+    S.moves = 10;
+    return S;
+  }
+  const inst = id => G.run.skills.find(s => s.id === id).uid;
+  const at = (x, y) => y * 5 + x;
+  const darkSet = () => G.stage.board.cells.map((c, i) => (c.dark ? i : -1)).filter(i => i >= 0);
+
+  // 野火：左右に闇が続くかぎり。灯ったマスで止まる
+  { const S = setupSk(['wildfire']);
+    [0, 1, 2, 4].forEach(x => { S.board.cells[at(x, 2)].dark = true; });
+    S.board.cells[at(2, 1)].dark = true; // 上の闇は Lv1 では灯らない
+    useSkill(inst('wildfire'), at(1, 2));
+    skT.wildfire = JSON.stringify(darkSet()) === JSON.stringify([at(2, 1), at(4, 2)]); }
+  // 光環：3×3 で押す。予告と一致
+  { const S = setupSk(['halo']);
+    useSkill(inst('halo'), null);
+    const pv = tapPreview(at(2, 2)).length;
+    tapCell(at(2, 2));
+    skT.halo = pv === 9 && darkSet().length === 9 && S.mods.halo === 0; }
+  // 横薙ぎ：横3マス
+  { const S = setupSk(['sweep']);
+    useSkill(inst('sweep'), null);
+    tapCell(at(2, 2));
+    skT.sweep = JSON.stringify(darkSet()) === JSON.stringify([at(1, 2), at(2, 2), at(3, 2)]); }
+  // 帯電：闇を増やすタップでも連灯が途切れない
+  { const S = setupSk(['charge']);
+    S.chain = 2;
+    useSkill(inst('charge'), null);
+    tapCell(at(2, 2));
+    skT.charge = S.chain === 2; }
+  // 雷鳴：連灯が4に達すると手数+1
+  { const S = setupSk(['thunderclap']);
+    const m = S.moves; S.chain = 0; addChain(4);
+    skT.thunderclap = S.moves === m + 1; }
+  // 停滞：闇の手が止まる
+  { const S = setupSk(['stasis']);
+    S.spec.erosion = 1;
+    S.board.cells[at(0, 0)].dark = true;
+    useSkill(inst('stasis'), null);
+    tapCell(at(4, 4));
+    skT.stasis = S.erosionCount === 0 && S.mods.stasis === 3; }
+  // 冬籠り Lv3：凍ったマスがあれば、手数切れで灯火が削られるのは4タップに1回
+  { const S = setupSk(['hibernate'], 3);
+    S.board.cells[at(0, 0)].frozen = 5; S.board.cells[at(4, 4)].dark = true;
+    S.moves = 0; const hp = G.run.hp;
+    [0, 1, 2].forEach(() => tapCell(at(2, 2)));
+    const mid = G.run.hp; tapCell(at(2, 2));
+    skT.hibernate = mid === hp && G.run.hp === hp - 1; }
+  // 影踏み：燐で払う。回数を超えると灯火が削られる
+  { const S = setupSk(['shadowstep']);
+    S.board.cells[at(4, 4)].dark = true;
+    S.moves = 0; const hp = G.run.hp;
+    tapCell(at(1, 1)); tapCell(at(1, 1));
+    const e = S.energy;
+    tapCell(at(1, 1));
+    skT.shadowstep = e === 4 && G.run.hp === hp - 1; }
+  // 身代わり：灯火を削り、手数を使わずに十字で反転。封じも解く
+  { const S = setupSk(['sacrifice']);
+    S.board.cells[at(2, 2)].dark = true; S.board.cells[at(2, 2)].seal = true;
+    const hp = G.run.hp, m = S.moves;
+    useSkill(inst('sacrifice'), at(2, 2));
+    skT.sacrifice = G.run.hp === hp - 2 && S.moves === m && !S.board.cells[at(2, 2)].dark && darkSet().length === 4; }
+  // 時渡り：盤面と手数が始まりに戻る
+  { const S = setupSk(['timeWalk']);
+    S.board.cells[at(1, 1)].dark = true; S.init = cloneBoard(S.board); S.movesMax = 10;
+    tapCell(at(3, 3)); tapCell(at(0, 4));
+    useSkill(inst('timeWalk'), null);
+    skT.timeWalk = S.moves === 10 && JSON.stringify(darkSet()) === JSON.stringify([at(1, 1)]); }
+  // 七色の灯：4属性そろうとコスト-1
+  { setupSk(['prism', 'ember', 'freeze', 'bolt', 'halo']);
+    const halo = G.run.skills.find(s => s.id === 'halo');
+    skT.prism = skillCost(halo) === 1; }
+  // 残光：形を変えたタップで闇が4つ以上減れば、手数を消費しない
+  { const S = setupSk(['halo', 'afterglow']);
+    areaCells(S.board, at(2, 2), 'square').filter(i => i !== at(3, 3)).forEach(i => { S.board.cells[i].dark = true; });
+    useSkill(inst('halo'), null);
+    const m = S.moves;
+    tapCell(at(2, 2));
+    skT.afterglow = S.moves === m; }
+  // 氷柱：行がまとめて凍る
+  { const S = setupSk(['icicle']);
+    useSkill(inst('icicle'), at(0, 3));
+    skT.icicle = [0, 1, 2, 3, 4].every(x => S.board.cells[at(x, 3)].frozen >= 2) && S.board.cells[at(0, 2)].frozen === 0; }
+  // 不知火：封じられた闇がすべて灯る
+  { const S = setupSk(['shiranui']);
+    [at(0, 0), at(4, 4)].forEach(i => { S.board.cells[i].dark = true; S.board.cells[i].seal = true; });
+    S.board.cells[at(2, 2)].dark = true;
+    useSkill(inst('shiranui'), null);
+    skT.shiranui = JSON.stringify(darkSet()) === JSON.stringify([at(2, 2)]); }
+  // 雷網：闇のかたまりごとに1マス
+  { const S = setupSk(['thunderNet']);
+    [at(0, 0), at(1, 0), at(4, 4), at(4, 3)].forEach(i => { S.board.cells[i].dark = true; });
+    useSkill(inst('thunderNet'), null);
+    const d = darkSet();
+    skT.thunderNet = d.length === 2 && d.some(i => i < 5) && d.some(i => i >= 15); }
+  // 陽炎：炎の術のあと、手数を消費しないタップ
+  { const S = setupSk(['ember', 'heatHaze'], 2);
+    S.board.cells[at(0, 0)].dark = true; S.board.cells[at(4, 4)].dark = true;
+    useSkill(inst('ember'), at(0, 0));
+    const m = S.moves; tapCell(at(2, 2));
+    skT.heatHaze = S.moves === m && S.mods.stopwatch === 1; }
+  // 宵闇の衣：灯火が半分以下なら手数+
+  { newRun({ charId: 'apprentice', asc: 0 }); G.run.skills = []; G.run.equipped = []; gainSkill('duskveil');
+    G.run.hp = 3; G.run.maxHp = 10;
+    prepareStage({ type: 'battle', spec: makeSpec('battle', 1, 3) });
+    skT.duskveil = G.stage.moves === G.stage.par + G.stage.spec.slack + 1; }
+  // 静謐：無駄のない灯しで灯火+1
+  { const S = setupSk(['stillness']);
+    G.run.hp = 5; S.board.cells[at(2, 2)].dark = true; S.par = 5; S.waveTaps = 0;
+    S.board.cells[at(2, 2)].dark = false; realCheckClear();
+    skT.stillness = G.run.hp === 6; }
+  // 研鑽：灯の間で芯を整えると、ほかの術も育つ
+  { newRun({ charId: 'apprentice', asc: 0 }); G.run.skills = []; G.run.equipped = [];
+    gainSkill('whetstone'); const a = gainSkill('ember'); const b = gainSkill('bolt');
+    G.run.phase = 'rest'; restUpgrade(a.uid);
+    skT.whetstone = a.lv === 2 && b.lv === 2; }
+
+  // ---- コンボ ----
+  { const S = setupSk(['halo', 'frostward']);
+    useSkill(inst('halo'), null); tapCell(at(2, 2));
+    skT.c_auroraNone = S.board.cells.every(c => !c.frozen); // 全部闇になったので、灯ったマスはない
+    S.board.cells.forEach(c => { c.dark = true; }); useSkill(inst('halo'), null); tapCell(at(2, 2));
+    skT.c_aurora = [at(1, 1), at(2, 2), at(3, 3)].every(i => S.board.cells[i].frozen >= 1); }
+  { const S = setupSk(['stasis', 'glacier']);
+    S.board.cells[at(0, 0)].frozen = 2; S.board.cells[at(4, 4)].dark = true;
+    useSkill(inst('stasis'), null); tapCell(at(2, 2)); tapCell(at(2, 2));
+    skT.c_frozentime = S.board.cells[at(0, 0)].frozen === 2; }
+  { const S = setupSk(['sacrifice', 'bloodPact']);
+    useSkill(inst('bloodPact'), null); const hp = G.run.hp;
+    useSkill(inst('sacrifice'), at(2, 2));
+    skT.c_crimson = G.run.hp === hp; }
+  { const S = setupSk(['stillness', 'timeWalk']);
+    tapCell(at(2, 2)); tapCell(at(1, 1));
+    useSkill(inst('timeWalk'), null);
+    skT.c_rebirth = S.waveTaps === 0; }
+  { const S = setupSk(['icicle', 'mirror']);
+    useSkill(inst('icicle'), at(0, 0));
+    skT.c_icemirror = S.board.cells[at(2, 4)].frozen > 0 && S.board.cells[at(2, 0)].frozen > 0; }
+  { const S = setupSk(['charge', 'thunderclap']);
+    S.chain = 1; useSkill(inst('charge'), null); tapCell(at(2, 2));
+    skT.c_stormfront = S.chain === 2; }
+
+  checkClear = realCheckClear;
+  // ---- 報酬のシナジー枠：関係のある術だけが出る ----
+  { newRun({ charId: 'apprentice', asc: 0 });
+    const rel = new Set(relatedSkillIds());
+    const old = BALANCE.relatedChance; BALANCE.relatedChance = 1;
+    let ok = rel.size > 0;
+    for (let k = 0; k < 60; k++) {
+      const o = genCardOptions(3, { skillOnly: true });
+      if (!rel.has(o[0].id)) ok = false;
+    }
+    BALANCE.relatedChance = old;
+    skT.related = ok; }
+
+  // ---- 全ての術を、いろいろな盤面で何度も使っても壊れない ----
+  { let ok = true, msg = '';
+    const ids = Object.keys(SKILLS).filter(id => SKILLS[id].kind === 'active');
+    for (let k = 0; k < 240 && ok; k++) {
+      newRun({ charId: 'apprentice', asc: 0 });
+      const R = G.run;
+      R.skills = []; R.equipped = []; R.slots = 6; R.hp = 50; R.maxHp = 50;
+      G.run.route = ['ash', k % 2 ? 'mirror' : 'clock', k % 3 ? 'night' : 'sun'];
+      G.run.floor = 1 + (k % 21);
+      const pick = rshuffle(R.rng, Object.keys(SKILLS)).slice(0, 6);
+      pick.forEach(id => { const s = gainSkill(id); s.lv = 1 + (k % 3); });
+      try {
+        if (G.run.floor % 7 === 0) prepareStage({ type: 'boss' });
+        else prepareStage({ type: 'battle', spec: makeSpec('battle', actOf(G.run.floor), localOf(G.run.floor)) });
+        for (let t = 0; t < 30 && G.stage && !G.stage.done; t++) {
+          const S = G.stage;
+          if (S.clearing) { continueAfterClear(); continue; }
+          S.energy = 6;
+          const cells = S.board.cells.map((c, i) => i).filter(i => !S.board.cells[i].wall && !S.board.cells[i].lock);
+          const acts = equippedSkills().filter(s => SKILLS[s.id].kind === 'active');
+          if (t % 2 && acts.length) {
+            const s = rpick(R.rng, acts);
+            const dark = cells.filter(i => S.board.cells[i].dark);
+            useSkill(s.uid, rpick(R.rng, dark.length ? dark : cells));
+          } else tapCell(rpick(R.rng, cells));
+          const bad = [S.moves, S.energy, S.chain, G.run.hp].find(v => typeof v !== 'number' || Number.isNaN(v));
+          if (bad !== undefined) { ok = false; msg = 'NaN after ' + pick.join(','); }
+          if (Object.values(S.mods).some(v => !(v >= 0))) { ok = false; msg = 'mods ' + JSON.stringify(S.mods); }
+        }
+      } catch (e) { ok = false; msg = pick.join(',') + ' ' + e.stack; }
+    }
+    skT.robust = ok; skT.robustMsg = msg; }
+`);
+const sk = run('skT');
+for (const [k, label] of Object.entries({
+  wildfire: '野火：闇が続くかぎり左右へ灯し、灯ったマスで止まる', halo: '光環：3×3で押し、予告と一致', sweep: '横薙ぎ：横3マスで押す',
+  charge: '帯電：闇が減らないタップでも連灯が途切れない', thunderclap: '雷鳴：連灯4で手数+1', stasis: '停滞：闇の手が止まる',
+  hibernate: '冬籠り：凍ったマスがあれば、手数切れの削りが4回に1回', shadowstep: '影踏み：燐で肩代わりし、回数を超えると灯火が減る',
+  sacrifice: '身代わり：灯火を払い、手数を使わず反転・封じも解く', timeWalk: '時渡り：盤面と手数が始まりに戻る',
+  prism: '七色の灯：4属性でコスト-1', afterglow: '残光：形を変えたタップで闇を大きく減らすと手数を消費しない',
+  icicle: '氷柱：行がまとめて凍る', shiranui: '不知火：封じられた闇がすべて灯る', thunderNet: '雷網：闇のかたまりごとに1マス灯す',
+  heatHaze: '陽炎：炎の術のあと手数を消費しないタップ', duskveil: '宵闇の衣：灯火が半分以下で手数+', stillness: '静謐：無駄のない灯しで灯火+1',
+  whetstone: '研鑽：芯を整えるとほかの術も育つ',
+  c_aurora: 'コンボ極光：光環で灯ったマスが凍る', c_frozentime: 'コンボ凍てる刻：停滞中は凍結が減らない', c_crimson: 'コンボ紅月：血の契約のあと身代わりが無償',
+  c_rebirth: 'コンボ再誕：時渡りでタップ数を数え直す', c_icemirror: 'コンボ氷鏡：点対称の行も凍る', c_stormfront: 'コンボ前線：帯電中は減らなくても連灯+1',
+  related: '報酬のシナジー枠：関係のある術だけが出る', robust: 'すべての術を色々な盤面で使っても壊れない（NaN・例外なし）',
+})) check(label, sk[k], k === 'robust' ? sk.robustMsg : '');
+console.log('  新しい術とコンボを検証');
+
 // ---------- 1.8 撃破の記録と、冒険の顛末 ----------
 run(`
   var taleT = {};

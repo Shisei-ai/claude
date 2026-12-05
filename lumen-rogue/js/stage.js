@@ -17,6 +17,41 @@
 let ACT = null; // 今まさに処理中の行動の記録（何マス灯ったか など）
 
 /**
+ * 術がかけた「次のタップへの効果」の残り回数。
+ *   diagonal 斜光（×字） / lance 光槍（行と列） / halo 光環（3×3） / sweep 横薙ぎ（横3マス）
+ *   mirror 影写し / stopwatch 手数を消費しない / charge 帯電（連灯が途切れない）
+ *   stasis 停滞（闇の手・番人の理が止まる）
+ */
+function freshMods() {
+  return { diagonal: 0, lance: 0, halo: 0, sweep: 0, mirror: 0, stopwatch: 0, charge: 0, stasis: 0 };
+}
+/** 古いセーブ（効果の種類が少なかった頃）でも動くように、欠けている効果を0で埋める */
+function modsOf(S) {
+  const m = S.mods || (S.mods = freshMods());
+  for (const k of Object.keys(freshMods())) if (typeof m[k] !== 'number') m[k] = 0;
+  return m;
+}
+/** フラグの数をひとつ進めて返す（古いセーブでは undefined なので 0 から） */
+function bump(S, k) { S.flags[k] = (S.flags[k] || 0) + 1; return S.flags[k]; }
+
+/**
+ * 今タップしたら、どの形で押されるか。
+ * 形を変える術（斜光・光環・横薙ぎ）は重ねがけすると形が合わさる。光槍は行と列を足す。
+ * shaped は「術で形を変えたタップか」（残光の判定に使う）
+ */
+function tapShapes(S) {
+  const m = modsOf(S);
+  const shapes = [];
+  if (m.diagonal > 0) shapes.push('x');
+  if (m.halo > 0) shapes.push('square');
+  if (m.sweep > 0) shapes.push('hline');
+  const shaped = shapes.length > 0 || m.lance > 0;
+  if (!shapes.length) shapes.push(S.board.pattern);
+  if (m.lance > 0) shapes.push('lance');
+  return { shapes, shaped };
+}
+
+/**
  * 演出イベントを積む。ルールの処理（このファイル）は画面を知らなくてよいように、
  * 「何が起きたか」だけを G.stage.fx に記録し、描画側（ui.js / fx.js）が読んで演出にする。
  * テストなど画面がない環境ではたまる一方なので、古いものから捨てる。
@@ -44,7 +79,7 @@ function beginStage() {
     moves: 0, movesMax: 0,
     energy: 0, chain: 0, bestChain: 0, chainPaid: 0,
     waveTaps: 0, perfectWaves: 0, // 最短手数以内で灯しきった盤面の数
-    mods: { diagonal: 0, lance: 0, mirror: 0, stopwatch: 0 },
+    mods: freshMods(),
     flags: { bloodstorm: false, timeSave: false, otTick: 0 },
     uses: {}, history: [], hints: [], fixes: [], hintArea: [],
     taps: 0, erosionCount: 0, staticCount: 0, ruleCount: 0, // ruleCount：番人の理（鼓動・闇の核）の手数カウント
@@ -106,13 +141,14 @@ function setupWave(w) {
   S.movesMax = S.moves;
   S.waveTaps = 0;
   S.uses = {}; // 術の使用回数制限は「1盤面（1幕）ごと」に数え直す
+  S.flags.stepUsed = 0; // 影踏み：1盤面ごと
   S.history = [];
   S.hints = [];
   S.fixes = [];
   S.hintArea = [];
   S.erosionCount = 0;
   S.ruleCount = 0;
-  S.mods = { diagonal: 0, lance: 0, mirror: 0, stopwatch: 0 };
+  S.mods = freshMods();
   S.clearing = null;
   runHooks('waveStart');
   if (hasSet('light', 3)) showHints(1, true);
@@ -276,6 +312,8 @@ function addChain(k) {
       sfx('chain');
       if (hasCombo('thunderfire')) randomDark(1).forEach(i => cellLight(i));
     }
+    const tc = equippedLv('thunderclap');
+    if (tc && S.chain % [4, 3, 2][tc - 1] === 0) addMoves(1);
   }
 }
 
@@ -305,6 +343,88 @@ function runDamage(n, canNegate = true) {
 
 function stageDamage(n) {
   if (runDamage(n)) G.stage.dead = true;
+}
+
+/**
+ * 手数切れのタップ。ふつうは灯火が削られるが、遺物や術で軽くできる。
+ * 上から順に試し、どれかが肩代わりしたら削られない
+ */
+function overtimeHit() {
+  const S = G.stage;
+  const R = G.run;
+  // 砂時計の欠片：2タップに1回
+  if (hasRelic('hourglass') && bump(S, 'otTick') % 2 === 1) return;
+  // 冬籠り：凍ったマスがある間
+  const hb = equippedLv('hibernate');
+  if (hb && S.board.cells.some(c => c.frozen > 0)) {
+    if (bump(S, 'hibTick') % (hb + 1) !== 0) return;
+  }
+  // 長夜：灯火が半分以下なら2タップに1回
+  if (hasCombo('longnight') && R.hp <= R.maxHp / 2 && bump(S, 'nightTick') % 2 === 1) return;
+  // 影踏み：燐で払う
+  const sh = equippedLv('shadowstep');
+  if (sh && S.energy > 0 && (S.flags.stepUsed || 0) < sh + 1) {
+    S.energy--;
+    bump(S, 'stepUsed');
+    toast('影踏み：灯火の代わりに燐を払った', 'energy');
+    return;
+  }
+  stageDamage(BALANCE.overtimeHp);
+}
+
+/** 宿した術の属性が何種類あるか（無属性は数えない）。七色の灯で使う */
+function elementKinds() {
+  return new Set(equippedSkills().map(s => SKILLS[s.id].el).filter(el => el !== 'none')).size;
+}
+
+/** 闇マス t から、dirs の向き（h=左右 / hv=上下左右）に闇が続くかぎりのマス（野火） */
+function darkRun(t, dirs) {
+  const b = G.stage.board;
+  if (!b.cells[t] || !b.cells[t].dark) return [];
+  const out = new Set([t]);
+  const vecs = dirs === 'h' ? [[1, 0], [-1, 0]] : [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  for (const [dx, dy] of vecs) {
+    let [x, y] = xyOf(b, t);
+    // 輪廻の回廊（端がつながる盤面）でも、ひと回りしたら止まる
+    for (let k = 0; k < b.w + b.h; k++) {
+      x += dx; y += dy;
+      const j = idxOf(b, x, y);
+      if (j < 0 || out.has(j) || b.cells[j].wall || !b.cells[j].dark) break;
+      out.add(j);
+    }
+  }
+  return [...out];
+}
+
+/** 闇のかたまり（上下左右でつながった闇）の一覧（雷網） */
+function darkIslands() {
+  const b = G.stage.board;
+  const seen = new Set();
+  const out = [];
+  b.cells.forEach((c, i) => {
+    if (seen.has(i) || c.wall || !c.dark) return;
+    const isl = connectedDark(i, Infinity);
+    isl.forEach(j => seen.add(j));
+    out.push(isl);
+  });
+  return out;
+}
+
+/** 時渡り：盤面と手数を、この盤面の始まりに戻す */
+function timeWalk() {
+  const S = G.stage;
+  S.board = cloneBoard(S.init);
+  S.moves = S.movesMax;
+  S.mods = freshMods();
+  S.chain = 0;
+  S.erosionCount = 0;
+  S.ruleCount = 0;
+  S.history = [];
+  S.hints = [];
+  S.fixes = [];
+  S.hintArea = [];
+  if (hasCombo('rebirth')) S.waveTaps = 0; // 再誕：もう一度「無駄のない灯し」を狙える
+  toast('時が、この盤面の始まりへ戻った', 'moves');
 }
 
 /**
@@ -404,7 +524,15 @@ const API = {
   connectedDark: (t, n) => connectedDark(t, n),
   gainEnergy: (n, src) => gainEnergy(n, src),
   addMoves: (n, alsoMax) => addMoves(n, alsoMax),
-  addMod: (k, n) => { G.stage.mods[k] += n; },
+  addMod: (k, n) => { modsOf(G.stage)[k] += n; },
+  darkRun: (t, dirs) => darkRun(t, dirs),
+  darkIslands: () => darkIslands(),
+  pickFrom: (list, n) => rshuffle(G.run.rng, list.slice()).slice(0, n),
+  /** マス t を「タップしたのと同じ形」（盤面の法則どおり）のマス一覧 */
+  pressShape: t => patternCells(G.stage.board, t, [G.stage.board.pattern]),
+  timeWalk: () => timeWalk(),
+  spread: (from, n) => spreadFire(from, n),
+  maxHp: () => G.run.maxHp,
   addChain: n => addChain(n),
   showHints: (n, vague) => showHints(n, false, vague),
   rewind: () => rewindOnce(),
@@ -439,6 +567,8 @@ function doAction(kind, info, fn) {
   // スキル・アイテムは連灯を伸ばさない（術で燐を稼いで、また術を使う…という循環を断つ）
   if (kind === 'tap' && !ACT.skipChain && ACT.changed) {
     if (darkCount(S.board) < darkBefore) addChain(1);
+    // 帯電：闇が減らなくても途切れない（前線のコンボなら、それでも+1）
+    else if (ACT.charged) { if (hasCombo('stormfront')) addChain(1); }
     else S.chain = 0;
   }
   if (ACT.changed) {
@@ -474,9 +604,12 @@ function afterTap() {
   S.waveTaps++;
   G.run.stats.taps++;
 
-  // 凍結の残り時間を1減らす。氷葬のマスは解けると同時に砕けて灯る
+  // 停滞：このタップでは闇の手・番人の理が起きない（残り回数はこのタップの最後に減らす）
+  const still = modsOf(S).stasis > 0;
+  // 凍結の残り時間を1減らす。氷葬のマスは解けると同時に砕けて灯る（凍てる刻：停滞中は減らない）
+  const keepIce = still && hasCombo('frozentime');
   b.cells.forEach((c, i) => {
-    if (c.frozen > 0) {
+    if (c.frozen > 0 && !keepIce) {
       c.frozen--;
       if (c.frozen === 0 && c.shatter) { c.shatter = false; cellLight(i); }
     }
@@ -485,7 +618,7 @@ function afterTap() {
   // 静電気（パッシブ）
   const st = equippedLv('staticField');
   if (st) {
-    S.staticCount += hasCombo('eternity') && ACT.stopped ? 2 : 1;
+    S.staticCount += (hasCombo('eternity') && ACT.stopped) || (hasCombo('livewire') && ACT.charged) ? 2 : 1;
     const every = [5, 4, 3][st - 1];
     while (S.staticCount >= every) {
       S.staticCount -= every;
@@ -497,7 +630,7 @@ function afterTap() {
 
   // 侵蝕：このタップで灯しきっていなければ、闇の手がどこかのマスを押す。
   // 1マスだけ闇に戻すと「解けない形」になりうるので、必ず「押す」ことで解ける状態を保つ。
-  if (S.spec.erosion && !isCleared(b, hasSet('ice', 3))) {
+  if (S.spec.erosion && !still && !isCleared(b, hasSet('ice', 3))) {
     S.erosionCount++;
     if (S.erosionCount % S.spec.erosion === 0) {
       const p = erosionPress();
@@ -510,7 +643,8 @@ function afterTap() {
   }
 
   // 番人の理（鼓動・闇の核）
-  bossRuleTick();
+  if (!still) bossRuleTick();
+  else S.mods.stasis--;
 }
 
 /**
@@ -592,7 +726,7 @@ function timeLimitCheck() {
   S.chain = 0;
   S.ruleCount = 0;
   S.erosionCount = 0;
-  S.mods = { diagonal: 0, lance: 0, mirror: 0, stopwatch: 0 };
+  S.mods = freshMods();
   S.lastCells = S.board.cells.map((c, i) => i);
   fxPush({ t: 'timeReset' });
   toast('刻喰らいが時を喰らった。盤面が最初に戻る（灯火-2）', 'warn');
@@ -625,6 +759,8 @@ function checkClear() {
     S.perfectWaves++;
     gainEnergy(BALANCE.perfectEnergy, '無駄のない灯し！');
     syncEnergy();
+    const st = equippedLv('stillness');
+    if (st && (S.flags.stillUsed || 0) < st) { bump(S, 'stillUsed'); healRun(1); toast('静謐：灯火+1', 'good'); }
   }
   S.clearing = S.wave + 1 < S.waves ? 'wave' : 'stage';
   const bossDown = S.clearing === 'stage' && S.kind === 'boss'; // 番人の最後の幕を灯した
@@ -660,8 +796,7 @@ function tapPreview(i) {
   const b = S.board;
   const c = b.cells[i];
   if (!c || c.wall || c.lock) return [];
-  const shapes = [S.mods.diagonal > 0 ? 'x' : b.pattern];
-  if (S.mods.lance > 0) shapes.push('lance');
+  const { shapes } = tapShapes(S);
   const out = new Set(patternCells(b, i, shapes));
   if (S.mods.mirror > 0 || b.mirrorTap) {
     const m = mirrorIndex(b, i);
@@ -681,11 +816,15 @@ function tapCell(i) {
 
   const ok = doAction('tap', { origin: i }, () => {
     let overtime = false;
-    if (S.mods.stopwatch > 0) {
+    let spentMove = false;
+    const mods = modsOf(S);
+    ACT.charged = mods.charge > 0;
+    if (mods.stopwatch > 0) {
       S.mods.stopwatch--;
       ACT.stopped = true;
     } else if (S.moves > 0) {
       S.moves--;
+      spentMove = true;
       if (S.moves === 0 && hasSet('time', 3) && !S.flags.timeSave) {
         S.flags.timeSave = true;
         S.moves += 3;
@@ -696,26 +835,36 @@ function tapCell(i) {
     }
 
     const darkBefore = darkCount(S.board);
-    const shapes = [S.mods.diagonal > 0 ? 'x' : S.board.pattern];
-    if (S.mods.lance > 0) shapes.push('lance');
+    const { shapes, shaped } = tapShapes(S);
+    const usedHalo = mods.halo > 0;
+    const usedLance = mods.lance > 0;
     patternCells(S.board, i, shapes).forEach(j => cellToggle(j));
     // 影写し（術）か、鏡写しの理：点対称の位置でも同じ形で押す
     if (S.mods.mirror > 0 || S.board.mirrorTap) {
       const m = mirrorIndex(S.board, i);
       if (m !== i && !S.board.cells[m].wall) patternCells(S.board, m, shapes).forEach(j => cellToggle(j));
     }
-    for (const k of ['diagonal', 'lance', 'mirror']) if (S.mods[k] > 0) S.mods[k]--;
+    for (const k of ['diagonal', 'lance', 'halo', 'sweep', 'mirror', 'charge']) if (mods[k] > 0) mods[k]--;
 
-    // 貪光の理：闇を増やすタップは、手数がさらに1減る（手数がなければ灯火が削れる）
-    if (S.spec.devour && darkCount(S.board) > darkBefore) {
+    // 極光（光環＋霜の守り）：光環のタップで灯ったマスは、次の1手のあいだ凍る
+    // （凍結はこのタップの終わりにも1減るので、2を入れておく）
+    if (usedHalo && hasCombo('aurora')) ACT.litCells.slice().forEach(j => freezeCell(j, 2, false));
+
+    // 残光：形を変えたタップで闇を大きく減らせたら、手数を返す
+    const ag = equippedLv('afterglow');
+    if (ag && shaped && spentMove) {
+      const need = usedLance && hasCombo('sunspear') ? 1 : [4, 3, 2][ag - 1];
+      if (darkBefore - darkCount(S.board) >= need) { S.moves++; toast('残光：手数を消費しなかった', 'moves'); }
+    }
+
+    // 貪光の理：闇を増やすタップは、手数がさらに1減る（手数がなければ灯火が削れる）。停滞中は起きない
+    if (S.spec.devour && !(mods.stasis > 0) && darkCount(S.board) > darkBefore) {
       if (S.moves > 0) S.moves--; else stageDamage(1);
       fxPush({ t: 'devour', at: i });
       toast('黒い太陽が光を喰らった（手数-1）', 'warn');
     }
 
-    if (overtime && !(hasRelic('hourglass') && ++S.flags.otTick % 2 === 1)) {
-      stageDamage(BALANCE.overtimeHp);
-    }
+    if (overtime) overtimeHit();
     // ヒントどおりに押したらそのヒントを消す。違うところを押したらヒントは古くなるので全部消す
     if (S.hints.includes(i)) S.hints = S.hints.filter(h => h !== i);
     else S.hints = [];
@@ -733,6 +882,9 @@ function skillCost(inst) {
   if (def.el === 'fire' && hasSet('fire', 2)) c--;
   if (inst.id === 'pinpoint' && hasCombo('mirrorlight') && G.stage && G.stage.mods.mirror > 0) c--;
   if (inst.id === 'invert' && hasCombo('whitenight')) c--;
+  if (def.el === 'fire' && hasCombo('blazeclock') && G.stage && modsOf(G.stage).stopwatch > 0) c--;
+  const pr = equippedLv('prism');
+  if (pr && elementKinds() >= (pr === 1 ? 4 : 3)) c--;
   const ls = equippedLv('lastStand');
   if (ls && G.run.hp <= G.run.maxHp * [0.5, 0.6, 0.7][ls - 1]) c--;
   if (hasRelic('cursedRing')) c--;
@@ -762,7 +914,7 @@ function useSkill(uid, target) {
   if (def.target === 'cell') {
     const c = S.board.cells[target];
     if (!c || c.wall) return false;
-    if (inst.id === 'chainBolt' && !c.dark) { toast('闇のマスを選んでください', 'warn'); return false; }
+    if ((inst.id === 'chainBolt' || def.needsDark) && !c.dark) { toast('闇のマスを選んでください', 'warn'); return false; }
   }
   const cost = skillCost(inst);
   const ok = doAction('skill', { skillId: inst.id, cost, noHistory: def.noHistory, origin: target, el: def.el }, () => {
@@ -772,7 +924,10 @@ function useSkill(uid, target) {
     def.use(API, inst.lv, target);
     // 延焼（パッシブ）：炎の術で灯したマスのとなりの闇に燃え移る
     const kd = equippedLv('kindling');
-    if (def.el === 'fire' && kd && ACT.litCells.length) spreadFire(ACT.litCells.slice(), kd);
+    if (def.el === 'fire' && kd && ACT.litCells.length) spreadFire(ACT.litCells.slice(), kd * (inst.id === 'wildfire' && hasCombo('wildland') ? 2 : 1));
+    // 陽炎：炎の術のあと、手数を消費しないタップ
+    const hh = equippedLv('heatHaze');
+    if (def.el === 'fire' && hh) S.mods.stopwatch += hh;
     if (def.el === 'fire' && hasSet('fire', 3)) randomDark(1).forEach(i => cellLight(i));
     if (def.el === 'thunder' && hasSet('thunder', 3) && ACT.lit > 0) addChain(1);
   });
@@ -809,7 +964,7 @@ function resetBoard() {
   S.chain = 0;
   S.erosionCount = 0;
   S.ruleCount = 0;
-  S.mods = { diagonal: 0, lance: 0, mirror: 0, stopwatch: 0 };
+  S.mods = freshMods();
   S.lastCells = S.board.cells.map((c, i) => i);
 }
 

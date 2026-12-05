@@ -495,7 +495,11 @@ SCREENS.stage = () => {
   if (S.mods.diagonal) tags.push(`<span class="tag buff">斜光×${S.mods.diagonal}</span>`);
   if (S.mods.lance) tags.push(`<span class="tag buff">光槍×${S.mods.lance}</span>`);
   if (S.mods.mirror) tags.push(`<span class="tag buff">影写し×${S.mods.mirror}</span>`);
-  if (S.mods.stopwatch) tags.push(`<span class="tag buff">時止め×${S.mods.stopwatch}</span>`);
+  if (S.mods.stopwatch) tags.push(`<span class="tag buff">手数不要×${S.mods.stopwatch}</span>`);
+  if (S.mods.halo) tags.push(`<span class="tag buff">光環×${S.mods.halo}</span>`);
+  if (S.mods.sweep) tags.push(`<span class="tag buff">横薙ぎ×${S.mods.sweep}</span>`);
+  if (S.mods.charge) tags.push(`<span class="tag buff">帯電×${S.mods.charge}</span>`);
+  if (S.mods.stasis) tags.push(`<span class="tag buff">停滞×${S.mods.stasis}</span>`);
   if (S.flags.bloodstorm) tags.push('<span class="tag buff">血の嵐</span>');
   if (S.spec.heartEvery) tags.push(`<span class="tag rule">鼓動 ${ruleLeft}手後</span>`);
   if (S.spec.coreEvery) tags.push(`<span class="tag rule">核の脈動 ${ruleLeft}手後</span>`);
@@ -532,7 +536,7 @@ SCREENS.stage = () => {
     const def = SKILLS[selSkill.id];
     const block = skillBlockReason(selSkill);
     info = `<div class="info sel" style="--c:${ELEMENTS[def.el].color}"><div><b>${def.name} Lv${selSkill.lv}</b>（燐${skillCost(selSkill)}）<br>${esc(def.desc(selSkill.lv))}</div>
-      ${block ? `<span class="warn-t">${esc(block)}</span>` : def.target === 'cell' ? '<span class="hint-t">対象のマスをタップ</span>' : '<button class="btn small primary" data-act="fireSel">発動</button>'}
+      ${block ? `<span class="warn-t">${esc(block)}</span>` : def.target === 'cell' ? `<span class="hint-t">対象の${def.needsDark || selSkill.id === 'chainBolt' ? '闇' : 'マス'}をタップ</span>` : '<button class="btn small primary" data-act="fireSel">発動</button>'}
       <button class="x" data-act="cancelSel" aria-label="選択解除">×</button></div>`;
   } else if (selItem) {
     info = `<div class="info sel"><div><b>${selItem.name}</b><br>${esc(selItem.desc)}</div>
