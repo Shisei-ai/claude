@@ -1024,3 +1024,13 @@ h1 small { display: block; font: 700 12px/1 "Zen Kaku Gothic New", sans-serif; c
 .cell.lit.pv-off { filter: brightness(.45) saturate(.6); box-shadow: inset 0 0 0 2px rgba(255,140,120,.85); }
 /* 指を置いているマス */
 .cell.pv-origin { outline: 2px solid #fff; outline-offset: 2px; z-index: 1; }
+
+/* ---------- 油売り：他の棚を見る ---------- */
+.reroll-row { display: flex; justify-content: flex-end; margin: 4px 0 -4px; }
+.reroll-row small { margin-left: 6px; opacity: .75; }
+/* 引き直した直後：品が下からふわっと並び直る */
+.wares.restock .ware { animation: restock .38s ease-out both; }
+.wares.restock .ware:nth-child(2) { animation-delay: .05s; }
+.wares.restock .ware:nth-child(3) { animation-delay: .1s; }
+@keyframes restock { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wares.restock .ware { animation: none; } }

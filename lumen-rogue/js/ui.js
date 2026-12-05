@@ -627,12 +627,18 @@ SCREENS.shop = () => {
   const skills = S.skills.map((e, i) => `<div class="ware">${skillCard(e.id, 1, { showUpgrade: true })}${buyBtn('skill', i, e.price, e.sold)}</div>`).join('');
   const items = S.items.map((e, i) => `<div class="ware">${optionCard({ kind: 'item', id: e.id })}${buyBtn('item', i, e.price, e.sold)}</div>`).join('');
   const relic = S.relic ? `<div class="ware">${optionCard({ kind: 'relic', id: S.relic.id })}${buyBtn('relic', 0, S.relic.price, S.relic.sold)}</div>` : '';
+  const left = shopRerollsLeft();
+  // 引き直した直後だけ、品が並び直る動き
+  const fresh = Date.now() - (UI.restockAt || 0) < 500 ? ' restock' : '';
   return `<div class="screen shop">
     ${topBar()}
     <h2>油売り</h2>
     <p class="note">「……蒼い火か。珍しいね。燃やすものなら、なんでも揃ってるよ」 ${UI.shopMsg ? `<b class="warn-t">${esc(UI.shopMsg)}</b>` : ''}</p>
-    <h3>術の書</h3><div class="wares">${skills}</div>
-    <h3>道具・光の遺物</h3><div class="wares">${items}${relic}</div>
+    <div class="reroll-row">
+      <button class="btn ghost small" data-act="reroll" ${left > 0 ? '' : 'disabled'}>他の棚を見る <small>残り${left}</small></button>
+    </div>
+    <h3>術の書</h3><div class="wares${fresh}">${skills}</div>
+    <h3>道具・光の遺物</h3><div class="wares${fresh}">${items}${relic}</div>
     <h3>サービス</h3>
     <div class="wares">
       <div class="ware"><div class="card"><div class="card-h"><b>油を注ぐ</b></div><p>灯火を4取り戻す</p></div>${buyBtn('heal', 0, priceOf(BALANCE.prices.heal), S.healSold)}</div>
@@ -1148,6 +1154,12 @@ const ACTIONS = {
     if (!err) sfx('buy');
     render();
   },
+  reroll: () => {
+    const err = shopReroll();
+    UI.shopMsg = err || '';
+    if (!err) UI.restockAt = Date.now();
+    render();
+  },
   leaveShop: () => { UI.shopMsg = ''; finishRoom(); render(); window.scrollTo(0, 0); },
   restHeal: () => { restHeal(); render(); window.scrollTo(0, 0); },
   restUpgradeMenu: () => {
@@ -1191,7 +1203,7 @@ const ACTIONS = {
 // ボタンごとの効果音（書いていないボタンは、ごく小さな「カチッ」）
 const ACT_SFX = {
   room: 'select', startRun: 'select', continue: 'select', daily: 'select',
-  pick: 'pick', restHeal: 'heal', pickChar: 'pick',
+  pick: 'pick', restHeal: 'heal', pickChar: 'pick', reroll: 'restock',
   eventOpt: () => (G.run && G.run.event && G.run.event.id === 'branch' ? 'branch' : 'pick'),
 };
 // 自分で音を鳴らすボタン・音のいらない操作

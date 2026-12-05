@@ -852,6 +852,12 @@ const SFX = {
     INST.pluck(c, d, t, sceneHz(0, -1), 0.1, 0.6);
     INST.whoosh(c, d, t + 0.02, 0.35, 0.035, 400, 1400, g);
   },
+  /** 他の棚を見る：布をめくる音と、木の棚が鳴る低い音 */
+  restock(c, d, t, a, g) {
+    INST.whoosh(c, d, t, 0.3, 0.04, 2400, 700, g);
+    INST.pluck(c, d, t + 0.16, sceneHz(-3, -1), 0.07, 0.5);
+    INST.pluck(c, d, t + 0.24, sceneHz(0, -1), 0.06, 0.6);
+  },
   /** 報酬やイベントの選択肢を選ぶ：2音の小さな鈴 */
   pick(c, d, t) {
     INST.bell(c, d, t, sceneHz(2, 1), 0.05, 1.2);

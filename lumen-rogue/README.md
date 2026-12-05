@@ -157,6 +157,7 @@ icicle: {
 - `startEnergy: 3` / `maxEnergy: 6` … 冒険開始時の燐と、その上限（燐は持ち越し）
 - `clearEnergy` / `perfectEnergy` … クリア・無駄のない灯しで得る燐
 - `overtimeHp: 1` … 手数切れ後のタップで削れる灯火
+- `shopRerolls: 1` / `storeKeyRerolls: 2` … 油売りの「他の棚を見る」の回数と、遺物「蔵の合鍵」で増える回数
 
 ### セーブデータを消したい
 ブラウザの開発者ツールで `localStorage` の `lumen_rogue_meta_v1`（永続データ）と

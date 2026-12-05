@@ -50,6 +50,8 @@ const BALANCE = {
 
   // 油売りの値段
   prices: { common: 50, uncommon: 80, rare: 120, item: 35, relic: 150, heal: 35, cleanse: 60 },
+  shopRerolls: 1,       // 油売りで「他の棚を見る」（品揃えの引き直し）ができる回数。店ごと・無料
+  storeKeyRerolls: 2,   // 遺物「蔵の合鍵」で増える回数
 };
 
 // 属性（エレメント）の表示用データ

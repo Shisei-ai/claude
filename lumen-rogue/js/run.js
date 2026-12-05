@@ -618,27 +618,59 @@ function priceOf(base) {
   return Math.round(base * (G.run.asc >= 4 ? 1.25 : 1));
 }
 
-function genShop() {
+/**
+ * 棚の品（術3・道具2・遺物1）を選ぶ。
+ * avoid に入っている品は、ほかに候補があるかぎり避ける（「他の棚を見る」で同じ品が並ばないように）
+ */
+function stockShelves(avoid = new Set()) {
   const R = G.run;
-  const used = new Set();
+  const used = new Set(avoid);
   const skills = [];
   for (let k = 0; k < 3; k++) {
-    const id = randomSkillId(null, false, used);
+    const id = randomSkillId(null, false, used) || randomSkillId(null, false, new Set(skills.map(s => s.id)));
     if (!id) break;
     used.add(id);
     skills.push({ id, price: priceOf(BALANCE.prices[SKILLS[id].rarity]), sold: false });
   }
   const items = [0, 1].map(() => {
-    const id = randomItemId();
+    const fresh = Object.keys(ITEMS).filter(id => !avoid.has(id));
+    const id = fresh.length ? rpick(R.rng, fresh) : randomItemId();
     return { id, price: priceOf(BALANCE.prices.item + rint(R.rng, -5, 10)), sold: false };
   });
-  const rid = randomRelicId();
-  R.shop = {
-    skills, items,
-    relic: rid ? { id: rid, price: priceOf(BALANCE.prices.relic + rint(R.rng, -10, 30)), sold: false } : null,
+  const relicFresh = relicPool().filter(id => !avoid.has(id));
+  const rid = relicFresh.length ? rpick(R.rng, relicFresh) : randomRelicId();
+  const relic = rid ? { id: rid, price: priceOf(BALANCE.prices.relic + rint(R.rng, -10, 30)), sold: false } : null;
+  return { skills, items, relic };
+}
+
+/** この店で「他の棚を見る」ができる回数（基本 + 遺物） */
+const shopRerollMax = () => BALANCE.shopRerolls + (hasRelic('storeKey') ? BALANCE.storeKeyRerolls : 0);
+/** 残り回数（この機能より前のセーブには回数がないので、その場合は最大値） */
+const shopRerollsLeft = () => (G.run.shop && G.run.shop.rerolls != null ? G.run.shop.rerolls : shopRerollMax());
+
+function genShop() {
+  G.run.shop = {
+    ...stockShelves(),
     healSold: false,
     cleanseSold: false,
+    rerolls: shopRerollMax(),
   };
+}
+
+/**
+ * 他の棚を見る：術・道具・遺物の品揃えを引き直す（サービスはそのまま）。
+ * 売り切れた枠も新しい品になる。今並んでいる品は、なるべく避ける。結果メッセージを返す
+ */
+function shopReroll() {
+  const S = G.run.shop;
+  if (!S) return '店がない';
+  const left = shopRerollsLeft();
+  if (left <= 0) return 'もう、ほかに棚はない';
+  const shown = new Set([...S.skills, ...S.items, ...(S.relic ? [S.relic] : [])].map(e => e.id));
+  Object.assign(S, stockShelves(shown));
+  S.rerolls = left - 1;
+  saveRun();
+  return null;
 }
 
 /** 買い物。結果メッセージを返す */

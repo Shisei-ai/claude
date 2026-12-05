@@ -376,6 +376,8 @@ const RELICS = {
   hourglass:   { name: '砂時計の欠片',   desc: '手数切れで灯火が削られるのが、2タップに1回になる' },
   pouch:       { name: '道具袋',         desc: 'アイテム所持上限+2', onGain(R) { R.itemCap += 2; } },
   fireflyJar:  { name: '蛍の瓶',         desc: 'ステージクリア時に灯火+1' },
+  // 油売りの中で買った場合も、その場で回数が増える
+  storeKey:    { name: '蔵の合鍵',       desc: `油売りで「他の棚を見る」が+${BALANCE.storeKeyRerolls}回`, onGain(R) { if (R.shop) R.shop.rerolls = shopRerollsLeft() + BALANCE.storeKeyRerolls; } },
 };
 
 // ------------------------------------------------------------

@@ -309,6 +309,39 @@ check('タップの予告と、実際に反転したマスが一致する', qt.p
 check('盤面の途中で保存して、同じ状態から再開できる', qt.resume);
 console.log('  タップの予告・途中保存を検証');
 
+// ---------- 1.77 油売り：他の棚を見る ----------
+run(`
+  var shopT = { base: 0, changed: false, keep: false, empty: '', key: 0, keyInShop: 0, resumed: 0 };
+  newRun({ charId: 'apprentice', asc: 0 });
+  G.run.floor = 5; G.run.gold = 999;
+  genShop();
+  shopT.base = shopRerollsLeft();
+  const before = JSON.stringify([G.run.shop.skills, G.run.shop.items, G.run.shop.relic].map(x => JSON.stringify(x)));
+  G.run.shop.healSold = true;
+  shopBuy('skill', 0);
+  shopT.changed = shopReroll() === null && JSON.stringify([G.run.shop.skills, G.run.shop.items, G.run.shop.relic].map(x => JSON.stringify(x))) !== before;
+  // サービスの売り切れはそのまま、術の売り切れ枠は新しい品になる
+  shopT.keep = G.run.shop.healSold === true && G.run.shop.skills.every(e => !e.sold);
+  shopT.empty = shopReroll() || '';
+  // 遺物「蔵の合鍵」：次の店から +2、店の中で買えばその場で +2
+  gainRelic('storeKey');
+  shopT.keyInShop = shopRerollsLeft();
+  genShop();
+  shopT.key = shopRerollsLeft();
+  // セーブして読み込んでも、残り回数は保たれる
+  shopReroll(); saveRun(); G.run = loadRun();
+  shopT.resumed = shopRerollsLeft();
+`);
+const sh = run('shopT');
+check('油売り：「他の棚を見る」は基本1回', sh.base === 1);
+check('油売り：引き直すと品揃えが変わる', sh.changed);
+check('油売り：サービスの売り切れは残り、術の枠は新しい品になる', sh.keep);
+check('油売り：回数を使い切ると引き直せない', sh.empty !== '');
+check('遺物「蔵の合鍵」：店の中で買うとその場で+2', sh.keyInShop === 2);
+check('遺物「蔵の合鍵」：次の店から3回', sh.key === 3);
+check('油売り：残り回数はセーブ・読み込みで保たれる', sh.resumed === 2);
+console.log('  油売りの「他の棚を見る」を検証');
+
 // ---------- 1.8 撃破の記録と、冒険の顛末 ----------
 run(`
   var taleT = {};
@@ -436,6 +469,7 @@ run(`
           break;
         }
         case 'shop':
+          if (rint(BOT, 0, 1)) shopReroll();
           shopBuy('skill', 0); shopBuy('item', 0); shopBuy('relic', 0); shopBuy('heal', 0); shopBuy('cleanse', 0);
           finishRoom(); break;
         case 'rest':
