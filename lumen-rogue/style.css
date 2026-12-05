@@ -1014,3 +1014,23 @@ h1 small { display: block; font: 700 12px/1 "Zen Kaku Gothic New", sans-serif; c
 .vol-row > span { font-weight: 700; white-space: nowrap; }
 .vol-btns { display: flex; gap: 6px; }
 .vol-btns .btn { min-width: 44px; padding-left: 10px; padding-right: 10px; }
+
+/* ---------- タップの予告（指を置いている間） ---------- */
+.board { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.board.previewing .cell { transition: none; }
+/* 闇 → 灯 になるマス：内側から蒼く透ける */
+.cell.pv-on { box-shadow: inset 0 0 0 2px rgba(191,234,255,.95), inset 0 0 16px rgba(76,195,255,.75), 0 0 10px rgba(76,195,255,.45); background: radial-gradient(circle at 50% 46%, rgba(160,220,255,.45), #0c1a2e 75%); }
+/* 灯 → 闇 になるマス：光が陰る */
+.cell.lit.pv-off { filter: brightness(.45) saturate(.6); box-shadow: inset 0 0 0 2px rgba(255,140,120,.85); }
+/* 指を置いているマス */
+.cell.pv-origin { outline: 2px solid #fff; outline-offset: 2px; z-index: 1; }
+
+/* ---------- 遊び方：盤面の読み方の図 ---------- */
+.shapes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; margin: 10px 0; }
+.shape { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.shape small { font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+.shape .minib { grid-template-columns: repeat(var(--w), 15px); gap: 2px; }
+.shape .minib i { width: 15px; height: 15px; border-radius: 4px; position: relative; }
+/* 押すべきマス（押した跡の中心）に、白い点 */
+.shape .minib i.ctr::after { content: ""; position: absolute; inset: 0; margin: auto; width: 5px; height: 5px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #fff, 0 0 10px var(--ao); }
+.shape .minib i.lit.ctr::after { background: #0b1a33; box-shadow: none; }

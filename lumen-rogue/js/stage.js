@@ -63,6 +63,27 @@ function beginStage() {
   syncEnergy();
 }
 
+/** 盤面の途中経過を、保存できる形にする（演出用の一時データは捨て、巻き戻し履歴は直近だけ残す） */
+function packStage() {
+  const S = G.stage;
+  if (!S || S.done || S.dead) return null;
+  return { ...S, fx: [], lastCells: [], history: S.history.slice(-12) };
+}
+
+/** 保存しておいた盤面の途中経過から再開する。なければ、その部屋を最初から始める */
+function resumeStage() {
+  const R = G.run;
+  const saved = R.stageSave;
+  R.stageSave = null;
+  if (saved && saved.board && R.stageData) {
+    G.stage = { ...saved, fx: [], lastCells: saved.board.cells.map((c, i) => i) };
+    syncEnergy();
+    return true;
+  }
+  beginStage();
+  return false;
+}
+
 /** ステージ中の燐を、冒険全体の財布に書き戻す */
 function syncEnergy() {
   if (G.stage && G.run) G.run.energy = G.stage.energy;
@@ -629,6 +650,27 @@ function continueAfterClear() {
 // ============================================================
 // プレイヤーの操作
 // ============================================================
+/**
+ * タップの予告：マス i をタップしたら反転するマスの一覧（術の変形・鏡写しも反映）。
+ * 盤面は変えない。画面側が「指を置いている間」に光らせるのに使う
+ */
+function tapPreview(i) {
+  const S = G.stage;
+  if (!S || !S.board) return [];
+  const b = S.board;
+  const c = b.cells[i];
+  if (!c || c.wall || c.lock) return [];
+  const shapes = [S.mods.diagonal > 0 ? 'x' : b.pattern];
+  if (S.mods.lance > 0) shapes.push('lance');
+  const out = new Set(patternCells(b, i, shapes));
+  if (S.mods.mirror > 0 || b.mirrorTap) {
+    const m = mirrorIndex(b, i);
+    if (m !== i && !b.cells[m].wall) patternCells(b, m, shapes).forEach(j => out.add(j));
+  }
+  // 封じられた闇・凍ったマスは反転しないので、予告にも出さない
+  return [...out].filter(j => !b.cells[j].wall && !b.cells[j].seal && !(b.cells[j].frozen > 0));
+}
+
 function tapCell(i) {
   const S = G.stage;
   S.ruleMark = null; // 闇の核が押したマスの目印は、次のタップで消す

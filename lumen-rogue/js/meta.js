@@ -54,7 +54,10 @@ function saveMeta() {
 
 function saveRun() {
   try {
-    if (G.run) localStorage.setItem(RUN_KEY, JSON.stringify(G.run));
+    if (!G.run) return;
+    // 盤面の途中なら、その盤面の状態もいっしょに保存する（アプリを閉じても、続きから再開できる）
+    G.run.stageSave = G.run.phase === 'stage' && typeof packStage === 'function' ? packStage() : null;
+    localStorage.setItem(RUN_KEY, JSON.stringify(G.run));
   } catch (e) { /* noop */ }
 }
 

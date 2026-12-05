@@ -81,6 +81,7 @@ function newRun({ charId, asc = 0, daily = false }) {
 
   G.run = {
     seed, rng: makeRng(seed), charId, asc, daily,
+    dailyDate: daily ? todayStr() : null, // 今宵の塔の日付（結果のシェアに使う）
     hp: maxHp, maxHp,
     energy: BALANCE.startEnergy + (isUnlocked('up_energy') ? 1 : 0), // 燐：冒険全体で持ち越す
     gold: ch.gold + (isUnlocked('up_gold') ? 40 : 0),
@@ -252,6 +253,9 @@ function makeSpec(type, act, local) {
   if ((act === 2 && local >= 4) || act === 3) spec.noise = rint(r, 0, 1);
 
   spec.slack = Math.max(1, BALANCE.slack[act - 1] - (elite ? 1 : 0) - (asc >= 1 ? 1 : 0));
+  // 読みやすさ：深い階・深い闇ほど、形がとなり合い・重なる（config.js の説明を参照）
+  spec.touch = Math.floor((t - 1) / BALANCE.touchEvery) + (elite ? 1 : 0);
+  spec.overlap = BALANCE.overlapFrom.filter(v => t >= v).length;
   return spec;
 }
 
@@ -302,6 +306,9 @@ function bossSpecs(bossId) {
     mods.forEach(m => applyMod(s, m, act));
     if (o.erosion) s.erosion = o.erosion;
     s.slack = Math.max(1, BALANCE.slack[act - 1] + extraSlack - (G.run.asc >= 1 ? 1 : 0));
+    // 番人の盤面の読みやすさ：深い番人ほど、形がとなり合い・重なる。難しさの主役は「理」なので、控えめに
+    s.touch = o.touch ?? [1, 2, 3][act - 1];
+    s.overlap = o.overlap ?? [0, 0, 1][act - 1];
     if (G.run.asc >= 5 && !s.mirror) s.seals += 1;
     return s;
   };
