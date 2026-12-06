@@ -106,8 +106,10 @@ body.talking .tb,body.talking .topb,body.talking #prompt,body.talking.touch #bUs
 #invDet .tx p{font-family:"Shippori Mincho B1",serif;font-size:16px;line-height:1.9;margin:10px 0 0}
 #invDet .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 #invDet .acts .btn{width:auto;margin:0;padding:8px 26px;min-height:42px}
-.inv-open #pause .card,.inv-open #rest .card{visibility:hidden}
+.inv-open #pause .card,.inv-open #rest .card,.warp-open #rest .card{visibility:hidden}
 .it{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wf h4{font:500 12px "Zen Kaku Gothic New";color:var(--dim);letter-spacing:.2em;margin:0 0 2px}.wf .btn{margin-top:4px;min-height:40px;font-size:16px}.wf .btn .muted{font-size:12px}
+#warpList{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;max-height:min(62vh,460px);overflow:auto;padding-right:4px}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}.pgrid #pResume{grid-column:1/-1}
 #lockm{width:16px;height:16px;margin:-8px;border:2px solid var(--bone);transform:rotate(45deg);display:none;box-shadow:0 0 8px #000}
 #lockm.stun{border-color:#e8c25a;box-shadow:0 0 12px #e8c25a}
@@ -233,7 +235,7 @@ body.touch .pc,body:not(.touch) .mob{display:none}
   <p class="muted" id="restInfo"></p>
   <div id="stats"></div>
   <div id="rFlames"></div>
-  <div class="two" style="margin-top:8px"><button class="btn" id="rInv">持ち物</button><button class="btn" id="rLeave">立ち去る</button></div>
+  <div class="two" style="margin-top:8px"><button class="btn" id="rInv">持ち物</button><button class="btn" id="rWarp">転移</button><button class="btn" id="rLeave">立ち去る</button></div>
 </div></div>
 
 <div class="ov" id="pause"><div class="card" style="max-width:460px">
@@ -251,6 +253,12 @@ body.touch .pc,body:not(.touch) .mob{display:none}
 <div class="ov" id="inv"><div class="card invc">
   <div class="invh"><h2>持ち物</h2><div id="invTabs" role="tablist"></div><button class="btn x" id="invClose">閉じる</button></div>
   <div class="invb"><div id="invList"></div><div id="invDet"></div></div>
+</div></div>
+
+<div class="ov" id="warp"><div class="card" style="max-width:680px">
+  <h2>転移</h2>
+  <div id="warpList"></div>
+  <button class="btn" id="wClose">戻る</button>
 </div></div>
 
 <div id="talk"><div class="tk"><div id="tkWho"></div><div id="tkText"></div><div id="tkAsk"></div><div id="tkMore">▼</div></div></div>
@@ -394,10 +402,10 @@ const ENDING=['最初の灯持ちは、膝をついて灯を差し出した。�
 
 /* ================= セーブ ================= */
 const SKEY='hainoido-save-v1';
-const newSave=()=>({f:0,cp:0,lv:{vit:0,end:0,str:0},echoes:0,relics:[],lore:[],taken:[],bosses:[],drop:null,flaskBonus:0,deaths:0,time:0,done:false,weapon:'sword',weapons:['sword'],shield:null,shields:[],gates:[],secrets:[],beasts:{},flames:[],mix:[],mourned:[],ruin:[],npc:{met:false,clock:0,talk:0,gone:false,said2:false},npcs:{},met:[],items:{},keeps:[],carved:[],recs:[],seen:['w:sword']});
+const newSave=()=>({f:0,cp:0,lv:{vit:0,end:0,str:0},echoes:0,relics:[],lore:[],taken:[],bosses:[],drop:null,flaskBonus:0,deaths:0,time:0,done:false,weapon:'sword',weapons:['sword'],shield:null,shields:[],gates:[],secrets:[],beasts:{},flames:[],mix:[],mourned:[],ruin:[],npc:{met:false,clock:0,talk:0,gone:false,said2:false},npcs:{},met:[],items:{},keeps:[],carved:[],recs:[],seen:['w:sword'],lit:['0:0'],deep:0,know:[]});
 let SV=newSave();
 function save(){try{localStorage.setItem(SKEY,JSON.stringify(SV))}catch(e){}}
-function loadSave(){try{const s=JSON.parse(localStorage.getItem(SKEY));if(!(s&&typeof s.f==='number'&&!s.done))return null;const o=Object.assign(newSave(),s);if(!s.seen)o.seen=null;return o}catch(e){return null}}
+function loadSave(){try{const s=JSON.parse(localStorage.getItem(SKEY));if(!(s&&typeof s.f==='number'&&!s.done))return null;const o=Object.assign(newSave(),s);if(!s.seen)o.seen=null;if(!s.lit){o.lit=[];for(let f=0;f<=s.f;f++)o.lit.push(f+':0');if(s.cp)o.lit.push(s.f+':'+s.cp)}if(s.deep==null)o.deep=s.f;return o}catch(e){return null}}
 const fx=k=>SV.relics.reduce((s,id)=>{const r=RELICS.find(r=>r.id===id);return s+(r&&r.fx[k]||0)},0)+SV.mix.reduce((s,id)=>s+(FLAMES[id]&&FLAMES[id].fx[k]||0),0);
 const maxHp=()=>100+14*SV.lv.vit+fx('hp'),maxSt=()=>90+10*SV.lv.end+fx('st'),atkMul=()=>(1+.08*SV.lv.str)*(1+fx('atk')),maxFlask=()=>3+SV.flaskBonus;
 const lvCost=()=>{const n=SV.lv.vit+SV.lv.end+SV.lv.str;return Math.round(50+n*32+n*n*5)};
@@ -1269,7 +1277,7 @@ function buildHunt(){const H=L.hunt;if(!H)return;const pb=L.pb,R=H.R,n=H.nest,as
  const rem=new T.Group();rem.position.set(H.nx+2.4,0,H.nz+1.6);L.grp.add(rem);{const q=PB();q.add('wood',Gc(.03,.03,2.2,6),0x3a2a1c,0,.05,0,0,0,Math.PI/2-.04);q.add('metal',Gblade(.07,.02,.4,.5),0x7a756c,1.25,.06,0,0,Math.PI/2,0);
   q.add('metal',Gc(.07,.09,.1,8),0x4a453e,-.5,.06,.5,1.4,0,0);q.add('metal',Gc(.09,.075,.05,8),0x4a453e,-.38,.07,.5,1.4,0,0);q.add('stone',new T.DodecahedronGeometry(.06,0),0x8a8580,-.2,.04,.75);addParts(rem,q.build(false),levelMats())}
  H.rem=rem;rem.visible=SV.npc.gone;
- if(!SV.npc.gone)mkHunter(hx,hz,Math.atan2(b.x-hx,b.z-hz))}
+ if(!SV.npc.gone&&!SV.npc.left&&!SV.npc.down)mkHunter(hx,hz,Math.atan2(b.x-hx,b.z-hz))}
 function mkHunter(x,z,rot){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=rot;L.grp.add(g);const q=PB(),cl=0x34302a;
  q.add('cloth',Gc(.2,.34,.62,10),cl,0,.38,-.02,.28);q.add('cloth',Gs(.2,12,9),0x2e2a25,0,.82,.12,0,0,0,1,1.05,1.1);q.add('cloth',Gs(.17,10,8),0x2a2621,0,.86,-.04,-.6,0,0,1,1,1.3);
  q.add('void',new T.CircleGeometry(.12,14),0x050404,0,.8,.3,-.15,0,0,1,1.2,1);q.add('glow',Gs(.018,6,4),HOT(0xffb070,2.2),-.04,.81,.31);q.add('glow',Gs(.018,6,4),HOT(0xffb070,2.2),.04,.81,.31);
@@ -1281,13 +1289,8 @@ function mkHunter(x,z,rot){const g=new T.Group();g.position.set(x,0,z);g.rotatio
  const wx=x+Math.sin(rot)*.38-Math.cos(rot)*.5,wz=z+Math.cos(rot)*.38+Math.sin(rot)*.5,lt={x:wx,y:.5,z:wz,col:0xffb060,base:3};L.lights.push(lt);
  L.hunter={g,lt};L.inter.push({type:'npc',who:'hunter',x,z,g,label:'話す'});L.circles.push({x,z,r:.55})}
 const HUNTER_T=[['……灯持ちか。','まだ名を覚えているうちに、引き返せ。','……と言っても、聞かんのだろうな。俺も聞かなかった。'],['この先に、灰を喰う獣がいる。','俺の相棒は、あれの腹の中だ。','喰われる前に、あいつは笑っていた。灯が明るかったからだ。'],['あいつは灯の匂いを辿る。','……俺の灯がまだ点いているのは、伏せていたからだ。'],['俺はもう狩れん。火打ち石が片方しかなくてな。','もう片方は、あいつが持っていった。'],['……行け。ここは寒い。','火のそばにいると、つい、待ってしまう。']];
-function talkHunter(){const N=SV.npc,S=beastSV();N.met=true;let t;
- if(S.dead){t=SV.mix.includes('sac')?['その灯……あいつの火の色だ。','……そうか。あいつは、あんたと行くのか。','なら、いい。じっとしているのが苦手なやつだった。']:SV.mourned.includes('sac')?['名を、返してやったのか。','……ありがとう。','これで、あいつの名を呼ぶのは、俺ひとりじゃなくなった。']:['……獣の匂いが消えた。','あんたが、やったのか。','……そうか。俺の火打ち石は、もう鳴らさなくていいらしい。']}
- else if(N.clock>=2&&!N.said2){N.said2=true;t=['……あんたを見ていたら、','もう一度だけ、火を打ちたくなった。']}
- else{t=HUNTER_T[Math.min(N.talk,HUNTER_T.length-1)];N.talk++}
- talk('灰の狩人',t)}
 // 残り火で休むか倒れるたびに、狩人の時が進む
-function tickHunter(){const N=SV.npc,S=beastSV();if(!N.met||N.gone||S.dead)return;N.clock++;
+function tickHunter(){const N=SV.npc,S=beastSV();if(!N.met||N.gone||N.left||N.down||N.toUp||N.toDown||S.dead||!L||L.f!==0)return;N.clock++;
  if(N.clock>=4){N.gone=true;S.hunter=true;if(L&&L.hunter){L.grp.remove(L.hunter.g);L.lights.splice(L.lights.indexOf(L.hunter.lt),1);L.inter=L.inter.filter(i=>!(i.type==='npc'&&i.who==='hunter'));L.circles=L.circles.filter(c=>!(c.x===L.hunter.g.position.x&&c.z===L.hunter.g.position.z));L.hunter=null;if(L.hunt&&L.hunt.rem)L.hunt.rem.visible=true}}}
 
 /* ---- 獣の形：猪と土竜を混ぜた、灰をまとった巨体。喰った火が体に埋まって光る ---- */
@@ -1622,14 +1625,17 @@ const SFX={parry:()=>{tone('triangle',1900,1300,.35,.12);noise(.15,5000,2500,.3,
  alert:()=>tone('square',90,70,.15,.04),crumble:()=>{tone('sine',70,28,1,.35);noise(1.4,700,70,.55,.6);noise(.5,2400,600,.2,1)},gate:()=>{tone('sawtooth',95,55,1.6,.08);noise(1.6,900,200,.3,1.5);noise(.3,3000,1500,.2,4)},rattle:()=>{noise(.18,2600,1100,.22,3);noise(.22,2200,900,.18,3)},orb:()=>tone('sine',500,200,.4,.06),slam:()=>{tone('sine',90,30,.5,.4);noise(.4,500,60,.4)},win:()=>[262,330,392,523].forEach((f,i)=>tone('triangle',f,f,1.4,.06,i*.3)),
  tick:()=>tone('triangle',1300,1000,.05,.025),chip:()=>[0,.32,.64].forEach(d=>tone('square',1900,1100,.05,.035,d)),bell:(v=1)=>[[196,.09],[462,.05],[599,.035],[1170,.018]].forEach(([f,a])=>tone('sine',f,f*.996,4.5,a*v))};
 
-/* ================= 人の営み：会話・刻まれた言葉・遺品・持ち物 ================= */
+/* ================= 人の営み：会話・刻まれた言葉・遺品・持ち物・転移 ================= */
 RELICS.push(
  {id:'chisel',tier:9,name:'欠けた鑿',desc:'強攻撃が重くなる。石工が名を刻みつづけた鑿。刃は、もう半分しか残っていない。',fx:{heavy:.12}},
  {id:'beads',tier:9,name:'濡れた数珠',desc:'回復の瓶がよく効く。祈るための数珠。持ち主は、もう祈ることがなくなったと言った。',fx:{heal:.15}},
- {id:'pen',tier:9,name:'骨の筆',desc:'地図に記される範囲が広がる。写字生が、何百人分の名を書いた筆。',fx:{map:1}});
+ {id:'pen',tier:9,name:'骨の筆',desc:'地図に記される範囲が広がる。写字生が、何百人分の名を書いた筆。',fx:{map:1}},
+ {id:'flint',tier:9,name:'片方の火打ち石',desc:'持久が増す。狩人が最後まで手放さなかった、片方だけの火打ち石。もう片方と打ち合わせる日は、来ない。',fx:{st:15}});
 const ITEMS={
  bread:{name:'灰まじりのパン',x:'ネリが半分に割ってくれたパン。灰が混じって、ざらつく。噛んでいると、少しだけ甘い。',ef:'食べると、体力が少し戻る。',use:'食べる'},
- tongue:{name:'鐘の舌',x:'鐘の内側に吊るす、鉄の舌。錆びているが、指で弾くと、低く長く鳴る。',ef:'大事なもの。'},
+ tongue:{name:'鐘の舌',x:'鐘の内側に吊るす、鉄の舌。沈んだ聖堂の騎士が、最後まで手放さなかった。指で弾くと、低く長く鳴る。',ef:'大事なもの。'},
+ tag:{name:'師の名札',x:'骨の札。表に名が彫られている。裏には「石を刻む弟子へ」とある。',ef:'大事なもの。'},
+ catalog:{name:'最後の段の目録',x:'骨の書庫の、最後の段の目録。ほとんどの行は空白だ。いちばん上に、読めない字がひとつだけある。',ef:'大事なもの。'},
 };
 const KEEP={
  k0:{name:'片方だけの子どもの靴',x:'小さな革の靴。右足だけ。紐は二重に、きつく結んである。脱げないようにと、誰かが結んでやったのだろう。'},
@@ -1639,8 +1645,10 @@ const KEEP={
  k4:{name:'書き損じの名札',x:'骨の札。名を彫りかけて、一字目で刃が滑っている。\n彫り直した札は、ここにはない。棚のどこかに、きちんと並んでいるのだろう。'},
  k5:{name:'乾いた花',x:'押し花。色はとうに抜けている。地上では、どこにでも咲いていた花だ。ここでは、どこにも咲かない。'},
  k6:{name:'木彫りの小鳥',x:'拙い木彫りの小鳥。片方の翼だけが大きい。彫った者は、鳥を見たことがなかったのかもしれない。\nそれでも、飛べそうな形をしている。'},
+ k6b:{name:'左足だけの子どもの靴',x:'小さな革の靴。左足だけ。底は、ほとんど擦り切れている。ここまで、歩いてきたのだ。'},
  k7:{name:'最後の灯芯',x:'燃え残った灯芯。指でつまむと、まだ少し温かい。誰かがここで、自分の火を次の灯に移したのだ。'},
  kn:{name:'冷えた灯',x:'小さな灯。火は消えている。持ち手に、爪で引っかいたような字がある。\n……「ネ」まで読める。'},
+ shoes:{name:'ひと揃いの子どもの靴',x:'右と左が、そろった。\n同じ子のものかは分からない。大きさは、だいたい同じだ。\nそうだと思うことにした。'},
 };
 // 壁に刻まれた言葉（階層ごと）
 const CARVE=[
@@ -1649,9 +1657,13 @@ const CARVE=[
  ['弟へ。お前の名は、三段目の左から七番目の骨だ。','書き写した。読み違えていないか、何度も確かめた。……それでも違っていたら、すまない。','自分の名を、自分で彫った。手が震えて、一画多くなった。','棚の最後の段は空いている。誰の分だろう。……いや、分かっている。','ここには名前がたくさんある。寂しくはない。'],
  ['帰り道は覚えていない。それでいい。来た道は、覚えている。','もう灯が私の名を呼ばない。代わりに、私が灯の名を呼んでいる。','熱くない火に、手をかざした。温かい気がした。気のせいでいい。','次に来る者へ。ここまで来たなら、もう充分だ。\n……でも、行くんだろう。','生きた。ここまで。\n（上の層で見たのと同じ言葉。けれど、違う手で刻まれている）'],
 ];
-const NEVER_CARVE='ネリ　ここまで来た\n名前は、まだある';
+const SPECIAL_CARVE={neri:'ネリ　ここまで来た\n名前は、まだある',partner:'（灯を伏せると、灰の下から、細い字が浮かんだ）\n相棒へ。灯を伏せて歩け。\nおれは、明るいのが好きすぎた。'};
 const PEOPLE={hunter:'灰の狩人',mason:'石工',nun:'鐘守りの修道女',scribe:'写字生',neri:'ネリ'};
+const NAMES={hunter:'灰の狩人',partner:'ロウ',knight:'ヨルン',neri:'ネリ',teacher:'カザン'};
+const nameOf=k=>NAMES[k]||(k.startsWith('f:')?FLAMES[k.slice(2)].name:k);
 const NS=id=>SV.npcs[id]||(SV.npcs[id]={n:0});
+const knows=k=>SV.know.includes(k),learn=k=>{if(!SV.know.includes(k))SV.know.push(k)};
+const hasI=id=>(SV.items[id]||0)>0,useI=id=>{if(SV.items[id])SV.items[id]--;if(!SV.items[id])delete SV.items[id]};
 function meet(id){if(!SV.met.includes(id)){SV.met.push(id);TKmet=id}}
 let TKmet=null;
 
@@ -1692,29 +1704,34 @@ function giveRec(id,name){if(!SV.recs.includes(id))SV.recs.push(id);toast('記�
 
 /* ---- 人の姿 ---- */
 function mkFigure(x,z,rot,o){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=rot;L.grp.add(g);const q=PB(),cl=o.col||0x34302a,hd=o.hood||0x2e2a25,eye=o.eye||0xffb070;
- if(o.pose==='stand'){q.add('cloth',Gc(.17,.4,1.3,10),cl,0,.65,0);q.add('cloth',Gc(.15,.19,.36,10),cl,0,1.42,0);q.add('cloth',Gs(.18,12,9),hd,0,1.72,0,0,0,0,1,1.12,1.06);
+ if(o.empty){}
+ else if(o.pose==='stand'){q.add('cloth',Gc(.17,.4,1.3,10),cl,0,.65,0);q.add('cloth',Gc(.15,.19,.36,10),cl,0,1.42,0);q.add('cloth',Gs(.18,12,9),hd,0,1.72,0,0,0,0,1,1.12,1.06);
   q.add('void',new T.CircleGeometry(.105,14),0x050404,0,1.7,.165,-.1,0,0,1,1.25,1);[-1,1].forEach(s=>q.add('cloth',Gc(.06,.05,.5,7),cl,s*.13,1.3,.16,1.1,0,s*.35))}
  else{q.add('cloth',Gc(.2,.34,.62,10),cl,0,.38,-.02,.28);q.add('cloth',Gs(.2,12,9),hd,0,.82,.12,0,0,0,1,1.05,1.1);q.add('cloth',Gs(.17,10,8),hd,0,.86,-.04,-.6,0,0,1,1,1.3);
   q.add('void',new T.CircleGeometry(.12,14),0x050404,0,.8,.3,-.15,0,0,1,1.2,1);
   [-1,1].forEach(s=>{q.add('cloth',Gc(.075,.085,.6,7),0x2a2622,s*.15,.12,.3,Math.PI/2,0,s*.3);q.add('cloth',Gc(.055,.05,.42,7),cl,s*.2,.5,.22,1.1,0,s*.35)})}
  const ey=o.pose==='stand'?1.71:.81,ez=o.pose==='stand'?.175:.31;
- if(!o.blind){q.add('glow',Gs(.016,6,4),HOT(eye,2),-.035,ey,ez);q.add('glow',Gs(.016,6,4),HOT(eye,2),.035,ey,ez)}
+ if(!o.blind&&!o.empty){q.add('glow',Gs(.016,6,4),HOT(eye,2),-.035,ey,ez);q.add('glow',Gs(.016,6,4),HOT(eye,2),.035,ey,ez)}
  if(o.prop)o.prop(q);
  addParts(g,q.build(false),Object.assign(levelMats(),{void:VOIDM}));
  const lp=o.light||[0,.6,.5],lx=x+Math.sin(rot)*lp[2]+Math.cos(rot)*lp[0],lz=z+Math.cos(rot)*lp[2]-Math.sin(rot)*lp[0],lt={x:lx,y:lp[1],z:lz,col:o.lcol||0xffb060,base:o.lb||3};L.lights.push(lt);
- const it={type:'npc',who:o.who,x,z,g,lt,label:'話す'};L.inter.push(it);L.circles.push({x,z,r:.55});L.npcs[o.who]=it;return it}
-function removeNPC(who){const it=L&&L.npcs[who];if(!it)return;L.grp.remove(it.g);const k=L.lights.indexOf(it.lt);if(k>=0)L.lights.splice(k,1);L.inter.splice(L.inter.indexOf(it),1);L.circles=L.circles.filter(c=>!(c.x===it.x&&c.z===it.z));delete L.npcs[who]}
+ const it={type:o.type||'npc',who:o.who,x,z,g,lt,label:o.label||'話す'};L.inter.push(it);L.circles.push({x,z,r:.55});L.npcs[o.who]=it;return it}
+function removeNPC(who){const it=L&&L.npcs[who];if(!it)return;L.grp.remove(it.g);const k=L.lights.indexOf(it.lt);if(k>=0)L.lights.splice(k,1);const j=L.inter.indexOf(it);if(j>=0)L.inter.splice(j,1);L.circles=L.circles.filter(c=>!(c.x===it.x&&c.z===it.z));delete L.npcs[who]}
+function removeHunter(){if(!L||!L.hunter)return;L.grp.remove(L.hunter.g);L.lights.splice(L.lights.indexOf(L.hunter.lt),1);L.inter=L.inter.filter(i=>!(i.type==='npc'&&i.who==='hunter'));L.circles=L.circles.filter(c=>!(c.x===L.hunter.g.position.x&&c.z===L.hunter.g.position.z));L.hunter=null}
 // 小さな灯（手持ちの灯籠）
 const smallLamp=(q,x,y,z,lit,col=0xffc070)=>{q.add('metal',Gc(.06,.08,.1,8),0x4a453e,x,y,z);q.add('metal',Gc(.075,.06,.05,8),0x4a453e,x,y+.19,z);
  for(const[a,b]of[[-.04,-.04],[.04,-.04],[-.04,.04],[.04,.04]])q.add('metal',Gc(.006,.006,.14,4),0x4a453e,x+a,y+.1,z+b);q.add('metal',Gt(.035,.008,4,10),0x5a554c,x,y+.26,z);
  if(lit)q.add('glow',Gc(.03,.03,.09,8),HOT(col,1.7),x,y+.1,z);else q.add('stone',Gc(.03,.03,.06,8),0x1a1816,x,y+.08,z)};
 const PROPS={
- mason:q=>{q.add('stone',Gb(1.05,1.25,.22),0x4e4943,1.05,.62,.35,0,-.7,0);const sx=Math.cos(-.7),sz=-Math.sin(-.7);
+ masonStone:q=>{q.add('stone',Gb(1.05,1.25,.22),0x4e4943,1.05,.62,.35,0,-.7,0);const sx=Math.cos(-.7),sz=-Math.sin(-.7);
   for(let i=0;i<12;i++){const a=i%3,b=Math.floor(i/3),o=-.3+a*.3;q.add('void',Gb(.12+((i*7)%5)*.02,.025,.02),0x15110f,1.05+sx*o+Math.sin(-.7)*.12,1.08-b*.2,.35+sz*o+Math.cos(-.7)*.12,0,-.7,0)}
-  q.add('void',Gt(.07,.01,4,16),0x15110f,1.05+Math.sin(-.7)*.12,.2,.35+Math.cos(-.7)*.12,0,-.7,0);q.add('metal',Gc(.02,.02,.24,5),0x6f6a62,.3,.55,.5,0,0,1.1);q.add('wood',Gc(.03,.03,.3,6),0x3a2a1c,-.25,.5,.45,.4,0,-.9);q.add('wood',Gb(.12,.1,.1),0x3a2a1c,-.33,.64,.48)},
+  q.add('void',Gt(.07,.01,4,16),0x15110f,1.05+Math.sin(-.7)*.12,.2,.35+Math.cos(-.7)*.12,0,-.7,0)},
+ masonTools:q=>{q.add('metal',Gc(.02,.02,.24,5),0x6f6a62,.3,.55,.5,0,0,1.1);q.add('wood',Gc(.03,.03,.3,6),0x3a2a1c,-.25,.5,.45,.4,0,-.9);q.add('wood',Gb(.12,.1,.1),0x3a2a1c,-.33,.64,.48)},
+ mallet:q=>{q.add('wood',Gc(.03,.03,.3,6),0x3a2a1c,.4,.03,.3,Math.PI/2,.6,0);q.add('wood',Gb(.12,.1,.1),0x3a2a1c,.52,.05,.38,0,.6,0)},
  nun:q=>{q.add('metal',Gl([[0,.32],[.07,.3],[.1,.2],[.15,.06],[.19,0],[.17,-.01]],16),0x8a7a50,0,1.08,.36);q.add('wood',Gc(.025,.025,.22,6),0x2a1e16,0,1.5,.36);q.add('metal',Gt(.03,.008,4,10),0x8a7a50,0,1.64,.36)},
  scribe:q=>{q.add('wood',Gb(.5,.03,.36),0x6a5a40,0,.6,.38,-.25);q.add('bone',Gb(.22,.02,.3),0xe0d6bc,-.12,.63,.38,-.25,0,.08);q.add('bone',Gb(.22,.02,.3),0xe0d6bc,.12,.63,.38,-.25,0,-.08);
   for(let i=0;i<4;i++)q.add(i%2?'bone':'wood',Gb(.34,.09,.26),i%2?0xa89e88:0x3a2c1e,.62,.045+i*.09,.05,0,i*.35,0);for(let i=0;i<3;i++)q.add('wood',Gb(.3,.08,.24),[0x4a1e1a,0x2a3a2a,0x3a2a1a][i],.62+(i-1)*.05,.04+i*.08,-.42,0,i*.5,0);q.add('wood',Gc(.05,.05,.18,8),0xd8cfb8,-.55,.09,.5);q.add('glow',Gc(.012,.012,.06,5),HOT(0xffc070,2.4),-.55,.22,.5)},
+ hunter:q=>{q.add('wood',Gc(.028,.028,2.3,6),0x3a2a1c,.1,.42,.42,0,0,Math.PI/2-.12);q.add('metal',Gblade(.07,.02,.38,.5),0x8a857c,1.3,.56,.42,0,Math.PI/2,-.12);smallLamp(q,-.5,.05,.38,true)},
  neri:q=>smallLamp(q,.42,.02,.42,true),
  neriDim:q=>smallLamp(q,.42,.02,.42,false),
 };
@@ -1722,28 +1739,38 @@ const PROPS={
 function npcSpot(b,dx,dz){for(const[ox,oz]of[[dx,dz],[-dx,dz],[dx,-dz],[-dx,-dz],[dz,dx],[-dz,-dx],[dz,-dx]]){const x=b.x+ox,z=b.z+oz;if(freeAt(x,z,.8)&&!L.circles.some(c=>Math.hypot(c.x-x,c.z-z)<c.r+.9))return[x,z]}return[b.x+dx,b.z+dz]}
 function figureAt(b,dx,dz,o){const[x,z]=npcSpot(b,dx,dz);return mkFigure(x,z,Math.atan2(b.x-x,b.z-z),o)}
 
-/* ---- 刻まれた言葉・遺品・鐘の舌 ---- */
+/* ---- 刻まれた言葉・遺品・届けもの ---- */
 function wallSpots(r){const o=[],ok=(x,y)=>x>=0&&y>=0&&x<W&&y<HH&&L.g[y*W+x]===0;
  for(let x=r.x+1;x<r.x+r.w-1;x++){if(ok(x,r.y-1)&&ok(x-1,r.y-1)&&ok(x+1,r.y-1))o.push([x,r.y,0,1]);if(ok(x,r.y+r.h)&&ok(x-1,r.y+r.h)&&ok(x+1,r.y+r.h))o.push([x,r.y+r.h-1,0,-1])}
  for(let y=r.y+1;y<r.y+r.h-1;y++){if(ok(r.x-1,y)&&ok(r.x-1,y-1)&&ok(r.x-1,y+1))o.push([r.x,y,1,0]);if(ok(r.x+r.w,y)&&ok(r.x+r.w,y-1)&&ok(r.x+r.w,y+1))o.push([r.x+r.w-1,y,-1,0])}
  return o.map(([x,y,nx,nz])=>({x:cc(x)-nx*C/2,z:cc(y)-nz*C/2,nx,nz})).filter(s=>!L.circles.some(c=>Math.hypot(c.x-(s.x+s.nx),c.z-(s.z+s.nz))<c.r+1))}
-function carving(s,id,text,lamp){const pb=L.pb,rot=Math.atan2(s.nx,s.nz),R=rng(id.length*977+text.length);pb.at(s.x,0,s.z,rot);
- pb.add('stone',Gb(1.5,1.05,.12),new T.Color(L.S.wall).multiplyScalar(1.25),0,1.45,.06);
- for(let l=0;l<4;l++){let x=-.6;const y=1.78-l*.2,end=l===3?-.6+R()*.6:.45+R()*.15;while(x<end){const w=.04+R()*.08;pb.add('glow',Gb(w,.035+R()*.05,.02),HOT(0xd8c8a0,.25+R()*.2),x+w/2,y+(R()-.5)*.03,.13);x+=w+.03+R()*.03}}
+// dark：灯を伏せたときだけ字が浮かぶ
+function carving(s,id,text,lamp,dark){const pb=L.pb,gp=dark?PB():pb,rot=Math.atan2(s.nx,s.nz),R=rng(id.length*977+text.length);pb.at(s.x,0,s.z,rot);if(dark)gp.at(s.x,0,s.z,rot);
+ pb.add('stone',Gb(1.5,1.05,.12),new T.Color(L.S.wall).multiplyScalar(dark?.9:1.25),0,1.45,.06);
+ for(let l=0;l<4;l++){let x=-.6;const y=1.78-l*.2,end=l===3?-.6+R()*.6:.45+R()*.15;while(x<end){const w=.04+R()*.08;gp.add('glow',Gb(w,.035+R()*.05,.02),dark?HOT(0xb8d0ff,.9+R()*.4):HOT(0xd8c8a0,.25+R()*.2),x+w/2,y+(R()-.5)*.03,.13);x+=w+.03+R()*.03}}
  if(lamp)smallLamp(pb,.5,0,.35,true,0xffc070);
- pb.at();const it={type:'carve',id,text,x:s.x+s.nx*1.1,z:s.z+s.nz*1.1,nx:s.nx,nz:s.nz,label:'読む'};L.inter.push(it);
+ pb.at();const it={type:'carve',id,text,x:s.x+s.nx*1.1,z:s.z+s.nz*1.1,nx:s.nx,nz:s.nz,label:'読む',off:!!dark};L.inter.push(it);
+ if(dark){gp.at();const g=new T.Group();L.grp.add(g);addParts(g,gp.build(false),levelMats());g.visible=false;L.darkC={g,it}}
  if(lamp)L.lights.push({x:s.x+s.nx*.6,y:.5,z:s.z+s.nz*.6,col:0xffb060,base:3})}
-function readCarve(it){const first=!SV.carved.includes(it.id);if(first)SV.carved.push(it.id);SFX.tick();
+function readCarve(it){const first=!SV.carved.includes(it.id);if(first)SV.carved.push(it.id);if(it.id==='partner')learn('msg');SFX.tick();
  talk('',[nar('（壁に、何かが刻まれている）'),...it.text.split('\n').map(t=>t.startsWith('（')?nar(t):{who:'壁の刻み',t})],()=>{if(first)toast('記録','刻まれた言葉','',['rec','v:'+it.id])})}
+const ITEM_COL={tongue:0x9fd8ff,tag:0xe6dfcf,catalog:0xb8ff7a};
 function trinket(x,z,id,col,kind){const g=new T.Group();g.position.set(x,0,z);L.grp.add(g);const q=PB();
  q.add('stone',Gc(.42,.5,.05,12),0x3a3430,0,.025,0);
- if(kind==='tongue'){q.add('metal',Gc(.05,.03,.42,8),0x5a5048,0,.1,0,Math.PI/2,.4,0);q.add('metal',Gs(.08,8,6),0x5a5048,.17,.1,.08);q.add('metal',Gt(.05,.012,4,10),0x5a5048,-.2,.1,-.09,Math.PI/2)}
+ if(id==='tongue'){q.add('metal',Gc(.05,.03,.42,8),0x5a5048,0,.1,0,Math.PI/2,.4,0);q.add('metal',Gs(.08,8,6),0x5a5048,.17,.1,.08);q.add('metal',Gt(.05,.012,4,10),0x5a5048,-.2,.1,-.09,Math.PI/2)}
+ else if(id==='tag'||id==='catalog'){q.add('bone',Gb(id==='tag'?.16:.34,.03,id==='tag'?.26:.44),0xd8d0b8,0,.07,0,0,.4,0);if(id==='catalog')q.add('bone',Gb(.3,.03,.4),0xc8bea8,.02,.1,.01,0,.5,0)}
  else{q.add('cloth',Gs(.2,10,8),0x5a4a3c,0,.08,0,0,0,0,1.2,.4,1);q.add('cloth',Gb(.18,.1,.14),new T.Color(col).multiplyScalar(.5).getHex(),.05,.16,.02,0,.5,0)}
  addParts(g,q.build(false),levelMats());
  const gl=mesh(GEO.glow,basic(col,{transparent:true,opacity:.22,blending:T.AdditiveBlending,depthWrite:false}),0,.05,0,g);gl.rotation.x=-Math.PI/2;gl.scale.setScalar(.5);
- const it={type:kind==='tongue'?'tongue':'keep',x,z,id,g,label:'拾う'};L.inter.push(it);L.circles.push({x,z,r:.4});return it}
-function takeKeep(it){SV.keeps.push(it.id);SV.taken.push(it.id);L.grp.remove(it.g);L.inter.splice(L.inter.indexOf(it),1);SFX.pick();toast('遺品',KEEP[it.id].name,'',['keep','k:'+it.id]);save()}
-function takeTongue(it){SV.taken.push('tongue');L.grp.remove(it.g);L.inter.splice(L.inter.indexOf(it),1);giveItem('tongue');save()}
+ const it={type:kind||'keep',x,z,id,g,label:'拾う'};L.inter.push(it);L.circles.push({x,z,r:.4});return it}
+function takeKeep(it){SV.keeps.push(it.id);SV.taken.push(it.id);L.grp.remove(it.g);L.inter.splice(L.inter.indexOf(it),1);SFX.pick();
+ const pair=SV.keeps.includes('k0')&&SV.keeps.includes('k6b')&&(it.id==='k0'||it.id==='k6b');toast('遺品',pair?KEEP.shoes.name:KEEP[it.id].name,'',['keep',pair?'k:shoes':'k:'+it.id]);save()}
+const itemTaken=id=>SV.taken.includes('i:'+id)||(id==='tongue'&&SV.taken.includes('tongue'));
+function takeItem(it){SV.taken.push('i:'+it.id);L.grp.remove(it.g);L.inter.splice(L.inter.indexOf(it),1);giveItem(it.id);save()}
+const arena=()=>L.rooms.find(r=>r.arena)||L.end;
+function placeBossItem(id){const r=arena();trinket(cc(r.cx)+4,cc(r.cy)+1.5,id,ITEM_COL[id],'item')}
+// 宿敵が倒れたとき、持っていたものが残る
+function storyBoss(f){if(f===3&&!itemTaken('tongue'))placeBossItem('tongue');if(f===5&&!itemTaken('catalog'))placeBossItem('catalog')}
 
 /* ---- 階ごとの人と言葉 ---- */
 function buildStory(){const f=L.f,R=rng(9100+f*37),Rk=rng(9200+f*41),X=L.X;
@@ -1752,90 +1779,156 @@ function buildStory(){const f=L.f,R=rng(9100+f*37),Rk=rng(9200+f*41),X=L.X;
  // 壁に刻まれた言葉（二つか三つ）
  const pool=CARVE[f>>1],idx=(f%2?[2,3,5]:[0,1,4]).filter(i=>i<pool.length),cand=[L.start,...rooms].filter(Boolean);
  for(const i of idx){let done=false;for(let k=0;k<8&&!done;k++){const r=cand[Math.floor(R()*cand.length)],sp=wallSpots(r);if(!sp.length)continue;const s=sp[Math.floor(R()*sp.length)];carving(s,(f>>1)+'_'+i,pool[i]);cand.splice(cand.indexOf(r),1);done=true}}
+ // 獣の巡る部屋に、灯を伏せたときだけ読める言葉
+ if(f===0&&L.hunt){const Rp=rng(9300);for(const r of L.hunt.route.filter(r=>r!==L.hunt.nest)){const sp=wallSpots(r);if(sp.length){carving(sp[Math.floor(Rp()*sp.length)],'partner',SPECIAL_CARVE.partner,false,true);break}}}
  // 遺品
  const kid='k'+f,kr=take()||L.start;if(KEEP[kid]&&!SV.taken.includes(kid))trinket(cc(kr.cx)-2.4,cc(kr.cy)+2.2,kid,0xe6dfcf);
+ if(f===6){const r=take()||L.start;if(!SV.taken.includes('k6b'))trinket(cc(r.cx)+2.4,cc(r.cy)-2.2,'k6b',0xe6dfcf)}
+ // 宿敵が遺したもの
+ if(SV.bosses.includes(f))storyBoss(f);
+ // 師の名札：骨の書庫の、隠された場所に
+ if(f===4&&!itemTaken('tag')){const s=L.secret,d=X.dark&&X.dark.find(r=>rooms.includes(r));const p=s?[s.x*C+s.w*C/2,s.y*C+s.h*C/2]:d?[cc(d.cx)+1.5,cc(d.cy)+1.5]:(r=>[cc(r.cx)+2,cc(r.cy)+2])(take()||L.start);trinket(p[0],p[1],'tag',ITEM_COL.tag,'item')}
  // 人
- const B0=L.bonfires[0],B1=L.bonfires[1],N=NS('neri');
- if(f===1)figureAt(B0,3.4,-1.8,{who:'mason',col:0x4a4540,hood:0x3e3a35,prop:PROPS.mason,light:[.2,.7,.9],lb:2.2});
+ const B0=L.bonfires[0],B1=L.bonfires[1],N=NS('neri'),M=NS('mason'),H=SV.npc;
+ if(f===1){if(!M.gone)figureAt(B0,3.4,-1.8,{who:'mason',col:0x4a4540,hood:0x3e3a35,prop:q=>{PROPS.masonStone(q);PROPS.masonTools(q)},light:[.2,.7,.9],lb:2.2});
+  else figureAt(B0,3.4,-1.8,{who:'stone1',empty:true,type:'stone',label:'読む',prop:PROPS.masonStone,light:[.6,.8,.6],lb:.8})}
  if(f===1&&B1)figureAt(B1,3.4,1.8,{who:'neri',col:0x5a4436,hood:0x4a382c,eye:0xffd0a0,prop:PROPS.neri,light:[.42,.3,.42],lb:4});
- if(f===2&&!SV.npcs.nun?.gone){figureAt(B0,-3.4,-1.8,{who:'nun',pose:'stand',col:0x2a3236,hood:0x22292c,eye:0x9fd8ff,prop:PROPS.nun,light:[0,1.4,.6],lcol:0xb8d8ff});
-  const r=take();if(r&&!SV.taken.includes('tongue'))trinket(cc(r.cx)+2.2,cc(r.cy)-2.2,'tongue',0x9fd8ff,'tongue')}
+ if(f===2&&!NS('nun').gone)figureAt(B0,-3.4,-1.8,{who:'nun',pose:'stand',col:0x2a3236,hood:0x22292c,eye:0x9fd8ff,prop:PROPS.nun,light:[0,1.4,.6],lcol:0xb8d8ff});
  if(f===3&&B1)figureAt(B1,-3.4,1.8,{who:'neri',col:0x5a4436,hood:0x4a382c,eye:0xffd0a0,prop:PROPS.neri,light:[.42,.3,.42],lb:4});
- if(f===4)figureAt(B0,3.4,-1.8,{who:'scribe',col:0x54503e,hood:0x46422f,eye:0xd8ff9a,prop:PROPS.scribe,light:[-.55,.6,.5],lcol:0xffc070,lb:4});
+ if(f===4){figureAt(B0,3.4,-1.8,{who:'scribe',col:0x54503e,hood:0x46422f,eye:0xd8ff9a,prop:PROPS.scribe,light:[-.55,.6,.5],lcol:0xffc070,lb:4});
+  if(H.down)figureAt(B0,-3.4,1.8,{who:'hunter',col:0x34302a,hood:0x2e2a25,prop:PROPS.hunter,light:[-.5,.5,.4],lb:3})}
  if(f===5){const r=take()||L.start,x=cc(r.cx)+2,z=cc(r.cy)-1.5,ro=Rk()*6;N.at5=[x,z];
   if(!N.gone5)mkFigure(x,z,ro,{who:'neri',col:0x4a3a30,hood:0x3e3028,eye:0x8a7a68,prop:PROPS.neriDim,light:[.42,.4,.42],lcol:0x8a6a50,lb:1.5});
   else if(N.told===false&&!SV.taken.includes('kn'))trinket(x,z,'kn',0x8a6a50)}
- if(f===7&&N.told===true&&B1){const near=L.rooms.filter(r=>r!==L.pre&&!r.arena).sort((a,b)=>Math.hypot(a.cx-L.pre.cx,a.cy-L.pre.cy)-Math.hypot(b.cx-L.pre.cx,b.cy-L.pre.cy));
-  for(const r of [L.pre,...near]){const sp=wallSpots(r);if(sp.length){carving(sp[Math.floor(R()*sp.length)],'neri',NEVER_CARVE,true);break}}}}
-// 休むか倒れるたびに、時が進む
-function tickStory(){const N=NS('neri');
- if(L&&L.f===5&&N.told!=null&&!N.gone5){N.gone5=true;removeNPC('neri');if(N.told===false&&N.at5&&!SV.taken.includes('kn'))trinket(N.at5[0],N.at5[1],'kn',0x8a6a50)}}
-function talkTo(who){meet(who);const M=NS(who);M.n++;
+ if(f===7&&B1){if(N.told===true){const near=L.rooms.filter(r=>r!==L.pre&&!r.arena).sort((a,b)=>Math.hypot(a.cx-L.pre.cx,a.cy-L.pre.cy)-Math.hypot(b.cx-L.pre.cx,b.cy-L.pre.cy));
+   for(const r of [L.pre,...near]){const sp=wallSpots(r);if(sp.length){carving(sp[Math.floor(R()*sp.length)],'neri',SPECIAL_CARVE.neri,true);break}}}
+  if(M.gone)figureAt(B1,-3.4,-1.8,{who:'stone7',empty:true,type:'stone',label:'読む',prop:q=>{PROPS.masonStone(q);PROPS.mallet(q);smallLamp(q,.3,0,.75,true)},light:[.3,.4,.75],lb:2.5})}}
+// 休むか倒れるたびに、時が進む（どの層で休んでも）
+function tickStory(){const N=NS('neri'),M=NS('mason'),H=SV.npc;
+ if(N.told!=null&&!N.gone5){N.gone5=true;if(L&&L.f===5){removeNPC('neri');if(N.told===false&&N.at5&&!SV.taken.includes('kn'))trinket(N.at5[0],N.at5[1],'kn',0x8a6a50)}}
+ if(M.done&&!M.gone){M.gone=true;if(L&&L.f===1){const it=L.npcs.mason;removeNPC('mason');if(it)mkFigure(it.x,it.z,it.g.rotation.y,{who:'stone1',empty:true,type:'stone',label:'読む',prop:PROPS.masonStone,light:[.6,.8,.6],lb:.8})}}
+ if(H.toDown&&!H.down){H.down=true;if(L&&L.f===0)removeHunter()}
+ if(H.toUp&&!H.left){H.left=true;if(L&&L.f===0)removeHunter()}}
+function talkTo(who){if(who==='stone1'||who==='stone7')return readStone(who);meet(who);const M=NS(who);M.n++;
  if(who==='hunter')return talkHunter();
  if(who==='mason')return talk('石工',masonT(M));
  if(who==='nun')return talk('鐘守りの修道女',nunT(M));
  if(who==='scribe')return talk('写字生',scribeT(M));
- if(who==='neri')return talk('ネリ',neriT(N3()))}
-const N3=()=>NS('neri');
-function knownNames(){const a=[];if(SV.met.includes('hunter'))a.push(['hunter','灰の狩人']);SV.mourned.forEach(id=>a.push(['f:'+id,FLAMES[id].name]));if(NS('neri').known)a.push(['neri','ネリ']);return a}
+ if(who==='neri')return talk('ネリ',neriT(NS('neri')))}
+function knownNames(){const a=[];if(SV.met.includes('hunter'))a.push('hunter');if(knows('partner'))a.push('partner');if(knows('knight'))a.push('knight');if(NS('neri').known)a.push('neri');SV.mourned.forEach(id=>a.push('f:'+id));return a}
+
+/* ---- 灰の狩人（第一層、のちに骨の書庫） ---- */
+function talkHunter(){const N=SV.npc,S=beastSV('ash');N.met=true;
+ if(L.f===4)return talk('灰の狩人',hunterLib(N));
+ let t;
+ if(S.dead){t=SV.mix.includes('sac')?['その灯……あいつの火の色だ。','……そうか。あいつは、あんたと行くのか。','なら、いい。じっとしているのが苦手なやつだった。']:SV.mourned.includes('sac')?['名を、返してやったのか。','……ありがとう。','これで、あいつの名を呼ぶのは、俺ひとりじゃなくなった。']:['……獣の匂いが消えた。','あんたが、やったのか。','……そうか。俺の火打ち石は、もう鳴らさなくていいらしい。'];
+  t.push('……書庫へ降りる。あいつの名が、骨の棚にあるかもしれん。',()=>{N.toDown=true})}
+ else if(knows('msg')&&!N.msg)t=['……なんだ。何か言いたそうな顔だな。',{ask:[['相棒の言葉を伝える',()=>{N.msg=true;learn('partner');return['……「灯を伏せて歩け。おれは、明るいのが好きすぎた」？','……あいつの字か。巣の近くの壁に。……そうか。','……伏せて、歩け、か。','なら、まだ歩ける。','上へ戻る。地上の灰の中にも、伏せて歩ける道はあるだろう。','あいつの名は、ロウだ。……誰かに、言っておきたかった。','これを。もう、打ち合わせる相手はいない。',()=>{giveRelic('flint');N.toUp=true}]}],['やめておく',()=>['……そうか。']]]}];
+ else if(N.clock>=2&&!N.said2){N.said2=true;t=['……あんたを見ていたら、','もう一度だけ、火を打ちたくなった。']}
+ else{t=HUNTER_T[Math.min(N.talk,HUNTER_T.length-1)];N.talk++}
+ talk('灰の狩人',t)}
+function hunterLib(N){const done=()=>{N.done4=true;learn('partner')};
+ if(N.done4)return['ここは静かだ。','……しばらく、名を読んでいく。'];
+ if(SV.mourned.includes('sac'))return['……来たか。','あいつの名、見つけた。最後から三つ目の棚だ。','名が、戻っていた。……あんたが、返してくれたんだな。','あいつの名は、ロウ。','これを。片方だけの火打ち石だ。もう、鳴らす理由がない。',()=>{done();giveRelic('flint')}];
+ if(SV.mix.includes('sac'))return['……棚に、あいつの名はなかった。','そうか。あいつは、あんたの灯の中か。','なら、棚にいなくていい。','あいつの名は、ロウ。灯の中のやつを、たまに呼んでやってくれ。',()=>{done();giveRelic('flint')}];
+ return['……まだ、見つからん。','あいつの火は、どこにある。','獣の腹から出た火を、あんたが持っているなら……','残り火で、どうするか決めてやってくれ。どちらでも、恨みはせん。']}
+
+/* ---- 石工（第二層）と、その石 ---- */
 function masonT(M){M.carved=M.carved||[];
  if(M.n===1)return['……ああ、灯持ちか。少し待ってくれ。この一画を彫り終えたら。','降りていった者の名を、ここに刻んでいる。誰に頼まれたわけでもない。','刻んでおけば、ここを通る者が一度は読む。……一度読まれれば、それでいい。','あんたの名は？',
   {ask:[['名を告げる',()=>{M.told='tell';return['……すまん。耳がもう、灰で詰まっていてな。','丸だけ彫っておく。中は、あとで自分で書き足してくれ。']}],['言わない',()=>{M.told='keep';return['それもいい。名を持ったまま降りるのも、ひとつのやり方だ。','丸だけ彫っておく。中は空けておく。']}]]}];
- const left=knownNames().filter(([k])=>!M.carved.includes(k));
- if(left.length)return['名は、灯よりも長く残る。','……誰か、刻んでおきたい名はあるか。',{ask:[...left.map(([k,n])=>[n,()=>carveName(M,k,n)]),['いや、いい',()=>['そうか。気が向いたら、また来い。']]]}];
- const T=[['下の聖堂には、舌のない鐘がある。','鳴らない鐘を、ずっと抱えている女がいる。','……もし舌を見つけたら、届けてやってくれ。'],['刻んだ名の数か？　数えたことはない。','数えると、ひとりひとりが数になる。'],['あんたの丸は、まだ空いている。','……急がなくていい。']];
- return T[(M.n-2)%T.length]}
-function carveName(M,k,n){M.carved.push(k);const r=k==='hunter'?['灰の狩人。……名ではないな。','だが、そう呼ばれていたなら、それがあの男の名だ。']:k==='neri'?['ネリ。……いい名だ。短くて、彫りやすい。','冗談だ。丁寧に彫る。']:[`${n}。持ち主の名は、もう分からんのだろう。`,'それでも、呼ばれていた名だ。'];
+ if(M.done)return['これで、刻むべき名は刻んだ。','……下で、石を据えて待つ。いや、待ってはいない。先に行くだけだ。'];
+ const left=knownNames().filter(k=>!M.carved.includes(k)),deliver=hasI('tag');
+ const ask=[];if(deliver)ask.push(['師の名札を渡す',()=>giveTag(M)]);left.forEach(k=>ask.push([nameOf(k),()=>carveName(M,k)]));
+ if(ask.length)return[deliver?'……その札。':'名は、灯よりも長く残る。……誰か、刻んでおきたい名はあるか。',{ask:[...ask,['いや、いい',()=>['そうか。気が向いたら、また来い。']]]}];
+ if(M.n>=2&&!M.asked){M.asked=true;return['……ひとつ、頼みがある。','俺の師も、灯持ちだった。骨の書庫まで降りて、戻らなかった。','名を、知らんのだ。四十年、ただ「師」と呼んでいた。','書庫のどこかに、師の名札があるはずだ。あの人は、隠れた場所が好きだった。','見つけたら、持ってきてくれないか。']}
+ const T=M.asked?[['師の札は、骨の書庫の奥だ。……壁の向こうを、よく見る人だった。'],['刻んだ名の数か？　数えたことはない。','数えると、ひとりひとりが数になる。']]:[['下の聖堂には、舌のない鐘がある。','鳴らない鐘を、ずっと抱えている女がいる。'],['あんたの丸は、まだ空いている。','……急がなくていい。']];
+ return T[M.n%T.length]}
+function carveName(M,k){M.carved.push(k);const n=nameOf(k),r={hunter:['灰の狩人。……名ではないな。','だが、そう呼ばれていたなら、それがあの男の名だ。'],partner:['ロウ。狩人の相棒か。','……狩人は、自分で刻みに来ればよかったものを。いや、来られないから、あんたが来たのか。'],knight:['ヨルン。聖堂の騎士か。','水に沈んだ名は、石に上げてやらんとな。'],neri:NS('neri').told===false?['ネリ。……本人は、もういないのか。','名は、本人がいなくても刻める。……届くかは、知らん。']:['ネリ。……いい名だ。短くて、彫りやすい。','冗談だ。丁寧に彫る。']}[k]||[`${n}。持ち主の名は、もう分からんのだろう。`,'それでも、呼ばれていた名だ。'];
  r.push(nar('（石工は、鑿を当て、ゆっくりと槌を振るった）'),()=>{SFX.chip()},'……刻んだ。');
  if(!M.gift){M.gift=true;r.push('礼をしよう。この鑿は、もう要らん。','刃が半分になった。残りの名は、指で彫る。',()=>{giveRelic('chisel')})}
  return r}
-function nunT(M){const has=(SV.items.tongue||0)>0;
- if(M.rung)return (M.n%2?['鐘を鳴らしても、誰も帰ってこない。知っていたわ。','……でも、鳴らしているあいだは、待っていられる。']:['あなたが降りていくときも、鳴らすわ。','振り返らなくていい。音だけ、持っていって。']);
- const head=M.n===1?['……灯。久しぶりに見たわ。','この鐘、舌がないの。聖堂が沈んだ夜、誰かが外して、持っていってしまった。','鳴らせば、溺れた人たちが帰り道を思い出すかもしれない。……迷信よ。','でも、ほかにすることもないから。こうして持っているの。']
-  :has?['……その手の中のもの。']:(M.n%2?['舌は、たぶん下のほう。水の溜まるところ。重いものは、沈むから。']:['待つのは得意なの。……得意になってしまったの。']);
- if(!has)return head;
- return[...head,{ask:[['鐘の舌を渡す',()=>{SV.items.tongue=0;delete SV.items.tongue;M.rung=true;return['……ありがとう。',nar('（修道女は、震える手で鐘に舌を吊るした）'),()=>{SFX.bell(1)},nar('（低く、長い音が、水の上を渡っていく）'),'……鳴った。','聞こえた？　水の底まで、届いたかしら。','これを持っていって。祈るための数珠だけど、もう祈ることがなくなったから。',()=>{giveRelic('beads')}]}],['まだ持っておく',()=>['……そう。いいのよ。待つのは得意だから。']]]}]}
+function giveTag(M){useI('tag');M.carved.push('teacher');M.done=true;return['……これだ。師の字だ。','カザン。……そうか。こういう名だったか。',nar('（石工は、長いあいだ札を見ていた。それから、いちばん上の段に、ゆっくりと刻んだ）'),()=>{SFX.chip()},'四十年、名も知らずに、師と呼んでいた。','……これで、刻むべき名は刻んだ。','あとは、あんたの丸だけだ。それは、俺が刻むものじゃない。']}
+function readStone(w){const M=NS('mason'),names=(M.carved||[]).map(nameOf),sm=NS('self');
+ const head=w==='stone1'?[nar('（石工の姿はない。石だけが、残り火のそばに残っている）')]:[nar('（新しい石。鑿の跡が、まだ白い。そばに、石工の槌と、点いたままの灯が置かれている）')];
+ const body=[nar('（名が並んでいる）'),{who:'石',t:names.length?names.join('　'):'……'},nar('（いちばん下に、中の空いた丸がある）')];
+ if(w==='stone1'||sm.carved!=null)return talk('',[...head,...body,...(sm.carved===true?[nar('（丸の中に、あなたの名がある）')]:sm.carved===false?[nar('（丸は、空けたままにしてある）')]:[])]);
+ talk('',[...head,...body,{ask:[['丸の中に、名を刻む',()=>{sm.carved=true;return[nar('（あなたは槌を取り、丸の中に、自分の名を刻んだ）'),()=>{SFX.chip()},nar('（灯が、少しだけ明るくなった気がした）')]}],['空けておく',()=>{sm.carved=false;return[nar('（丸は、空けたままにしておいた。次に来る誰かのために）')]}]]}])}
+
+/* ---- 鐘守りの修道女（第三層） ---- */
+function nunT(M){
+ if(M.rung){const T=[['鐘を鳴らしても、誰も帰ってこない。知っていたわ。','……でも、鳴らしているあいだは、待っていられる。'],['あなたが降りていくときも、鳴らすわ。','振り返らなくていい。音だけ、持っていって。']];
+  if(NS('mason').carved&&NS('mason').carved.includes('knight')&&!M.heard){M.heard=true;return['……兄の名を、石に刻んでもらったの？','そう。……石なら、水にも沈まないわね。','ありがとう。あの人、きっと照れているわ。']}
+  return T[M.n%2]}
+ const head=M.n===1?['……灯。久しぶりに見たわ。','この鐘、舌がないの。聖堂が沈んだ夜、祭壇を守っていた騎士が、外して持っていってしまった。','鳴れば、溺れた人たちが帰り道を思い出すかもしれない。……迷信よ。','あの人は、鐘が鳴るのを嫌ったの。鳴れば、皆が帰ってしまうから。','下の聖堂で、まだ祭壇を守っているはず。水の底で、剣を握ったまま。']
+  :hasI('tongue')?['……その手の中のもの。']:(M.n%2?['舌は、あの人が持っている。下の、水の溜まる聖堂の奥。']:['待つのは得意なの。……得意になってしまったの。']);
+ if(!hasI('tongue'))return head;
+ return[...head,{ask:[['鐘の舌を渡す',()=>{useI('tongue');M.rung=true;learn('knight');return['……ありがとう。','あの人は……最後まで、剣を握っていた？',{ask:[['最後まで握っていた',()=>{M.ans='held';return['……そう。あの人らしい。']}],['眠らせた',()=>{M.ans='rest';return['……そう。やっと、眠れたのね。']}]]},
+  nar('（修道女は、震える手で鐘に舌を吊るした）'),()=>{SFX.bell(1)},nar('（低く、長い音が、水の上を渡っていく）'),'……鳴った。','あの人の名は、ヨルン。……私の兄よ。','誰かに、名前で呼んでほしかった。','これを持っていって。祈るための数珠だけど、もう祈ることがなくなったから。',()=>{giveRelic('beads')}]}],['まだ持っておく',()=>['……そう。いいのよ。待つのは得意だから。']]]}]}
+
+/* ---- 写字生（第五層） ---- */
 function scribeT(M){M.told=M.told||[];
- const ask=()=>{const left=SV.met.filter(p=>p!=='scribe'&&!M.told.includes(p));
-  if(!left.length||M.closed)return M.done?[]:fin();
-  return[{ask:[...left.map(p=>[PEOPLE[p],()=>{M.told.push(p);const more=SV.met.some(q=>q!=='scribe'&&!M.told.includes(q));return[...tellLine(p),...(more?['ほかには？']:[]),...ask()]}]),['もういい',()=>{M.closed=true;return M.done?['そうか。']:fin()}]]}]};
- const fin=()=>{M.done=true;return['……最後に、あんたのことを書く。名は？',{ask:[['名を告げる',()=>{M.self='tell';return['……声が、灰に紛れて聞こえない。','責めているんじゃない。ここまで来ると、皆そうなる。','こう書いておく。「名を言いかけた灯持ち」。',...gifts()]}],['言わない',()=>{M.self='keep';return['……言わないか。','では、こう書いておく。「名を言わなかった灯持ち」。',...gifts()]}]]}]};
- const gifts=()=>['写しをひとつ、持っていけ。読む者がいなければ、記録は消えた灯と同じだ。',()=>{giveRec('codex','写字生の写本')},'それと、この筆も。……もう、私の手では字が震える。',()=>{giveRelic('pen')}];
+ const leftP=()=>SV.met.filter(p=>p!=='scribe'&&!M.told.includes(p));
+ const ask=()=>{if(!leftP().length||M.closed)return M.done?[]:fin();
+  return[{ask:[...leftP().map(p=>[PEOPLE[p],()=>{M.told.push(p);return[...tellLine(p),...(leftP().length?['ほかには？']:[]),...ask()]}]),['もういい',()=>{M.closed=true;return M.done?['そうか。']:fin()}]]}]};
+ const fin=()=>{M.done=true;return['……最後に、あんたのことを書く。名は？',{ask:[['名を告げる',()=>{M.self='tell';return['……声が、灰に紛れて聞こえない。','責めているんじゃない。ここまで来ると、皆そうなる。','こう書いておく。「名を言いかけた灯持ち」。',...gift()]}],['言わない',()=>{M.self='keep';return['……言わないか。','では、こう書いておく。「名を言わなかった灯持ち」。',...gift()]}]]}]};
+ const gift=()=>['写しをひとつ、持っていけ。読む者がいなければ、記録は消えた灯と同じだ。',()=>{giveRec('codex','写字生の写本')},'……もうひとつ。書庫の奥、書庫番の広間に、最後の段の目録がある。','書庫番が持っている。生きているあいだは、誰にも見せなかった。','見つけたら、写させてくれ。'];
+ const extra=[];
+ if(hasI('catalog'))extra.push(['最後の段の目録を渡す',()=>{useI('catalog');M.catalog=true;return['……最後の段。ここに、名がひとつだけある。','読めない。……あんたの灯と、同じ色の字だ。','最後の段は、あんたの分だったのか。それとも、あんたの次の誰かの分か。','写しに書き足しておく。……筆は、もう要らん。あんたが持っていけ。',()=>{giveRelic('pen')}]}]);
+ if(SV.keeps.includes('kn')&&!M.lamp)extra.push(['冷えた灯を見せる',()=>{M.lamp=true;const N=NS('neri'),was=N.known;N.known=true;if(!M.told.includes('neri'))M.told.push('neri');return['……持ち手に、字がある。爪で彫ったのか。','ネ……リ。ネリ、と読める。',was?'……知っていたのか。それでも、ここに残してくれ。書いておく。':'この灯の持ち主の名だろう。書いておく。','……石工のところへ持っていけば、石にも残る。']}]);
  if(M.n===1){M.closed=false;return['……動くな。灯の色を、写しておきたい。','降りてきた灯持ちを、ここで全部書き留めている。書庫番の真似事だ。','あれは骨に刻んだ。私は紙に書く。紙のほうが、すぐ燃えるが。','上で、誰かに会ったか。',...ask()]}
- M.closed=false;const left=SV.met.filter(p=>p!=='scribe'&&!M.told.includes(p));
- if(left.length)return['……まだ書いていない者がいるか。',...ask()];
+ M.closed=false;
+ if(extra.length)return['……何を持ってきた。',{ask:[...extra,['なんでもない',()=>['そうか。']]]}];
+ if(leftP().length)return['……まだ書いていない者がいるか。',...ask()];
  return M.n%2?['書けば残る、というわけじゃない。','読まれて、はじめて残る。……だから写しを渡した。']:['下には、もう書く紙がない。','あとは、あんたが覚えていけ。']}
-function tellLine(p){const S=beastSV('ash');
- if(p==='hunter')return SV.npc.gone?['灰の狩人。……戻らなかったのか。','では、「最後に、もう一度だけ火を打った」と書く。……そう信じる。']:S.dead?['灰の狩人。……獣が倒れたのか。','「相棒の仇を、他人の灯が討った」。そう書いておく。']:['灰の狩人。','「伏せた灯で、生き延びた」。そう書いておく。'];
+function tellLine(p){const S=beastSV('ash'),H=SV.npc;
+ if(p==='hunter')return H.left?['灰の狩人。……上へ戻ったのか。','「伏せた灯で、引き返した」。引き返すのも、生きることだ。']:H.gone?['灰の狩人。……戻らなかったのか。','では、「最後に、もう一度だけ火を打った」と書く。……そう信じる。']:S.dead?['灰の狩人。……獣が倒れたのか。','「相棒の仇を、他人の灯が討った」。そう書いておく。']:['灰の狩人。','「伏せた灯で、生き延びている」。そう書いておく。'];
  if(p==='mason')return['名を刻む石工か。会ったことはないが、噂は聞く。','あれの石を写しに行こうとして、やめた。写したら、石の名が軽くなる気がした。'];
- if(p==='nun')return NS('nun').rung?['鐘が鳴ったのか。……ここまで聞こえた気がしたのは、それか。','「鐘を鳴らした者」と書く。修道女の名も、あんたの名も知らんが。']:['舌のない鐘の修道女。','「鳴らない鐘を待つ者」と書いておく。待つことも、生きることだ。'];
+ if(p==='nun')return NS('nun').rung?['鐘が鳴ったのか。……ここまで聞こえた気がしたのは、それか。','「兄の名を呼ばれた妹」と書く。']:['舌のない鐘の修道女。','「鳴らない鐘を待つ者」と書いておく。待つことも、生きることだ。'];
  if(p==='neri')return NS('neri').known?['ネリ。……名を、覚えていてやっているのか。','なら、私も書いておく。二人に覚えられていれば、少しは長持ちする。']:['小さな灯の娘か。','名を知らないなら、「灯を抱えた娘」と書いておく。'];
  return['……そうか。']}
+
+/* ---- ネリ（第二・第四・第六層） ---- */
 function neriT(N){const f=L.f;
  if(f===1){N.met1=(N.met1||0)+1;if(N.met1===1){N.known=true;return['あ、灯。……あたしと同じだ。','ネリ。あたしの名前。覚えておいて。','灯はね、三日で持ち主の名前を忘れるんだって。','だから、人に預けておくの。あんたが覚えていてくれたら、あたしは大丈夫。',{ask:[['覚えておく',()=>{N.promised=true;return['うん。約束ね。']}],['……',()=>['いいよ。聞いてくれただけで、ちょっと残るから。']]]}]}
   return N.met1%2?['この先、すごく大きいのがいるよ。','……あたしは、もう少しここで休んでから行く。']:SV.mix.length?['あんたの灯、きれいな色。','……誰かの火が、混ざってる？　ひとりじゃないんだね。']:['火のそばって、眠くなるね。','寝たら、名前を忘れそうで、こわい。']}
  if(f===3){N.met3=(N.met3||0)+1;if(N.met3===1){const intro=N.known?['また会えた。……ねえ、お腹すいてない？']:['あ、灯。あたしはネリ。……ねえ、お腹すいてない？'];N.known=true;
    return[...intro,'半分こ。灰が入ってるけど、気にしないで。',()=>{giveItem('bread')},'……あたしの名前、まだ覚えてる？',{ask:[['ネリ',()=>{N.said=true;return['うん。……よかった。','ときどき、自分で言ってみないと、忘れそうになるの。']}],['……',()=>['そっか。……ううん、いいの。あたしが覚えてるから。']]]}]}
+  if(SV.met.includes('mason')&&!N.masonTalk){N.masonTalk=true;return['上の、石を彫ってる人、知ってる？','あたしの名前も、彫ってもらおうかな。','……ううん、まだいい。まだ、自分で持っていられるから。']}
   return N.met3%2?['ここの骨、全部、誰かの名前なんだって。','……あたしの分も、どこかに空いてるのかな。']:['パン、食べた？','とっておかなくていいからね。食べないと、ここでは持たないから。']}
  if(f===5){if(N.told!=null)return N.told?['もう少ししたら行く。','名前を、ちゃんと持っていけるように。']:[nar('（眠っている。灯は、ほとんど消えかけている）')];
-  N.met5=1;return[nar('（小さな灯が、消えかけている）'),'……誰？','ああ、灯持ち。あたしも、そう。……だったと思う。','名前が、あったはずなんだ。灯が、もう教えてくれない。','あんた、知らない？',
+  return[nar('（小さな灯が、消えかけている）'),'……誰？','ああ、灯持ち。あたしも、そう。……だったと思う。','名前が、あったはずなんだ。灯が、もう教えてくれない。','あんた、知らない？',
    {ask:[['「ネリ」と告げる',()=>{N.told=true;return['……ネリ。','ネリ。そうだ。あたしの名前。',nar('（消えかけていた灯が、小さく揺れて、持ち直した）'),'ありがとう。もう大丈夫。……先に行くね。','あんたは、ゆっくりおいで。']},N.known===true],
     ['黙っている',()=>{N.told=false;return['……いいの。','思い出せないってことは、もう要らないってことなのかも。','少し、眠るね。']}]]}]}
  return['……']}
-// 出会った人の記録（会ったときの様子で変わる）
-function personText(p){const N=SV.npcs[p]||{},S=beastSV('ash');
- if(p==='hunter')return'第一層のはじめの残り火のそばに座っていた男。相棒を、灰を喰う獣に喰われた。灯を伏せていたから、まだ生きている、と言った。\n'+(SV.npc.gone?'何度目かに戻ったとき、もういなかった。獣の巣のそばに、狩人の槍と、消えた灯が残っていた。':S.dead?'獣が倒れたあとも、同じ場所で火の番をしている。':'片方だけの火打ち石を、ときどき鳴らしている。');
- if(p==='mason')return'灰の回廊の奥、残り火のそばで、降りていった者の名を石に刻んでいる男。\n'+(N.told==='tell'?'名を告げたが、聞き取れなかった。':'名は告げなかった。')+'石には、中の空いた丸がひとつ、彫られている。'+(N.carved&&N.carved.length?`\n刻んでもらった名：${N.carved.map(k=>k==='hunter'?'灰の狩人':k==='neri'?'ネリ':FLAMES[k.slice(2)].name).join('、')}`:'');
- if(p==='nun')return'沈みの聖堂で、舌のない鐘を抱えていた修道女。聖堂が沈んだ夜のことを、迷信だと笑いながら話した。\n'+(N.rung?'鐘の舌を渡すと、鐘は鳴った。誰も帰ってこないことは知っている、と言った。それでも、鳴らしている。':'鐘は、まだ鳴っていない。');
- if(p==='scribe')return'骨の書庫で、降りてきた灯持ちを紙に書き留めている。書庫番の真似事だ、と言った。\n'+(N.done?`あなたのことは「${N.self==='tell'?'名を言いかけた灯持ち':'名を言わなかった灯持ち'}」と書いた。`:'');
- if(p==='neri')return'小さな灯を抱えた娘。灯は三日で持ち主の名を忘れるから、人に預けておくのだと言った。\n'+(N.told===true?'名を忘れかけていた。「ネリ」と告げると、灯が持ち直した。先に行く、と言った。':N.told===false?'名を忘れかけていた。何も言わずにいると、眠ってしまった。残り火から戻ると、冷えた灯だけが残っていた。':N.met3?'二度目に会ったとき、パンを半分くれた。':'名を、預かった。');
+
+/* ---- 出会った人の記録（あったことで変わる） ---- */
+function personText(p){const N=SV.npcs[p]||{},S=beastSV('ash'),H=SV.npc;
+ if(p==='hunter')return'第一層のはじめの残り火のそばに座っていた男。相棒を、灰を喰う獣に喰われた。灯を伏せていたから、まだ生きている、と言った。\n'+(H.left?'相棒が壁に遺した言葉を伝えると、地上へ引き返していった。相棒の名は、ロウ。':H.gone?'何度目かに戻ったとき、もういなかった。獣の巣のそばに、狩人の槍と、消えた灯が残っていた。':H.done4?'獣が倒れたあと、骨の書庫へ降りて、相棒の名を探した。'+(SV.mourned.includes('sac')?'名は、棚に戻っていた。':'名は棚になかった。相棒の火は、あなたの灯の中にある。')+'相棒の名は、ロウ。':H.down?'獣が倒れたあと、骨の書庫へ、相棒の名を探しに降りていった。':S.dead?'獣が倒れた。狩人は、まだ火の番をしている。':'片方だけの火打ち石を、ときどき鳴らしている。');
+ if(p==='mason')return'灰の回廊の奥、残り火のそばで、降りていった者の名を石に刻んでいる男。\n'+(N.told==='tell'?'名を告げたが、聞き取れなかった。':'名は告げなかった。')+'石には、中の空いた丸がひとつ、彫られている。'+(N.carved&&N.carved.length?`\n刻んでもらった名：${N.carved.map(nameOf).join('、')}`:'')+(N.done?'\n師の名札を届けた。師の名は、カザン。'+(N.gone?'それきり、石工は残り火のそばからいなくなった。':''):N.asked?'\n骨の書庫のどこかにある、師の名札を探してくれと頼まれた。':'');
+ if(p==='nun')return'沈みの聖堂で、舌のない鐘を抱えていた修道女。鐘の舌は、祭壇を守る騎士が持ち去ったという。\n'+(N.rung?`舌を渡すと、鐘は鳴った。騎士の名はヨルン、修道女の兄だった。${N.ans==='rest'?'「眠らせた」と告げた。':N.ans==='held'?'「最後まで剣を握っていた」と告げた。':''}`:'鐘は、まだ鳴っていない。');
+ if(p==='scribe')return'骨の書庫で、降りてきた灯持ちを紙に書き留めている。書庫番の真似事だ、と言った。\n'+(N.done?`あなたのことは「${N.self==='tell'?'名を言いかけた灯持ち':'名を言わなかった灯持ち'}」と書いた。`:'')+(N.catalog?'最後の段の目録を渡した。名がひとつだけ、あなたの灯と同じ色の字で書かれていた。':N.done?'書庫番の広間にある、最後の段の目録を探してくれと頼まれた。':'');
+ if(p==='neri')return'小さな灯を抱えた娘。灯は三日で持ち主の名を忘れるから、人に預けておくのだと言った。\n'+(N.told===true?'名を忘れかけていた。「ネリ」と告げると、灯が持ち直した。先に行く、と言った。':N.told===false?'名を忘れかけていた。何も言わずにいると、眠ってしまった。戻ると、冷えた灯だけが残っていた。'+(NS('scribe').lamp?'写字生が、灯の持ち手から名を読み取った。':''):N.met3?'二度目に会ったとき、パンを半分くれた。':'名を、預かった。');
  return''}
-function codexText(){const M=NS('scribe'),t=M.told||[];
- return'降下の記録。写字生の手による写し。\n'+t.map(p=>'——'+({hunter:SV.npc.gone?'灰の狩人。最後に、もう一度だけ火を打った。':'灰の狩人。伏せた灯で、生き延びた。',mason:'石工。降りた者の名を刻む。',nun:NS('nun').rung?'鐘守りの修道女。舌を得た鐘を鳴らした。':'鐘守りの修道女。鳴らない鐘を待つ。',neri:NS('neri').known?'ネリ。名を、ふたりに覚えられている。':'灯を抱えた娘。'}[p]||'')).join('\n')+
-  `\n——${M.self==='tell'?'名を言いかけた灯持ち':'名を言わなかった灯持ち'}。腰の灯を頼りに、骨の書庫を降りていった。`}
-// 鐘の音（遠くで鳴る）
+function codexText(){const M=NS('scribe'),t=M.told||[],H=SV.npc;
+ return'降下の記録。写字生の手による写し。\n'+t.map(p=>'——'+({hunter:H.left?'灰の狩人。伏せた灯で、引き返した。':H.gone?'灰の狩人。最後に、もう一度だけ火を打った。':'灰の狩人。伏せた灯で、生き延びた。',mason:'石工。降りた者の名を刻む。',nun:NS('nun').rung?'鐘守りの修道女。兄の名を呼ばれた。':'鐘守りの修道女。鳴らない鐘を待つ。',neri:NS('neri').known?'ネリ。名を、ふたりに覚えられている。':'灯を抱えた娘。'}[p]||'')).join('\n')+
+  `\n——${M.self==='tell'?'名を言いかけた灯持ち':'名を言わなかった灯持ち'}。腰の灯を頼りに、骨の書庫を降りていった。`+(M.catalog?'\n——最後の段に、名がひとつ。持ち主の灯と同じ色の字で。':'')}
+// 鐘の音（遠くで鳴る）と、灯を伏せたときだけ読める字
 let bellT=12;
-function updStory(dt){if(L&&L.f===2&&SV.npcs.nun&&SV.npcs.nun.rung&&state==='play'){bellT-=dt;if(bellT<=0){bellT=20+Math.random()*14;const n=L.npcs.nun,d=n?Math.hypot(P.x-n.x,P.z-n.z):40;SFX.bell(clamp(1.2-d/45,.15,1))}}}
+function updStory(dt){if(!L||state!=='play')return;
+ if(L.darkC){const on=!!P.lampDown;L.darkC.g.visible=on;L.darkC.it.off=!on}
+ if((L.f===2||L.f===3)&&SV.npcs.nun&&SV.npcs.nun.rung){bellT-=dt;if(bellT<=0){bellT=20+Math.random()*14;const n=L.npcs.nun,d=n?Math.hypot(P.x-n.x,P.z-n.z):60;SFX.bell(clamp(1.2-d/45,.12,1))}}}
+
+/* ---- 転移：火を灯した残り火へ渡る ---- */
+const BFN=['はじめの残り火','宿敵の手前の残り火'];
+function lightFire(f,i){const k=f+':'+i;if(!SV.lit.includes(k))SV.lit.push(k)}
+function openWarp(){const here=SV.f+':'+SV.cp,by={};SV.lit.forEach(k=>{const[f,i]=k.split(':').map(Number);(by[f]=by[f]||[]).push(i)});
+ $('#warpList').innerHTML=Object.keys(by).map(Number).sort((a,b)=>a-b).map(f=>`<div class="wf"><h4>第${NUM[f]}層・${STRATA[f>>1].name}</h4>${by[f].sort().map(i=>`<button class="btn" data-k="${f}:${i}" ${f+':'+i===here?'disabled':''}>${BFN[i]||'残り火'}${f+':'+i===here?'<span class="muted">　いまここ</span>':''}</button>`).join('')}</div>`).join('');
+ $('#warpList').querySelectorAll('button').forEach(b=>b.onclick=()=>{const[f,i]=b.dataset.k.split(':').map(Number);warpTo(f,i)});show('#warp',true);document.body.classList.add('warp-open')}
+function warpTo(f,i){show('#warp',false);document.body.classList.remove('warp-open');show('#rest',false);state='busy';$('#fade').classList.add('on');SFX.rest();
+ setTimeout(()=>{SV.f=f;SV.cp=i;buildLevel(f);placeAtBonfire(i);refill();save();$('#fade').classList.remove('on');state='play';canvas.focus();lockMouse();
+  const S=STRATA[f>>1];areaTitle(S.name,`第${NUM[f]}層 — ${S.sub}`)},900)}
+$('#wClose').onclick=()=>{show('#warp',false);document.body.classList.remove('warp-open')};
 
 /* ---- 持ち物 ---- */
 const TABS=[['eq','装備'],['acc','装身具'],['tool','道具'],['keep','遺品'],['fire','灯火'],['rec','記録']];
@@ -1847,7 +1940,7 @@ function invData(tab){const E=[],H=t=>E.push({h:t});
  if(tab==='acc')RELICS.filter(r=>SV.relics.includes(r.id)).forEach(r=>{const i=r.desc.indexOf('。');E.push({key:'r:'+r.id,name:r.name,kind:'装身具',x:r.desc.slice(i+1),ef:r.desc.slice(0,i+1)+'　身につけているだけで効く。'})});
  if(tab==='tool'){E.push({key:'t:flask',name:`回復の瓶　${P.flask} / ${maxFlask()}`,kind:'道具',x:'灯持ちが腰に提げる瓶。中身は、残り火の熱を溶かした湯だという。',ef:'飲むと体力が戻る。残り火で休むと満ちる。'});
   for(const id in SV.items){const n=SV.items[id];if(!n||!ITEMS[id])continue;const I=ITEMS[id];E.push({key:'i:'+id,name:I.name+(n>1?`　×${n}`:''),kind:'道具',x:I.x,ef:I.ef,acts:I.use?[[I.use,()=>useItem(id),invFrom==='rest'||P.hp>=maxHp()]]:null,note:I.use&&P.hp>=maxHp()?'いまは傷を負っていない。':''})}}
- if(tab==='keep')SV.keeps.forEach(id=>E.push({key:'k:'+id,name:KEEP[id].name,kind:'遺品',x:KEEP[id].x}));
+ if(tab==='keep'){const pair=SV.keeps.includes('k0')&&SV.keeps.includes('k6b');SV.keeps.forEach(id=>{if(pair&&id==='k6b')return;const k=pair&&id==='k0'?'shoes':id;E.push({key:'k:'+k,name:KEEP[k].name,kind:'遺品',x:KEEP[k].x})})}
  if(tab==='fire'){E.push({key:'fire:lamp',name:'腰の灯',kind:'灯',x:SV.mix.length?`あなたの灯。まだ、あなたの名を覚えている。\n${SV.mix.length===1?'ひとり':SV.mix.length+'人'}分の火が混ざり、色が変わった：${SV.mix.map(id=>FLAMES[id].name).join('、')}。`:'あなたの灯。まだ、あなたの名を覚えている。',ef:P.lampDown?'いまは伏せている。':'いまは掲げている。'});
   if(SV.flames.length){H('名を宿した火');SV.flames.forEach((id,i)=>{const F=FLAMES[id];E.push({key:'f:'+id,name:F.name,kind:'名を宿した火',x:F.x,ef:`継ぐ：${F.gift}。灯に混ざる\n弔う：名を返す。残滓 ${MOURN}`,acts:invFrom==='rest'?[['継ぐ',()=>resolveFlame(id,'keep')],['弔う',()=>resolveFlame(id,'mourn')]]:null,note:invFrom==='rest'?'':'残り火で休んでいるときに、継ぐか弔うかを選べる。'})})}
   if(SV.mix.length){H('継いだ火');SV.mix.forEach(id=>{const F=FLAMES[id];E.push({key:'m:'+id,name:F.name,kind:'継いだ火',x:F.x,ef:F.gift+'。'})})}
@@ -1855,9 +1948,9 @@ function invData(tab){const E=[],H=t=>E.push({h:t});
  if(tab==='rec'){const lore=[...new Set(SV.lore)].sort((a,b)=>a-b);
   if(lore.length){H('書き付け');lore.forEach(i=>E.push({key:'l:'+i,name:LORE[i].t,kind:'書き付け',x:LORE[i].x}))}
   if(SV.recs.includes('codex')){H('写し');E.push({key:'c:codex',name:'写字生の写本',kind:'写し',x:codexText()})}
-  if(SV.carved.length){H('刻まれた言葉');SV.carved.forEach(id=>{const t=id==='neri'?NEVER_CARVE:(CARVE[+id[0]]||[])[+id.slice(2)];if(!t)return;const s=t.split('\n')[0];E.push({key:'v:'+id,name:s,kind:'刻まれた言葉',x:t})})}
+  if(SV.carved.length){H('刻まれた言葉');SV.carved.forEach(id=>{const t=SPECIAL_CARVE[id]||(CARVE[+id[0]]||[])[+id.slice(2)];if(!t)return;const s=t.split('\n').find(l=>!l.startsWith('（'))||'';E.push({key:'v:'+id,name:s,kind:'刻まれた言葉',x:t})})}
   if(SV.met.length){H('出会った人');SV.met.forEach(p=>E.push({key:'p:'+p,name:PEOPLE[p],kind:'出会った人',x:personText(p)}))}
-  E.push({h:''});E.push({key:'rec:self',name:'これまでの降下',kind:'記録',x:`第${NUM[SV.f]}層まで降りた。\n倒れた回数 ${SV.deaths}`})}
+  E.push({h:''});E.push({key:'rec:self',name:'これまでの降下',kind:'記録',x:`第${NUM[SV.deep]}層まで降りた。\n倒れた回数 ${SV.deaths}`})}
  return E}
 function allKeys(){const k=[];const f=invFrom;TABS.forEach(([t])=>invData(t).forEach(e=>e.key&&k.push(e.key)));invFrom=f;return k}
 const unseen=e=>e.key&&!SV.seen.includes(e.key)&&!/^(t:flask|fire:lamp|rec:self)$/.test(e.key);
@@ -2028,10 +2121,10 @@ function interact(){const it=nearIt;if(!it)return;
  if(it.type==='bonfire')return rest(it.i);
  if(it.type==='stairs')return descend();
  if(it.type==='gate')return openGate(it);
- if(it.type==='npc')return talkTo(it.who);
+ if(it.type==='npc'||it.type==='stone')return talkTo(it.who);
  if(it.type==='carve')return readCarve(it);
  if(it.type==='keep')return takeKeep(it);
- if(it.type==='tongue')return takeTongue(it);
+ if(it.type==='item')return takeItem(it);
  if(it.type==='flame')return takeFlame(it);
  if(it.type==='ret')return takeRet(it);
  if(it.type==='shut'){SFX.rattle();cam.shake=.12;toast('','開かない','向こう側から閂が掛けられている');return}
@@ -2044,7 +2137,7 @@ function interact(){const it=nearIt;if(!it)return;
   else if(it.roll<.8&&SV.flaskBonus<4){SV.flaskBonus++;P.flask++;toast('道具','聖灰の欠片','回復の瓶がひとつ増えた',['tool','t:flask'])}
   else{const n=80*(L.f+1);SV.echoes+=n;toast('残滓','+'+n,'誰かが遺していった灯の名残')}
   save()}}
-function rest(i){SV.cp=i;refill();
+function rest(i){SV.cp=i;lightFire(L.f,i);refill();
  if(L.hunt){const S=beastSV(L.hunt.B.id);if(!S.dead){S.hp=Math.min(L.hunt.B.hp,S.hp+L.hunt.B.hp*.25);S.mode='nest'}}tickHunter();tickStory();
  spawnEnemies();clearProj();L.fight=false;L.seal=false;SFX.rest();save();state='menu';$('#rest').classList.add('show');renderRest();unlockMouse()}
 function renderRest(){const c=lvCost(),can=SV.echoes>=c;
@@ -2053,13 +2146,13 @@ function renderRest(){const c=lvCost(),can=SV.echoes>=c;
  $('#stats').innerHTML=rows.map(([k,n,v])=>`<div class="stat"><span>${n}　<b>Lv ${SV.lv[k]+1}</b>　<span class="muted">${v}</span></span><span></span><button class="btn" data-k="${k}" ${can?'':'disabled'}>強める</button></div>`).join('');
  $('#stats').querySelectorAll('button').forEach(b=>b.onclick=()=>{const c=lvCost();if(SV.echoes<c)return;SV.echoes-=c;SV.lv[b.dataset.k]++;refill();SFX.pick();save();renderRest()});
  const fl=$('#rFlames');fl.innerHTML=SV.flames.length?`<button class="btn" id="rFl">名を宿した火を ${SV.flames.length} つ持っている<span class="muted">　— 継ぐか、弔うか</span></button>`:'';
- if(SV.flames.length)$('#rFl').onclick=()=>openInv('fire','f:'+SV.flames[0],'rest');markNew()}
+ if(SV.flames.length)$('#rFl').onclick=()=>openInv('fire','f:'+SV.flames[0],'rest');$('#rWarp').style.display=SV.lit.length>1?'':'none';markNew()}
 function descend(){state='busy';$('#fade').classList.add('on');unlockMouse();
- setTimeout(()=>{SV.f++;SV.cp=0;buildLevel(SV.f);placeAtBonfire(0);refill();save();$('#fade').classList.remove('on');state='play';lockMouse();
+ setTimeout(()=>{SV.f++;SV.cp=0;SV.deep=Math.max(SV.deep,SV.f);lightFire(SV.f,0);buildLevel(SV.f);placeAtBonfire(0);refill();save();$('#fade').classList.remove('on');state='play';lockMouse();
   const S=STRATA[SV.f>>1];areaTitle(S.name,`第${NUM[SV.f]}層 — ${S.sub}`)},900)}
 function bossDown(e){L.fight=false;L.seal=false;SV.bosses.push(L.f);setFogVisible();SFX.win();
  const s=L.f>>1;SV.lore.push(8+s);
- setTimeout(()=>{areaTitle('討ち果たした',e.d.name);if(s<3){L.stairsG.visible=true;const st=L.inter.find(i=>i.type==='stairs');st.off=false;toast('記録',LORE[8+s].t,'闇の奥に、下へ続く穴が開いた',['rec','l:'+(8+s)])}},900);
+ setTimeout(()=>{areaTitle('討ち果たした',e.d.name);if(s<3){L.stairsG.visible=true;const st=L.inter.find(i=>i.type==='stairs');st.off=false;toast('記録',LORE[8+s].t,'闇の奥に、下へ続く穴が開いた',['rec','l:'+(8+s)])}storyBoss(L.f)},900);
  save();if(s===3)setTimeout(ending,5200)}
 
 /* ================= 更新：主人公 ================= */
@@ -2207,11 +2300,11 @@ function setPlaying(on){document.body.classList.toggle('playing',on)}
 function openPause(){if(state!=='play')return;state='menu';show('#pause',true);markNew();resetInput();unlockMouse()}
 function openMap(){if(state!=='play')return;state='menu';show('#mapov',true);drawMap($('#bigmap'),560,true);resetInput();unlockMouse()}
 function resetInput(){for(const k in keys)keys[k]=false;P.guardHeld=false;stick.id=null;stick.ix=stick.iy=0;stickEl.style.display='none';look.id=null}
-function closeMenus(){if(state!=='menu')return;if($('#inv').classList.contains('show')){closeInv();return}
+function closeMenus(){if(state!=='menu')return;if($('#inv').classList.contains('show')){closeInv();return}if($('#warp').classList.contains('show')){show('#warp',false);document.body.classList.remove('warp-open');return}
  ['#pause','#rest','#mapov'].forEach(i=>show(i,false));state='play';canvas.focus();lockMouse()}
 $('#pResume').onclick=closeMenus;$('#rLeave').onclick=closeMenus;$('#mClose').onclick=closeMenus;
 function cycleWeapon(){if(P.act||SV.weapons.length<2)return;const i=SV.weapons.indexOf(SV.weapon);equip(SV.weapons[(i+1)%SV.weapons.length]);toast('',WEAPONS[SV.weapon].name);save()}
-$('#pInv').onclick=()=>openInv(null,null,'pause');$('#rInv').onclick=()=>openInv(null,null,'rest');
+$('#pInv').onclick=()=>openInv(null,null,'pause');$('#rWarp').onclick=openWarp;$('#rInv').onclick=()=>openInv(null,null,'rest');
 $('#pMap').onclick=()=>{show('#pause',false);show('#mapov',true);drawMap($('#bigmap'),560,true)};
 $('#pGfx').onclick=()=>{gq=gq==='high'?'mid':gq==='mid'?'low':'high';applyGfx()};
 $('#pSound').onclick=()=>{muted=!muted;if(master)master.gain.value=muted?0:.8;$('#pSound').textContent='音：'+(muted?'なし':'あり')};
@@ -2223,7 +2316,7 @@ $('#newBtn').onclick=()=>{begin();SV=newSave();save();show('#title',false);show(
 $('#descendBtn').onclick=()=>{show('#prologue',false);startRun();const S=STRATA[0];areaTitle(S.name,`第一層 — ${S.sub}`)};
 $('#contBtn').onclick=()=>{const s=loadSave();if(!s)return;begin();SV=s;show('#title',false);startRun();const S=STRATA[SV.f>>1];areaTitle(S.name,`第${NUM[SV.f]}層 — ${S.sub}`)};
 let runStart=0;
-function startRun(){equip(SV.weapon);buildLevel(SV.f);placeAtBonfire(SV.cp);refill();state='play';setPlaying(true);canvas.focus();lockMouse();runStart=performance.now()}
+function startRun(){lightFire(SV.f,SV.cp);equip(SV.weapon);buildLevel(SV.f);placeAtBonfire(SV.cp);refill();state='play';setPlaying(true);canvas.focus();lockMouse();runStart=performance.now()}
 function ending(){state='ending';setPlaying(false);unlockMouse();SV.done=true;save();
  $('#endText').innerHTML=ENDING.map(t=>`<p>${t}</p>`).join('');const s=Math.floor(SV.time);
  $('#endStats').textContent=`降下にかかった時間 ${Math.floor(s/3600)}時間${Math.floor(s/60)%60}分　倒れた回数 ${SV.deaths}　強化 ${SV.lv.vit+SV.lv.end+SV.lv.str}回`;show('#ending',true)}
@@ -2337,7 +2430,7 @@ addEventListener('resize',resize);applyGfx();
 {const s=loadSave();if(s)SV=s;buildLevel(SV.f);placeAtBonfire(SV.cp);SV=s||newSave();equip(SV.weapon);$('#contBtn').disabled=!s}
 state='title';$('#load').remove();requestAnimationFrame(loop);
 window.__ri=()=>{renderer.info.autoReset=false;renderer.info.reset();renderer.render(scene,camera);const i=renderer.info.render;const o={calls:i.calls,tris:i.triangles,progs:renderer.info.programs.length,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures};renderer.info.autoReset=true;return o};
-window.__dbg={P,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,guardDown,guardUp,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData};
+window.__dbg={P,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,guardDown,guardUp,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames};
 })();
 </script>
 </body>
