@@ -11,6 +11,7 @@ def stage(samples=48, res=(480, 640), bg=(.035, .03, .028)):
     sc.cycles.use_denoising = True
     sc.render.resolution_x, sc.render.resolution_y = res
     sc.view_settings.view_transform = 'AgX'
+    sc.view_settings.exposure = float(__import__('os').environ.get('EXPO', 0))   # 暗い場所の見え方に近づけるときは負に
     w = bpy.data.worlds.new('w')
     w.use_nodes = True
     bgn = w.node_tree.nodes['Background']

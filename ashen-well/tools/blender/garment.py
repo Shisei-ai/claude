@@ -143,10 +143,27 @@ def inflate_fn(ob, f):
     me.update()
 
 
+def inflate_steps(ob, f, steps=5, sm=2, fac=.5):
+    """少しずつふくらませ、そのたびにならす。くぼんだ所（胸の下・脇）で面が重なってしわくちゃになるのを防ぐ"""
+    for _ in range(steps):
+        inflate_fn(ob, lambda p: f(p) / steps)
+        smooth(ob, sm, fac)
+
+
 def delete_faces(ob, pred):
     bm = bmesh.new()
     bm.from_mesh(ob.data)
     dead = [f for f in bm.faces if pred(f.calc_center_median())]
+    bmesh.ops.delete(bm, geom=dead, context='FACES')
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+def delete_faces_n(ob, pred):
+    """面の中心と向き（法線）で選んで消す"""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    dead = [f for f in bm.faces if pred(f.calc_center_median(), f.normal)]
     bmesh.ops.delete(bm, geom=dead, context='FACES')
     bm.to_mesh(ob.data)
     bm.free()
@@ -204,14 +221,15 @@ def tube(name, pts, radii, seg=8, cap=True):
 
 
 def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=None, open_half=50, mantle_gap=26, seed=7,
-                off_head=.028, off_back=.03, off_low=.012):
+                off_head=.028, off_back=.03, off_low=.012, brim=0.0, brim_droop=0.0, cap=True, center=None, drape=.99):
     """頭巾と肩掛けを一枚の布で作る。上から下へ輪を重ね、各角度で内側の物（頭・服）に当たるまでの距離＋ゆとりに置く。
     下へ行くほど狭くならない（布は顎の下へ回り込まず、まっすぐ落ちる）。
-    顔の開きと胸元の合わせ目は、輪の角度の範囲そのものを開けて作る（縁がなめらかになる）"""
+    顔の開きと胸元の合わせ目は、輪の角度の範囲そのものを開けて作る（縁がなめらかになる）。
+    brim：顔の開きのまわりを前へせり出させる長さ（目深な頭巾。顔が奥の陰に沈む）。brim_droop：額の上の縁を下へ垂らす長さ"""
     from mathutils.bvhtree import BVHTree
     dg = bpy.context.evaluated_depsgraph_get()
     trees = [BVHTree.FromObject(o, dg) for o in inner]
-    hc = (J['head'] + J['head-2']) / 2
+    hc = center if center is not None else (J['head'] + J['head-2']) / 2
     tc = Vector((0, J['spine-1'].y + .02, 0))
     rnd = random.Random(seed)
     zs = [ztop - (ztop - zb) * (k / (NZ - 1)) ** 1.1 for k in range(NZ)]
@@ -256,7 +274,7 @@ def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=
             for i in range(NA + 1):   # 上の輪の同じ角度より狭くしない
                 a = row[i][0]
                 j = min(range(NA + 1), key=lambda q: abs(prev[q][0] - a))
-                row[i][1] = max(row[i][1], prev[j][1] * (.99 if u < .5 else 1.0))
+                row[i][1] = max(row[i][1], prev[j][1] * (drape if u < .5 else 1.0))
         rr = [r for _, r in row]
         for i in range(1, NA):
             row[i][1] = (rr[i - 1] + 2 * rr[i] + rr[i + 1]) / 4
@@ -271,12 +289,21 @@ def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=
             p = Vector((c.x + math.sin(a) * r, c.y - math.cos(a) * r, c.z))
             if k == NZ - 1:   # 裾：ゆるい波と、小さなほつれ（紙の切り口のような鋸歯にしない）
                 p.z -= .012 * (1 + math.sin(a * 5 + ph1)) + .006 * (1 + math.sin(a * 13 + ph2)) + rnd.uniform(0, .005)
+            if brim and open_top and open_bot and k < NZ - 1:
+                fr = max(0.0, math.cos(a)) ** .8                      # 正面ほど
+                if c.z <= open_top:
+                    zf = max(0.0, min(1.0, (c.z - open_bot) / (open_top - open_bot))) ** .7
+                else:
+                    zf = max(0.0, 1 - (c.z - open_top) / .05) ** 1.5
+                p.y -= brim * fr * zf
+                p.z -= brim_droop * fr * zf * max(0.0, min(1.0, (c.z - (open_top - .04)) / .06))
             ring.append(bm.verts.new(p))
         vs.append(ring)
     # 頂：少し後ろへ尖らせて閉じる
-    tip = bm.verts.new(Vector((hc.x, hc.y + .02, ztop + .004)))
-    for i in range(NA):
-        bm.faces.new((tip, vs[0][i + 1], vs[0][i]))
+    if cap:
+        tip = bm.verts.new(Vector((hc.x, hc.y + .02, ztop + .004)))
+        for i in range(NA):
+            bm.faces.new((tip, vs[0][i + 1], vs[0][i]))
     for k in range(NZ - 1):
         for i in range(NA):
             bm.faces.new((vs[k][i], vs[k][i + 1], vs[k + 1][i + 1], vs[k + 1][i]))
@@ -290,24 +317,30 @@ def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=
     return ob
 
 
-def ribbon(name, target, plane_p, plane_n, width, lift=.006, n=90, zrange=None, side=None):
+def ribbon(name, target, plane_p, plane_n, width, lift=.006, n=90, zrange=None, side=None, bridge=0):
     """服の表面に沿って一周する帯（たすき掛けの革帯など）。plane の上で、外から target に向けて撃って表面を拾う"""
     from mathutils.bvhtree import BVHTree
     dg = bpy.context.evaluated_depsgraph_get()
-    tree = BVHTree.FromObject(target, dg)
+    trees = [BVHTree.FromObject(t, dg) for t in (target if isinstance(target, (list, tuple)) else [target])]
     a1 = plane_n.orthogonal().normalized()
     a2 = plane_n.cross(a1).normalized()
     pts, nrs = [], []
     for i in range(n):
         t = i / n * math.tau
         d = a1 * math.cos(t) + a2 * math.sin(t)
-        hit = tree.ray_cast(plane_p + d * .8, -d, .8)
-        if hit[0] is None:
+        hits = [h for h in (t.ray_cast(plane_p + d * .8, -d, .8) for t in trees) if h[0] is not None]
+        if not hits:
             continue
+        hit = min(hits, key=lambda h: h[3])        # 外からいちばん先に当たる面
         if zrange and not (zrange[0] < hit[0].z < zrange[1]):
             continue
         pts.append(hit[0] + hit[1] * lift)
         nrs.append(hit[1])
+    if bridge:   # 開き（くぼみ）の上はまっすぐ渡す：中心からの距離を、近くの点の最大にそろえる
+        rad = [(p - plane_p).length for p in pts]
+        dirs = [(p - plane_p).normalized() for p in pts]
+        m_ = len(pts)
+        pts = [plane_p + dirs[i] * max(rad[(i + k) % m_] for k in range(-bridge, bridge + 1)) for i in range(m_)]
     bm = bmesh.new()
     L, R = [], []
     for i, (p, nr) in enumerate(zip(pts, nrs)):
@@ -320,6 +353,49 @@ def ribbon(name, target, plane_p, plane_n, width, lift=.006, n=90, zrange=None, 
         j = (i + 1) % m
         if (pts[j] - pts[i]).length < .08:
             bm.faces.new((L[i], L[j], R[j], R[i]))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def ring_band(name, target, c, axis, width, R=.12, lift=.004, n=28):
+    """脚や腕の一点のまわりを一周する帯（長靴の留め帯など）。c の近くから target の表面を拾う"""
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get()
+    tree = BVHTree.FromObject(target, dg)
+    axis = axis.normalized()
+    a1 = axis.orthogonal().normalized()
+    a2 = axis.cross(a1).normalized()
+    bm = bmesh.new()
+    L, Rr = [], []
+    for i in range(n):
+        t = i / n * math.tau
+        d = a1 * math.cos(t) + a2 * math.sin(t)
+        hit = tree.ray_cast(c + d * R, -d, R)
+        p = (hit[0] + d * lift) if hit[0] is not None else c + d * .05
+        L.append(bm.verts.new(p + axis * width / 2))
+        Rr.append(bm.verts.new(p - axis * width / 2))
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((L[i], L[j], Rr[j], Rr[i]))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def box(name, c, ax, ay, az, sx, sy, sz):
+    """向きのある小さな箱（留め金など）。ax/ay/az は箱の向き、sx/sy/sz は半分の大きさ"""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=2)
+    for v in bm.verts:
+        x, y, z = v.co
+        v.co = c + ax * x * sx + ay * y * sy + az * z * sz
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()

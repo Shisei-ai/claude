@@ -37,6 +37,59 @@ def unwrap(ob, how='smart', angle=66):
     bpy.ops.object.mode_set(mode='OBJECT')
 
 
+def absorb_slivers(ob, frac=.004):
+    """小さな UV の島（布の厚みの縁の細い帯など）を、となりの大きな島に吸収させる。
+    同じ頂点の、大きな島の側の UV をそのまま使う（縁の色をそのまま引き延ばす）。島が減り、絵の場所の無駄がなくなる"""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    uv = bm.loops.layers.uv.active
+    bm.faces.ensure_lookup_table()
+    par = list(range(len(bm.faces)))
+
+    def find(i):
+        while par[i] != i:
+            par[i] = par[par[i]]
+            i = par[i]
+        return i
+    for e in bm.edges:
+        fs = list(e.link_faces)
+        for a in range(len(fs)):
+            for b in range(a + 1, len(fs)):
+                ua = {l.vert.index: l[uv].uv for l in fs[a].loops if l.vert in e.verts}
+                ub = {l.vert.index: l[uv].uv for l in fs[b].loops if l.vert in e.verts}
+                if all((ua[k] - ub[k]).length < 1e-6 for k in ua):
+                    par[find(fs[a].index)] = find(fs[b].index)
+    area = {}
+    for f in bm.faces:
+        r = find(f.index)
+        area[r] = area.get(r, 0) + f.calc_area()
+    tot = sum(area.values()) or 1
+    small = {r for r, a in area.items() if a < frac * tot}
+    n = 0
+    for f in bm.faces:
+        if find(f.index) not in small:
+            continue
+        # 一つの島だけから写す（二つの島にまたがって伸びた面ができると、焼くときに他の島を塗りつぶすため）
+        cand = {}
+        for l in f.loops:
+            for l2 in l.vert.link_loops:
+                r2 = find(l2.face.index)
+                if r2 not in small:
+                    cand.setdefault(r2, {})[l.index] = l2[uv].uv.copy()
+        if not cand:
+            continue
+        best = max(cand, key=lambda r: len(cand[r]))
+        got = cand[best]
+        first = next(iter(got.values()))
+        for l in f.loops:
+            l[uv].uv = got.get(l.index, first)
+        n += 1
+    bm.to_mesh(ob.data)
+    bm.free()
+    return len(small), n
+
+
 def uv_area(ob):
     me = ob.data
     n = len(me.loops)

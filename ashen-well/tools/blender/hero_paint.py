@@ -53,49 +53,6 @@ def paint(R, names, J, seed=1):
     def stitch_dash(along, pitch=.007, duty=.55):
         return (np.mod(along / pitch, 1) < duty).astype(np.float32)
 
-    # ---------------- 綿入れ（刺し子の縦の畝。袖は輪の畝）----------------
-    cy = J['spine-1'][1] + .01
-    ang = np.arctan2(x, -(y - cy))
-    arc = ang * .17
-    pitch = .045
-    f = np.mod(arc / pitch, 1)
-    d_line = np.minimum(f, 1 - f) * pitch
-    zline = z
-    # 袖：肩→肘→手首の線に沿った長さで輪の畝
-    arm = np.zeros_like(x, bool)
-    along = np.zeros_like(x)
-    for sd in ('l', 'r'):
-        a, b, c = J[f'{sd}-shoulder'], J[f'{sd}-elbow'], J[f'{sd}-hand']
-        best = np.full(x.shape, 9.0, np.float32)
-        for p0, p1, off in ((a, b, 0.0), (b, c, float(np.linalg.norm(b - a)))):
-            v = p1 - p0
-            L = float(np.linalg.norm(v))
-            t = np.clip(((P - p0) @ v) / (L * L), 0, 1)
-            d = np.linalg.norm(P - (p0 + t[..., None] * v), axis=-1)
-            nb = d < best
-            best = np.where(nb, d, best)
-            along = np.where(nb & (np.sign(x) == (1 if sd == 'l' else -1)), off + t * L, along)
-        arm |= (best < .085) & (np.abs(x) > abs(a[0]) - .015) & (np.sign(x) == (1 if sd == 'l' else -1))
-    fa = np.mod(along / .05, 1)
-    d_arm = np.minimum(fa, 1 - fa) * .05
-    d_q = np.where(arm, d_arm, d_line)
-    along_q = np.where(arm, ang * .1, zline)
-    fq = np.where(arm, fa, f)
-    groove = smooth(.0045, .0005, d_q)
-    puff = np.sqrt(np.clip(np.sin(np.pi * fq), 0, 1))
-    thr = (d_q < .0011) * stitch_dash(along_q, .008)
-    gk = M == ids.get('gam', -9)
-    zmin_g = float(z[gk].min()) if gk.any() else 0
-    hem = smooth(zmin_g + .022, zmin_g + .016, z)     # 裾の縁取り（濃い布を巻いてある）
-    c = mottle(0x5e5240, 0x6a5c47) * (1 - .25 * groove[..., None]) * (.93 + .07 * puff[..., None])
-    c = c * (.94 + .1 * weave[..., None])
-    c = lerp(c, srgb(0x8c7c5c), thr * .8)
-    c = lerp(c, srgb(0x2f2720) * (.8 + .4 * n_mid[..., None]), hem)
-    c = lerp(c, c * .6 + MUD * .4, smooth(.95, .55, z) * smooth(.4, .7, n_big) * .5)   # 下ほど汚れ
-    c = lerp(c, ASH, ash * .35)
-    h = puff * .0016 - groove * .0012 + weave * .0002 + thr * .0003
-    put('gam', c, h, .93 - .06 * puff)
-
     # ---------------- ズボン（毛織・綾織）----------------
     twill = np.mod((s_ + t_) / 3.0, 1)
     tw = np.abs(twill - .5) * 2
@@ -168,41 +125,71 @@ def paint(R, names, J, seed=1):
     c = lerp(srgb(0x5d5a54) * (.8 + .4 * n_fine[..., None]), srgb(0x6b3c22), rust * .8)
     put('metal', c, rust * .0003, .4 + .4 * rust, .85 - .7 * rust)
 
-    # ---------------- 襟巻き（赤い毛糸の畝編み）----------------
-    rib = np.abs(np.mod(s_ / 4.0, 1) - .5) * 2
-    fuzz = vnoise(P, 1400, seed + 60)
-    c = mottle(0x6e2420, 0x5a1d1b) * (.8 + .25 * rib[..., None]) * (.9 + .15 * fuzz[..., None])
-    c = lerp(c, srgb(0x8a4a3c), smooth(.55, .8, n_big) * .35)        # 色あせ
-    c = lerp(c, ASH, ash * .3)
-    put('scarf', c, rib * .0008 + fuzz * .0002, .97)
-
-    # ---------------- 外套（厚い毛織。雨筋、裾の泥と灰、継ぎ当て）----------------
+    # ---------------- 外套（厚い毛織の綾織。雨筋、擦り切れた縁、腰の縫い目、裾の泥と灰、背中の継ぎ当て）----------------
     felt = fbm(P, 160, 3, seed + 70)
     streak = fbm(P * A([1, 1, .12]), 30, 3, seed + 71)
-    c = mottle(0x3b3631, 0x332e2a) * (.9 + .14 * felt[..., None]) * (.94 + .1 * weave[..., None])
-    c = c * (.88 + .24 * streak[..., None])
-    hem_c = smooth(.42, .18, z) * smooth(.3, .62, fbm(P * A([1, 1, 2]), 10, 3, seed + 72) + smooth(.32, .18, z) * .7)
-    c = lerp(c, c * .55 + MUD * .45, hem_c * .9)
+    twl = np.abs(np.mod((s_ - t_) / 2.6, 1) - .5) * 2           # 綾織の斜めの畝
+    ck = M == ids.get('coat', -9)
+    c = mottle(0x3e4139, 0x474940) * (.9 + .14 * felt[..., None]) * (.93 + .1 * twl[..., None]) * (.95 + .08 * weave[..., None])
+    c = c * (.86 + .26 * streak[..., None])
+    # 縁（裾・袖口・前の開き）：擦り切れて明るく、糸がほつれる
+    fray = smooth(6, 0, ed) * (.6 + .6 * vnoise(P, 400, seed + 73))
+    c = lerp(c, c * 1.35 + .012, np.clip(fray, 0, 1) * .55)
+    # 腰の縫い目（裾の付け根）と、袖の縫い目
+    seam_z = float(np.percentile(z[ck & (np.abs(x) < .05) & (y > 0)], 99)) if ck.any() else 1.05
+    seam = (np.abs(z - (seam_z - .012)) < .0016) & (np.abs(x) > .0)
+    c = lerp(c, c * .55, seam.astype(np.float32) * .8)
+    sst = (np.abs(z - (seam_z - .018)) < .0009) * stitch_dash(x + y, .007)
+    c = lerp(c, srgb(0x6f6a58), sst * .6)
+    hem_c = smooth(.62, .4, z) * smooth(.3, .62, fbm(P * A([1, 1, 2]), 10, 3, seed + 72) + smooth(.55, .4, z) * .7)
+    c = lerp(c, c * .5 + MUD * .5, hem_c * .9)
     c = lerp(c, ASH * .85, hem_c * smooth(.5, .75, n_mid) * .45)
     # 継ぎ当て：背中の左下。少し色の違う布を、粗い糸で縫い付けてある
-    pc = A([-.11, .2, .82])
+    pc = A([-.1, .2, .78])
     u_ = (x - pc[0]) * .97 + (z - pc[2]) * .24
     v_ = -(x - pc[0]) * .24 + (z - pc[2]) * .97
-    back = (y > .05) & (N[..., 1] > -.2)
-    inp = back & (np.abs(u_) < .075) & (np.abs(v_) < .06)
-    bord = back & (np.abs(np.maximum(np.abs(u_) - .075, np.abs(v_) - .06)) < .0018)
-    bstitch = back & (np.abs(np.maximum(np.abs(u_) - .068, np.abs(v_) - .053)) < .0012) & (stitch_dash(u_ + v_, .009) > 0)
-    c = np.where(inp[..., None], mottle(0x4a4038, 0x3f372f) * (.9 + .14 * felt[..., None]), c)
+    back = (y > .08) & (N[..., 1] > .2)
+    inp = back & (np.abs(u_) < .07) & (np.abs(v_) < .055)
+    bord = back & (np.abs(np.maximum(np.abs(u_) - .07, np.abs(v_) - .055)) < .0018)
+    bstitch = back & (np.abs(np.maximum(np.abs(u_) - .063, np.abs(v_) - .048)) < .0012) & (stitch_dash(u_ + v_, .009) > 0)
+    c = np.where(inp[..., None], mottle(0x5a5446, 0x4f4a3e) * (.9 + .14 * felt[..., None]), c)
     c = lerp(c, c * .5, bord.astype(np.float32))
     c = lerp(c, srgb(0x8a7c64), bstitch.astype(np.float32) * .8)
     c = lerp(c, ASH, ash * .5)
-    put('cloak', c, felt * .0005 + weave * .00025 + inp * .0006 - bord * .0004, .95 - .05 * hem_c)
+    put('coat', c, felt * .0005 + twl * .0003 + weave * .0002 + inp * .0006 - bord * .0004 - seam * .0005, .95 - .05 * hem_c)
 
-    # ---------------- 頭巾と肩掛け ----------------
-    c = mottle(0x35302c, 0x3d3631) * (.9 + .14 * felt[..., None]) * (.94 + .1 * weave[..., None])
-    c = lerp(c, c * 1.35 + .01, smooth(4, 0, ed) * .6)     # 縁の擦り切れ（明るい）
-    c = lerp(c, ASH, ash * .55)
-    put('hood', c, felt * .0005 + weave * .00025, .95)
+    # ---------------- 頭巾と肩掛け（外套と同じ布、少し濃い）----------------
+    c = mottle(0x393b34, 0x41423a) * (.9 + .14 * felt[..., None]) * (.93 + .1 * twl[..., None])
+    c = c * (.9 + .2 * streak[..., None])
+    c = lerp(c, c * 1.35 + .01, smooth(5, 0, ed) * .6)     # 縁の擦り切れ（明るい）
+    c = lerp(c, ASH, ash * .6)
+    put('hood', c, felt * .0005 + twl * .0003, .95)
+
+    # ---------------- 胴着（焦げ茶の毛織。前に小さな金具のボタン）----------------
+    c = mottle(0x3b2b22, 0x45332a) * (.9 + .12 * felt[..., None]) * (.94 + .1 * weave[..., None])
+    vk = (M == ids.get('vest', -9)) & (N[..., 1] < -.3)
+    zs_ = z[vk]
+    btn = np.zeros_like(x)
+    if zs_.size:
+        for zb_ in np.arange(float(zs_.min()) + .05, float(zs_.max()) - .04, .052):
+            btn = np.maximum(btn, smooth(.0075, .0055, np.hypot(x + .012, z - zb_)) * (N[..., 1] < -.3))
+    plk = smooth(.0018, .0008, np.abs(x + .002)) * (N[..., 1] < -.3)     # 前の合わせ目
+    c = lerp(c, c * .5, plk * .8)
+    BR = srgb(0x7a6646) * (.8 + .4 * n_fine[..., None])
+    c = lerp(c, BR, btn)
+    put('vest', c, weave * .0002 + btn * .0012 - plk * .0003, .85 - .5 * btn, btn * .8)
+
+    # ---------------- 覆面（炭色の目の詰んだ編み地。鼻筋は擦れて薄く、口のあたりは息で湿って濃い）----------------
+    knit = np.abs(np.mod(s_ / 3.0, 1) - .5) * 2
+    fuzz = vnoise(P, 1400, seed + 60)
+    c = mottle(0x2f2d2a, 0x383530) * (.85 + .2 * knit[..., None]) * (.9 + .15 * fuzz[..., None])
+    E_ = (J['l-eye'] + J['r-eye']) / 2
+    ridge = smooth(.05, .0, np.abs(x)) * smooth(E_[2] - .06, E_[2] - .02, z) * smooth(-.2, -.7, N[..., 1])
+    c = lerp(c, c * 1.4 + .01, ridge * .45)
+    breath = smooth(.035, .0, np.hypot(x * .8, z - J['mouth'][2] + .008)) * smooth(-.2, -.7, N[..., 1])
+    c = lerp(c, c * .7, breath * .5)
+    c = lerp(c, ASH, ash * .4)
+    put('mask', c, knit * .0006 + fuzz * .0002, .97)
 
     # ---------------- 肌（顔と首）----------------
     E = (J['l-eye'] + J['r-eye']) / 2
@@ -258,6 +245,7 @@ def paint(R, names, J, seed=1):
     pores = vnoise(P, 3200, seed + 83)
     skin = skin * (.96 + .06 * pores[..., None])
     hs_h = hairm * hs * .0004
+    skin = skin * .13           # 目深な頭巾の奥：顔は闇に沈む（目の光だけがかすかに残る）
     put('skin', skin, pores * .00008 - scar * .0002 + hs_h + brow * .0001,
         .55 - .1 * nose + .2 * hairm + .1 * beard_zone - .15 * lip)
 
@@ -280,7 +268,7 @@ def paint(R, names, J, seed=1):
         e = lerp(sclera, iris, smooth(.5, .46, th))
         e = lerp(e, srgb(0x080706), smooth(.19, .16, th))
         c = np.where(side_[..., None], e, c)
-    put('eyew', c, 0, .08)
+    put('eyew', c * .3, 0, .08)
 
     # 陰を色に焼き込む（携帯では陰の計算を省けるので、絵に描いておく）
     out = col * (.28 + .72 * ao[..., None])

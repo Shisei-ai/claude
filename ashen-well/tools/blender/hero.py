@@ -5,7 +5,7 @@ import sys, os, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, bmesh
 from mathutils import Vector
-import human, fetch_mh, garment as G, skin
+import math, human, fetch_mh, garment as G, skin
 from rig import reset, lin
 
 OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else (sys.argv[1] if len(sys.argv) > 1 else None)
@@ -25,9 +25,9 @@ J = H['J']
 S = G.skeleton(J)
 log('素体', 'height', round(float(H['V'][:, 2].max()), 3))
 
-# 色（線形にして使う）。灰の冬を旅する、くすんだ色の重ね着
-C = {'skin': 0xb48a6c, 'hair': 0x2a201a, 'gam': 0x5e5240, 'trou': 0x2f2b27, 'boot': 0x3b2a1e, 'glove': 0x35281e,
-     'leather': 0x4a3626, 'belt': 0x3a2a1d, 'metal': 0x8a8478, 'scarf': 0x6e2420, 'cloak': 0x3b3631, 'hood': 0x35302c}
+# 色（線形にして使う）。灰に煤けた狩人の装い：長い外套（灰緑の厚い毛織）、焦げ茶の胴着、黒革の長靴と長手袋、覆面
+C = {'skin': 0xb48a6c, 'vest': 0x3b2b22, 'trou': 0x393835, 'boot': 0x2a2019, 'glove': 0x2b211a,
+     'leather': 0x46342a, 'belt': 0x33251a, 'metal': 0x8a8478, 'mask': 0x2f2d2a, 'coat': 0x4a4d43, 'hood': 0x44463e}
 M = {k: G.mat(k, lin(v), .9) for k, v in C.items()}
 M['metal'].node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = .9
 M['metal'].node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .45
@@ -44,185 +44,264 @@ log('骨', len(B))
 eye = (J['l-eye'] + J['r-eye']) / 2
 neckz = J['neck'].z
 waist = J['spine-3'].z - .01
+TORSO = ('pelvis', 'spine', 'chest', 'neck')
+up = lambda v: max(0.0, min(1.0, v))
 
 # ---------- 体：頭と首だけを見せる（ほかは服の下）----------
 body = human.make(H, 'body', {'body'})
 G.setmat(body, M['skin'])
+# 鼻先（覆面がここから垂れる）
+nose = min((v.co for v in body.data.vertices if abs(v.co.x) < .01 and eye.z - .06 < v.co.z < eye.z - .01), key=lambda c: c.y).copy()
 
-# ---------- 綿入れ（中綿を縫い込んだ上着）：胴は厚く、袖は薄く ----------
-gam = human.make(H, 'gambeson', {'helper-tights'}, G.region(S, {'pelvis': (.3, 1), 'spine': (0, 1), 'chest': (0, 1), 'clav.*': (0, 1),
-                                                                'uarm.*': (0, 1), 'farm.*': (0, .9), 'neck': (0, .2)}))
-G.smooth(gam, 10, .6)
-G.inflate_fn(gam, lambda p: .026 if G.classify(S, p)[0] in ('pelvis', 'spine', 'chest', 'neck') else .017)
-G.push_from(gam, body, .014)
-G.setmat(gam, M['gam'])
-# 立ち襟
-col = human.make(H, 'collar', {'helper-tights'}, G.region(S, {'neck': (0, .5), 'chest': (.9, 1)}))
-G.delete_faces(col, lambda c: c.z < neckz - .035)
-G.smooth(col, 4, .5)
-G.inflate(col, .03)
-G.push_from(col, body, .02)
-G.solidify(col, .012)
-G.setmat(col, M['gam'])
-# 裾：腿の中ほどまで。前と後ろに切れ込み（脚が動けるように）
-sk = human.make(H, 'skirt', {'helper-skirt'}, lambda p: p.z > .6)
-G.delete_faces(sk, lambda c: abs(c.x) < .018 and c.z < waist - .12)
-G.inflate(sk, .026)
-G.push_from(sk, body, .022)
-G.push_from(sk, gam, .004)
-G.setmat(sk, M['gam'])
-log('綿入れ')
+# ---------- 胴着（ベスト）：外套の前の開きから見える ----------
+vest = human.make(H, 'vest', {'helper-tights'}, G.region(S, {'pelvis': (.35, 1), 'spine': (0, 1), 'chest': (0, .92), 'clav.*': (0, .45)}))
+G.smooth(vest, 8, .6)
+G.inflate(vest, .012)
+G.push_from(vest, body, .01)
+G.solidify(vest, .004)
+G.setmat(vest, M['vest'])
+# 腰の革帯（胴着の上）
+bt = human.make(H, 'belt', {'helper-tights'}, lambda p: abs(p.z - (waist - .045)) < .024 and G.classify(S, p)[0] in ('pelvis', 'spine'))
+G.smooth(bt, 2, .5)
+G.inflate(bt, .02)
+G.push_from(bt, vest, .005)
+G.solidify(bt, .007)
+G.setmat(bt, M['belt'])
+fy = min(v.co.y for v in bt.data.vertices if abs(v.co.x) < .02)
+bk = G.box('buckle', Vector((0, fy - .004, waist - .045)), Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1)), .022, .004, .02)
+G.setmat(bk, M['metal'], False)
+log('胴着')
 
-# ---------- ズボン・長靴 ----------
-tr = human.make(H, 'trousers', {'helper-tights'}, G.region(S, {'thigh.*': (0, 1), 'shin.*': (0, .62), 'pelvis': (0, .4)}))
+# ---------- 外套の胴と袖：厚い毛織。胸の下から前が開く ----------
+coat = human.make(H, 'coat', {'helper-tights'}, G.region(S, {'pelvis': (.5, 1), 'spine': (0, 1), 'chest': (0, 1), 'clav.*': (0, 1),
+                                                           'uarm.*': (0, 1), 'farm.*': (0, .8), 'neck': (0, .12)}))
+G.smooth(coat, 10, .6)
+G.inflate_steps(coat, lambda p: .028 if G.classify(S, p)[0] in TORSO + ('clav.L', 'clav.R') else .023)   # 厚みは区切りで急に変えない（段がしわになる）
+G.push_from(coat, body, .022)
+# 胴着からは押し出さない（胴着の上の縁で外套がしわくちゃになる）。厚みの差で十分に離れている
+G.push_from(coat, bt, .007)
+G.smooth(coat, 1, .3)
+ycut = J['spine-1'].y - .03
+zo_top, zo_bot = J['spine-1'].z + .05, waist - .06
+
+
+def open_w(z):   # 前の開きの半分の幅：胸の中ほど（V の頂点）から下へまっすぐ広がる
+    if z > zo_top:
+        return -1
+    return .075 * (zo_top - z) / (zo_top - zo_bot)
+
+
+def cut_open(ob):
+    """前の開き：面を消してから、開きの縁の頂点だけを V の線の上へ寄せる（縁をまっすぐにする）"""
+    G.delete_faces(ob, lambda c: c.y < ycut and abs(c.x) < open_w(c.z))
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    for e in bm.edges:
+        if not e.is_boundary:
+            continue
+        for v in e.verts:
+            c = v.co
+            if c.y < ycut + .01 and c.z < zo_top + .015 and abs(c.x) < max(open_w(c.z), 0) + .035:
+                c.x = math.copysign(max(open_w(c.z), 0.0), c.x)
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+cut_open(coat)
+G.solidify(coat, .007)
+G.setmat(coat, M['coat'])
+coat_bot = min(v.co.z for v in coat.data.vertices if abs(v.co.x) < .2)
+log('外套（胴）', round(coat_bot, 3))
+
+# ---------- ズボン（長靴に裾を入れる）・長靴（膝下まで。折り返しと三本の留め帯）----------
+tr = human.make(H, 'trousers', {'helper-tights'}, G.region(S, {'thigh.*': (0, 1), 'shin.*': (0, .55), 'pelvis': (0, .5)}))
 G.smooth(tr, 3, .5)
 G.inflate(tr, .009)
 G.push_from(tr, body, .007)
 G.setmat(tr, M['trou'])
-bo = human.make(H, 'boots', {'helper-tights'}, G.region(S, {'shin.*': (.38, 1), 'foot.*': (0, 1)}))
+bo = human.make(H, 'boots', {'helper-tights'}, G.region(S, {'shin.*': (.07, 1), 'foot.*': (0, 1)}))
 G.smooth(bo, 6, .5)
-G.inflate_fn(bo, lambda p: .016 if p.z > .12 else .012)
-G.push_from(bo, body, .012)
+G.inflate_fn(bo, lambda p: .017 if p.z > .12 else .012)
+G.push_from(bo, body, .013)
 G.push_from(bo, tr, .004)
 top = max(v.co.z for v in bo.data.vertices)
 for v in bo.data.vertices:
-    if v.co.z > top - .035:  # 履き口を少し開く
-        k = (v.co.z - (top - .035)) / .035
-        c = Vector((J['l-knee'].x if v.co.x > 0 else J['r-knee'].x, J['l-knee'].y, v.co.z))
-        v.co += (v.co - c).normalized() * .012 * k
     if v.co.z < .022:  # 靴底：平らにし、少し張り出す
         v.co.z = max(0.0, v.co.z - .01)
 G.solidify(bo, .006)
 G.setmat(bo, M['boot'])
+# 履き口の折り返し：上へ開いた短い筒
+cf = human.make(H, 'bootcuff', {'helper-tights'}, G.region(S, {'shin.*': (.05, .2)}))
+G.smooth(cf, 4, .5)
+G.inflate(cf, .021)
+G.push_from(cf, bo, .005)
+for v in cf.data.vertices:
+    kx = J['l-knee'] if v.co.x > 0 else J['r-knee']
+    c = Vector((kx.x, kx.y, v.co.z))
+    k = up((v.co.z - (top - .09)) / .09)
+    v.co += (v.co - c).normalized() * .012 * k
+G.solidify(cf, .006)
+G.setmat(cf, M['boot'])
+straps = []
+for s, L in (('l', 'L'), ('r', 'R')):
+    kn, an = J[f'{s}-knee'], J[f'{s}-ankle']
+    for t in (.42, .6, .78):
+        cc = kn.lerp(an, t)
+        rb = G.ring_band(f'bstrap{L}{t}', bo, cc, kn - an, .022, lift=.003)
+        G.solidify(rb, .004)
+        G.setmat(rb, M['belt'])
+        straps.append(rb)
+        # 留め金：外側
+        sx = 1 if s == 'l' else -1
+        out = Vector((sx, -.35, 0)).normalized()
+        from mathutils.bvhtree import BVHTree
+        tb = BVHTree.FromObject(bo, bpy.context.evaluated_depsgraph_get())
+        h = tb.ray_cast(cc + out * .12, -out, .12)
+        p = (h[0] if h[0] is not None else cc + out * .06) + out * .008
+        ax_ = (kn - an).normalized()
+        bb = G.box(f'bbuckle{L}{t}', p, out.cross(ax_).normalized(), out, ax_, .011, .003, .013)
+        G.setmat(bb, M['metal'], False)
+        straps.append(bb)
 log('脚')
 
-# ---------- 手袋・籠手 ----------
+# ---------- 長手袋：手首から前腕の半ばまで、口が広がる ----------
 gl = human.make(H, 'gloves', {'body'}, G.region(S, {'hand.*': (0, 1), 'farm.*': (.92, 1)}))
 G.inflate(gl, .0025)
 G.setmat(gl, M['glove'])
-br = human.make(H, 'bracers', {'helper-tights'}, G.region(S, {'farm.*': (.32, .9)}))
-G.smooth(br, 4, .5)
-G.inflate(br, .032)
-G.push_from(br, gam, .007)
-G.solidify(br, .006)
-G.setmat(br, M['leather'])
+gc = human.make(H, 'gauntlet', {'helper-tights'}, G.region(S, {'farm.*': (.42, .97)}))
+G.smooth(gc, 4, .5)
+G.inflate_fn(gc, lambda p: .011 + .03 * (1 - up((G.classify(S, p)[1] - .42) / .55)) ** 1.5)
+G.push_from(gc, coat, .005)
+G.solidify(gc, .005)
+G.setmat(gc, M['glove'])
+wr = []
+for s, L in (('l', 'L'), ('r', 'R')):
+    e_, h_ = J[f'{s}-elbow'], J[f'{s}-hand']
+    rb = G.ring_band(f'wstrap{L}', gc, e_.lerp(h_, .8), h_ - e_, .016, R=.09, lift=.003)
+    G.solidify(rb, .004)
+    G.setmat(rb, M['belt'])
+    wr.append(rb)
 log('手')
 
-# ---------- 革帯・斜めの吊り帯・留め金・物入れ ----------
-bt = human.make(H, 'belt', {'helper-tights'}, lambda p: abs(p.z - waist) < .028 and G.classify(S, p)[0] in ('pelvis', 'spine'))
-G.smooth(bt, 2, .5)
-G.inflate(bt, .036)
-G.push_from(bt, gam, .006)
-G.push_from(bt, sk, .006)
-G.solidify(bt, .008)
-G.setmat(bt, M['belt'])
-# 吊り帯：右肩から左腰へ（灯を提げる）
-pa, pb_ = J['r-clavicle'] * .3 + J['r-shoulder'] * .7 + Vector((0, 0, .05)), J['l-upper-leg'] + Vector((.06, 0, .05))
-nrm = (pb_ - pa).cross(Vector((0, 1, 0))).normalized()
-sp = G.ribbon('strap', gam, (pa + pb_) / 2, nrm, .05, lift=.007)
-G.solidify(sp, .005)
-G.setmat(sp, M['belt'])
-bk = G.tube('buckle', [Vector((0, 0, 0)) + Vector((0, -.001, 0)), Vector((0, -.012, 0))], (.03, .024), seg=4)
-for v in bk.data.vertices:
-    v.co += Vector((0, min(v.co.y for v in bt.data.vertices if abs(v.co.x) < .02 and abs(v.co.z - waist) < .02), waist))
-bk.rotation_euler = (0, 0, 0)
-G.setmat(bk, M['metal'], False)
-pu = G.tube('pouch', [Vector((0, 0, -.06)), Vector((0, 0, .06))], (.065, .035), seg=10)
-for v in pu.data.vertices:
-    v.co = Vector((-.2, -.06, waist - .07)) + v.co
-G.setmat(pu, M['leather'])
-log('帯')
+# ---------- 外套の裾：腰から膝の下まで。前は開き、後ろに切れ込み。布の模擬で垂らす ----------
+from mathutils.bvhtree import BVHTree
+dg = bpy.context.evaluated_depsgraph_get()
+legcol = human.make(H, 'legcol', {'body'}, G.region(S, {'pelvis': (0, 1), 'thigh.*': (0, 1), 'shin.*': (0, 1), 'foot.*': (0, 1)}), uv=False)
+bpy.context.view_layer.update()
+dg = bpy.context.evaluated_depsgraph_get()
+trees = [BVHTree.FromObject(o, dg) for o in (vest, bt, legcol)]
+NS, NR = 64, 40
+topz, botz = coat_bot + .04, .40
+yc0 = J['pelvis'].y + .01
 
-# ---------- 襟巻き（赤い毛織）----------
-sc = human.make(H, 'scarf', {'helper-tights'}, G.region(S, {'neck': (0, .8), 'chest': (.85, 1), 'clav.*': (0, .35)}))
-G.delete_faces(sc, lambda c: c.z < neckz - .06)
-G.smooth(sc, 6, .6)
-G.inflate(sc, .05)
-G.noise_push(sc, .012, 18, 2)
-G.push_from(sc, col, .006)
-G.solidify(sc, .01)
-G.setmat(sc, M['scarf'])
-log('襟巻き')
 
-# ---------- 外套：胸元で留め、肩にかかり、腕の後ろへ落ちる（布の模擬で垂らす）----------
-# 裾は体まわりより布が多いので、垂れると縦のひだになる。始めの形に小さな波を入れて、ひだのきっかけにする
-NS, NR = 64, 44
-topz, botz = neckz - .045, .26
-bm = bmesh.new()
-rows = []
+def r_in(z, a):
+    d = Vector((math.sin(a), -math.cos(a), 0))
+    c = Vector((0, yc0, z))
+    best = 0
+    for t in trees:
+        h = t.ray_cast(c + d * .6, -d, .6)
+        if h[0] is not None:
+            best = max(best, (h[0] - c).length)
+    return best or .12
+
+
+# 腰の輪から下へ輪を重ねる。各輪は上の輪より狭くしない＝尻と腿から布がまっすぐ落ちる。
+# 下へ行くほど少し広がり、縦のひだ（ゆるい波）が深くなる。前は開き、後ろの中央に切れ込み
+import random
+rnd = random.Random(11)
+ph = [rnd.uniform(0, 6.3) for _ in range(3)]
+rad = []
 for r in range(NR):
     t = r / (NR - 1)
     z = topz - (topz - botz) * t
-    sh = min(1, t / .14) ** .65
-    rx = .135 + .30 * sh + .3 * max(0, t - .14)
-    ry = .115 + .15 * sh + .3 * max(0, t - .14)
-    gap = math.radians(34 + 170 * min(1, t / .2) ** .8)   # 首元は前で留まり、肩の下から腕の後ろへ開く
+    gap = math.radians(2 * math.degrees(math.atan2(open_w(min(z, zo_bot)) + .012, .17)) + 14 * t)
     row = []
     for i in range(NS):
         a = gap / 2 + (2 * math.pi - gap) * i / (NS - 1)
-        wv = 1 + .06 * min(1, t / .3) * math.sin(i * 2 * math.pi * 7 / (NS - 1))
-        row.append(bm.verts.new((math.sin(a) * rx * wv, -math.cos(a) * ry * wv + .035, z)))
-    rows.append(row)
+        b0 = r_in(z, a) + .022
+        if rad:
+            b0 = max(b0, rad[-1][i][1])
+        row.append([a, b0])
+    for _ in range(2):
+        rr = [q[1] for q in row]
+        for i in range(1, NS - 1):
+            row[i][1] = (rr[i - 1] + 2 * rr[i] + rr[i + 1]) / 4
+    rad.append(row)
+bm = bmesh.new()
+V_ = []
+for r, row in enumerate(rad):
+    t = r / (NR - 1)
+    z = topz - (topz - botz) * t
+    ring = []
+    for a, b0 in row:
+        back = max(0.0, -math.cos(a))
+        fold = (.5 * math.sin(a * 9 + ph[0] + .8 * math.sin(a * 3 + ph[1])) + .5 * math.sin(a * 5 + ph[2])) * (.022 + .01 * back)
+        rr = b0 + .05 * t ** 1.4 + fold * min(1.0, t / .45) ** 1.2
+        zz = z
+        if r == NR - 1:   # 裾：ゆるい波と、すり切れ
+            zz += .012 * math.sin(a * 4 + ph[1]) + rnd.uniform(0, .014)
+        ring.append(bm.verts.new((math.sin(a) * rr, -math.cos(a) * rr + yc0, zz)))
+    V_.append(ring)
+vent_z = J['pelvis'].z - .26
 for r in range(NR - 1):
+    zr = topz - (topz - botz) * (r + 1) / (NR - 1)
     for i in range(NS - 1):
-        bm.faces.new((rows[r][i], rows[r][i + 1], rows[r + 1][i + 1], rows[r + 1][i]))
-me = bpy.data.meshes.new('cloak')
+        if i == (NS - 1) // 2 and zr < vent_z:   # 後ろの切れ込み（歩くと左右に分かれる）
+            continue
+        bm.faces.new((V_[r][i], V_[r][i + 1], V_[r + 1][i + 1], V_[r + 1][i]))
+me = bpy.data.meshes.new('skirt')
 bm.to_mesh(me)
 bm.free()
-cl = bpy.data.objects.new('cloak', me)
-bpy.context.scene.collection.objects.link(cl)
-pin = cl.vertex_groups.new(name='pin')
-for v in me.vertices:
-    if v.co.z > topz - .03:
-        pin.add([v.index], 1.0, 'REPLACE')
-colliders = [body, gam, sk]
-for o in colliders:
-    o.modifiers.new('col', 'COLLISION')
-    o.collision.thickness_outer = .012
-    o.collision.cloth_friction = 1
-cm = cl.modifiers.new('cloth', 'CLOTH')
-s = cm.settings
-s.quality, s.mass, s.air_damping = 6, .35, 1
-s.tension_stiffness, s.compression_stiffness = 40, 4
-s.shear_stiffness, s.bending_stiffness = 15, 1
-s.vertex_group_mass = 'pin'
-cm.collision_settings.distance_min = .008
+sk = bpy.data.objects.new('skirt', me)
+bpy.context.scene.collection.objects.link(sk)
+bpy.data.objects.remove(legcol)
 scn = bpy.context.scene
-scn.frame_start, scn.frame_end = 1, 200
-cm.point_cache.frame_end = 200
-for f in range(1, 131):
-    scn.frame_set(f)
-G.apply_mods(cl)
-for o in colliders:
-    o.modifiers.remove(o.modifiers['col'])
-scn.frame_set(1)
-import random
-rnd = random.Random(5)
-bm = bmesh.new()
-bm.from_mesh(cl.data)
-low = min(v.co.z for v in bm.verts)
-for v in bm.verts:   # 裾のほつれ
-    if v.co.z < low + .025:
-        v.co.z += rnd.uniform(0, .04)
-bm.to_mesh(cl.data)
-bm.free()
-CHAINS = skin.cloak_chains(arm, cl, NR, NS)   # 格子のうちに（間引く前に）鎖の骨と重み
-G.decimate(cl, .42)
-G.solidify(sk, .008)
-G.setmat(cl, M['cloak'])
-log('外套')
+CHAINS = skin.cloak_chains(arm, sk, NR, NS, rows=(.06, .38, .68, 1.0), parent='hips')
+G.decimate(sk, .45)
+G.solidify(sk, .007)
+G.setmat(sk, M['coat'])
+log('外套（裾）')
 
-# ---------- 頭巾と肩掛け（一枚の布）----------
+# ---------- 覆面：鼻の上から顎・首までを覆う布。鼻先から垂れる ----------
+# 頭巾と同じ作り方：鼻筋の高さから首まで輪を重ね、各輪は上の輪より狭くしない（鼻先から布がまっすぐ落ちる）
+mk = G.hood_mantle('mask', J, [body], eye.z - .021, neckz - .055, NZ=22, NA=56, cap=False, off_head=.007, off_back=.006, off_low=.006,
+                   center=Vector((0, J['head'].y + .01, 0)), drape=.985)
+# 縁（鼻筋の上）は少しだけ平らに、裾に小さな乱れ
+G.smooth(mk, 2, .4)
+G.solidify(mk, .004)
+G.setmat(mk, M['mask'])
+# 首に巻いた布（覆面の下の端）
+sc = human.make(H, 'scarf', {'helper-tights'}, G.region(S, {'neck': (0, .75), 'chest': (.88, 1), 'clav.*': (0, .3)}))
+G.delete_faces(sc, lambda c: c.z < neckz - .06)
+G.smooth(sc, 6, .6)
+G.inflate(sc, .04)
+G.noise_push(sc, .01, 18, 2)
+G.push_from(sc, mk, .004)
+G.push_from(sc, coat, .004)
+G.solidify(sc, .008)
+G.setmat(sc, M['mask'])
+log('覆面')
+
+# ---------- 斜めの吊り帯：右肩から左腰へ（外套の上。灯を提げる）----------
+pa, pb_ = J['r-clavicle'] * .3 + J['r-shoulder'] * .7 + Vector((0, 0, .05)), J['l-upper-leg'] + Vector((.06, 0, .05))
+nrm = (pb_ - pa).cross(Vector((0, 1, 0))).normalized()
+sp = G.ribbon('strap', [coat, vest], (pa + pb_) / 2, nrm, .045, lift=.008, bridge=4)
+G.solidify(sp, .005)
+G.setmat(sp, M['leather'])
+log('帯')
+
+# ---------- 目深な頭巾と短い肩掛け（一枚の布）----------
 headtop = max(v.co.z for v in body.data.vertices)
-hm = G.hood_mantle('hood', J, [body, sc, col, cl, gam], headtop + .02, neckz - .19,
-                   open_top=eye.z + .085, open_bot=J['jaw'].z - .03, open_half=56, mantle_gap=22, off_head=.038)
+hm = G.hood_mantle('hood', J, [body, mk, sc, coat, vest, sp], headtop + .03, neckz - .15,
+                   open_top=eye.z + .055, open_bot=J['jaw'].z - .03, open_half=50, mantle_gap=16, off_head=.045, off_back=.035,
+                   brim=.04, brim_droop=.04, off_low=.02)
 G.noise_push(hm, .006, 16, 3)
-G.decimate(hm, .3)
+G.decimate(hm, .32)
 G.setmat(hm, M['hood'])
 log('頭巾')
 
-# ---------- 目・髪 ----------
-# 軽くする（iPhone 16e で一人二万三角形ほどまで）。形の大事なところは残る
+# ---------- 目 ----------
 G.decimate(gl, .32)
 G.decimate(bo, .5)
 eyes = human.make(H, 'eyes', {'helper-l-eye', 'helper-r-eye'})
@@ -231,29 +310,32 @@ G.delete_faces(body, lambda c: G.classify(S, c)[0] not in ('head', 'neck') or (G
 G.decimate(body, .4)
 
 # ---------- 重み ----------
-up = lambda v: max(0.0, min(1.0, v))
 skin.copy(wsrc, body)
-skin.copy(wsrc, gam, smooth=1)
-skin.copy(wsrc, col, allow={'neck', 'chest'}, smooth=2)
-skin.copy(wsrc, sk, allow={'hips', 'thigh.L', 'thigh.R'}, smooth=3,
-          scale=lambda co, ws: {b: (w * .65 * up((waist - .06 - co.z) / .3) if b.startswith('thigh') else w) for b, w in ws.items()})
+skin.copy(wsrc, vest, smooth=1)
+skin.copy(wsrc, coat, smooth=1)
 skin.copy(wsrc, tr)
 skin.copy(wsrc, bo)
+skin.copy(wsrc, cf, allow={'shin.L', 'shin.R'})
+for o in straps:
+    skin.copy(wsrc, o, allow={'shin.L', 'shin.R'})
 skin.copy(wsrc, gl)
-skin.copy(wsrc, br, allow={'forearm.L', 'forearm.R', 'hand.L', 'hand.R'}, smooth=1)
-for o in (bt, bk, pu):
+skin.copy(wsrc, gc, allow={'forearm.L', 'forearm.R', 'hand.L', 'hand.R'}, smooth=1)
+for o in wr:
+    skin.copy(wsrc, o, allow={'forearm.L', 'forearm.R'})
+for o in (bt, bk):
     skin.rigid(o, 'hips')
 skin.copy(wsrc, sp, allow={'chest', 'spine', 'hips', 'shoulder.L', 'shoulder.R'}, smooth=2)
+skin.copy(wsrc, mk, allow={'head', 'neck'}, smooth=1)
 skin.copy(wsrc, sc, allow={'neck', 'chest', 'head'}, smooth=2, scale=lambda co, ws: {b: w * (.3 if b == 'head' else 1) for b, w in ws.items()})
 skin.copy(wsrc, hm, allow={'head', 'neck', 'chest', 'shoulder.L', 'shoulder.R', 'upper_arm.L', 'upper_arm.R'}, smooth=3,
           scale=lambda co, ws: {b: w * (.6 if b.startswith('upper_arm') else 1) for b, w in ws.items()})
-# 外套の肩：腕を下ろしても上腕が布を突き抜けないよう、肩のあたりは体の重み（肩・上腕）にも従わせる
-shz = J['l-shoulder'].z
-skin.blend_copy(wsrc, cl, lambda co: up((co.z - (shz - .24)) / .12) * up((abs(co.x) - .08) / .08),
-                {'chest', 'shoulder.L', 'shoulder.R', 'upper_arm.L', 'upper_arm.R'},
-                scale=lambda ws: {b: w * (.5 if b.startswith('upper_arm') else 1) for b, w in ws.items()})
+# 裾の前の方：腿についてくる（歩くと脚が布を突き抜けないように）。後ろは鎖の骨だけ（ゲームの中でばねで揺れる）
+skin.blend_copy(wsrc, sk, lambda co: .7 * up((yc0 - .02 - co.y) / .1) * up((topz - .08 - co.z) / .2),
+                {'hips', 'thigh.L', 'thigh.R'})
+skin.blend_copy(wsrc, sk, lambda co: .35 * up((abs(co.x) - .1) / .08) * up((.08 - abs(co.y - yc0)) / .08) * up((topz - .08 - co.z) / .2),
+                {'hips', 'thigh.L', 'thigh.R'})
 skin.rigid(eyes, 'head')
-MESHES = [body, gam, col, sk, tr, bo, gl, br, bt, bk, pu, sp, sc, cl, hm, eyes]
+MESHES = [body, vest, bt, bk, coat, tr, bo, cf] + straps + [gl, gc] + wr + [sk, mk, sc, hm, sp, eyes]
 for o in MESHES:
     skin.finish(o)
 bpy.data.objects.remove(wsrc)
@@ -271,7 +353,8 @@ if RENDER and os.environ.get('CLAY'):
     os.makedirs(RENDER, exist_ok=True)
     fs = [studio.shoot(os.path.join(RENDER, f'geo_{a:03d}.png'), a, dist=4.4, h=1.25, tgt=1.0) for a in (0, 40, 90, 180, 270)]
     fs.append(studio.shoot(os.path.join(RENDER, 'geo_face.png'), 20, dist=1.5, h=1.62, tgt=1.6, lens=60))
-    studio.sheet(fs, 3, os.path.join(RENDER, 'geo.png'))
+    fs.append(studio.shoot(os.path.join(RENDER, 'geo_face2.png'), 75, dist=1.5, h=1.62, tgt=1.6, lens=60))
+    studio.sheet(fs, 4, os.path.join(RENDER, 'geo.png'))
     log('絵（形）')
 
 tot = 0
@@ -287,10 +370,12 @@ if STAGE == 'geo':
 import numpy as np
 import texture as X, hero_paint
 TEX = int(os.environ.get('TEX', 2048))
-DENS = {'body': 2.2, 'eyes': 6.0}                      # 顔と目は細かく描く
-HOW = {'body': 'keep', 'eyes': 'keep', 'cloak': 'MINIMUM_STRETCH', 'hood': 'MINIMUM_STRETCH'}
+DENS = {'body': 1.3, 'eyes': 3.0}                      # 顔は頭巾の奥で暗いので、細かさは控えめ
+HOW = {'body': 'keep', 'eyes': 'keep', 'hood': 'MINIMUM_STRETCH'}   # 覆面は閉じた筒なので、継ぎ目なしでは開けない（smart で開く）
 for o in MESHES:
     X.unwrap(o, HOW.get(o.name, 'smart'))
+    if HOW.get(o.name) != 'keep':
+        X.absorb_slivers(o)
     X.set_density(o, DENS.get(o.name, 1.0))
     for p in o.data.polygons:
         p.use_smooth = True
@@ -380,7 +465,7 @@ if RENDER:
     import studio
     os.makedirs(RENDER, exist_ok=True)
     fs = []
-    for nm_, u, ang in (('idle', 0, 20), ('idle', 0, 160), ('walk', .25, 40), ('slash1', .39, 30), ('overhead', .3, 30), ('heal', .5, 20)):
+    for nm_, u, ang in (('idle', 0, 0), ('idle', 0, 45), ('idle', 0, 90), ('idle', 0, 180), ('walk', .25, 40), ('run', .3, 70), ('slash1', .39, 30)):
         a = acts[nm_]
         arm.animation_data.action = a
         scn.frame_set(int(round(u * a.frame_range[1])))
