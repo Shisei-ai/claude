@@ -302,8 +302,8 @@ const ED={
 const BOSSES=[
  {name:'灰被りの司祭',hp:980,dmg:50,spd:2.5,body:0x6e665c,head:0xb8ad98,eye:0xff8a3d,blade:1.3,echo:800,crown:'mitre'},
  {name:'溺れた聖騎士',hp:1800,dmg:58,spd:3.2,body:0x3f5560,head:0x8aa0a8,eye:0x9fd8ff,blade:1.5,echo:1500,crown:'helm'},
- {name:'骨の書庫番',hp:1750,dmg:64,spd:2.5,body:0x8a8466,head:0xd8d2b8,eye:0xb8ff7a,blade:1.4,echo:2400,crown:'horns'},
- {name:'最初の灯持ち',hp:2500,dmg:60,spd:3.3,body:0x2a2228,head:0x4a3a40,eye:0xff4a3a,blade:1.6,echo:0,crown:'crown'},
+ {name:'骨の書庫番',hp:1600,dmg:64,spd:2.5,body:0x8a8466,head:0xd8d2b8,eye:0xb8ff7a,blade:1.4,echo:2400,crown:'horns'},
+ {name:'最初の灯持ち',hp:2500,dmg:66,spd:3.3,body:0x2a2228,head:0x4a3a40,eye:0xff4a3a,blade:1.6,echo:0,crown:'crown'},
 ];
 /* 宿敵の立ち回り
    近・中・遠 の間合いごとに、技の重み。2 は後半（体力が ph を切ってから）。
@@ -317,11 +317,11 @@ const BAI=[
   near:{combo:4,thrust:1,slam:1},mid:{thrust:3,leap:1,charge:1},far:{charge:3,leap:2,_:1},
   near2:{combo:4,grab:2,spin:1},mid2:{thrust:2,leap:2,charge:1},far2:{charge:3,leap:2},
   heal:['thrust','charge','leap'],close:[2.4,'spin','spin']},
- {pref:7,ph:.55,cd:[1.1,1.7],cd2:[.7,1.3],
-  near:{sweep:3,delay:2,retreat:1},mid:{orbs:2,wave:2,seek:1,summon:1},far:{orbs:2,wave:1,seek:2,summon:1},
+ {pref:7,ph:.55,cd:[1.1,1.7],cd2:[.7,1.3],wm:.85,
+  near:{sweep:3,delay:1,nova:2,retreat:1},mid:{orbs:2,wave:2,seek:1,summon:1},far:{orbs:2,wave:1,seek:2,summon:1},
   near2:{sweep:2,delay:2,nova:2,retreat:1},mid2:{orbs:2,wave:2,seek:1,summon:1},far2:{wave:2,seek:2,orbs:1,summon:1},
-  heal:['seek','wave'],close:[2.4,'retreat','nova']},
- {pref:3.4,ph:.55,cd:[.7,1.2],cd2:[.45,.9],
+  heal:['seek','wave'],close:[2.4,'nova','nova']},
+ {pref:3.4,ph:.55,cd:[.7,1.2],cd2:[.45,.9],wm:.9,
   near:{combo:4,grab:1,delay:1,spin:1},mid:{thrust:2,leap:2,orbs:1,wave:1},far:{charge:2,leap:2,orbs:1,wave:1},
   near2:{combo:4,grab:2,delay:2,nova:1},mid2:{thrust:2,leap:2,wave:2},far2:{charge:3,leap:2,wave:1},
   heal:['thrust','charge','leap','wave'],close:[2.2,'spin','nova']},
@@ -2255,7 +2255,7 @@ function updEnemy(e,dt){
    if(D.ranged&&see&&d<5){dir=[-dx/d,-dz/d]}else if(see){dir=d>(e.boss?2.2:1.1)?[dx/d,dz/d]:null}else dir=flowDir(e);
    if(dir){mvx=dir[0]*spd;mvz=dir[1]*spd}
    if(D.ranged&&see&&d>=5&&d<D.range){const s=Math.sin(e.hover*.7)>0?1:-1;mvx=-dz/d*1.2*s;mvz=dx/d*1.2*s}}}
- const A=ATK[e.a]||null,wind=(A?A.wind:D.wind)*(e.phase>1?(e.boss?.9:.8):1),act=A?A.act:D.act,rec=e.boss&&A?(e.nextA?(A.lk||.12):A.rec+(e.bonk?1.2:0)):(A?A.rec:D.rec)*(e.phase>1?.85:1);
+ const A=ATK[e.a]||null,wind=(A?A.wind:D.wind)*(e.phase>1?(e.boss?.9:.8):1)*(e.boss?BAI[L.f>>1].wm||1:1),act=A?A.act:D.act,rec=e.boss&&A?(e.nextA?(A.lk||.12):A.rec+(e.bonk?1.2:0)):(A?A.rec:D.rec)*(e.phase>1?.85:1);
  if(e.st==='wind'){const tr=e.boss?(A.trk||2.6)*(e.phase>1?1.1:1):4;if(!e.boss||e.t<wind-(A.lock||.22))e.face+=clamp(adiff(toP,e.face),-dt*tr,dt*tr);
   if(A&&A.hit==='nova'){const k=clamp(e.t/wind,0,1);ringAt(e.x,e.z,1.5+5*k,.1+.45*k)}
   if(A&&A.hit==='aoe'){if(e.t<wind*.6)setAoe(e,toP,d);const show=!A.delay||e.t>wind-.45;ringAt(e.sx,e.sz,(A.aoe+.3)*e.sc/2.1,show?.15+.5*(e.t/wind):.08)}
