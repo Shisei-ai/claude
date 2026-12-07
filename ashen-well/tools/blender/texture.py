@@ -345,3 +345,48 @@ def save(arr, path, quality=88, srgb_=True):
     else:
         im.save(path)
     return path
+
+
+# ---------------- 写真の質感（Poly Haven, CC0）を三方向から貼る ----------------
+_IMG = {}
+
+
+def load_img(path, gray=False):
+    """写真を 0〜1 の浮動小数で読む（gray なら明るさだけ）"""
+    from PIL import Image
+    key = (path, gray)
+    if key not in _IMG:
+        im = Image.open(path).convert('L' if gray else 'RGB')
+        _IMG[key] = np.asarray(im, np.float32) / 255.0
+    return _IMG[key]
+
+
+def _bilinear(img, u, v):
+    h, w = img.shape[:2]
+    x = np.mod(u * w, w)
+    y = np.mod(-v * h, h)               # 上を v の正に
+    x0 = np.floor(x).astype(np.int32) % w
+    y0 = np.floor(y).astype(np.int32) % h
+    fx, fy = x - x0, y - y0
+    x1, y1 = (x0 + 1) % w, (y0 + 1) % h
+    if img.ndim == 3:
+        fx, fy = fx[:, None], fy[:, None]
+    return (img[y0, x0] * (1 - fx) * (1 - fy) + img[y0, x1] * fx * (1 - fy)
+            + img[y1, x0] * (1 - fx) * fy + img[y1, x1] * fx * fy)
+
+
+def tri_sample(img, P, N, size_m, sharp=4.0, offset=(0.0, 0.0, 0.0)):
+    """三方向から投影して写真を貼る（UV の島の向きや継ぎ目に左右されない。縦の織り目は縦のまま）。
+    P, N：(n, 3) の位置と法線。size_m：写真一枚が実物で何 m 四方か"""
+    P = P + np.asarray(offset, np.float32)
+    w = np.abs(N) ** sharp
+    w = w / (w.sum(-1, keepdims=True) + 1e-9)
+    out = 0
+    for ax, (a, b) in enumerate(((1, 2), (0, 2), (0, 1))):
+        s = _bilinear(img, P[:, a] / size_m, P[:, b] / size_m)
+        out = out + s * (w[:, ax:ax + 1] if img.ndim == 3 else w[:, ax])
+    return out
+
+
+def lum(rgb):
+    return rgb[..., 0] * .3 + rgb[..., 1] * .59 + rgb[..., 2] * .11

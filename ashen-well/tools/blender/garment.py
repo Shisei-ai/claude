@@ -221,11 +221,13 @@ def tube(name, pts, radii, seg=8, cap=True):
 
 
 def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=None, open_half=50, mantle_gap=26, seed=7,
-                off_head=.028, off_back=.03, off_low=.012, brim=0.0, brim_droop=0.0, cap=True, center=None, drape=.99):
+                off_head=.028, off_back=.03, off_low=.012, brim=0.0, brim_droop=0.0, cap=True, center=None, drape=.99,
+                tatter=0.0, tatter_zone=.1, slits=0, holes=0):
     """頭巾と肩掛けを一枚の布で作る。上から下へ輪を重ね、各角度で内側の物（頭・服）に当たるまでの距離＋ゆとりに置く。
     下へ行くほど狭くならない（布は顎の下へ回り込まず、まっすぐ落ちる）。
     顔の開きと胸元の合わせ目は、輪の角度の範囲そのものを開けて作る（縁がなめらかになる）。
-    brim：顔の開きのまわりを前へせり出させる長さ（目深な頭巾。顔が奥の陰に沈む）。brim_droop：額の上の縁を下へ垂らす長さ"""
+    brim：顔の開きのまわりを前へせり出させる長さ（目深な頭巾。顔が奥の陰に沈む）。brim_droop：額の上の縁を下へ垂らす長さ。
+    tatter：裾をぼろぼろに裂く（列ごとに長さの違う布の帯になり、slits 本の裂け目で分かれる）。holes：肩掛けの虫食い穴の数"""
     from mathutils.bvhtree import BVHTree
     dg = bpy.context.evaluated_depsgraph_get()
     trees = [BVHTree.FromObject(o, dg) for o in inner]
@@ -300,12 +302,48 @@ def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=
             ring.append(bm.verts.new(p))
         vs.append(ring)
     # 頂：少し後ろへ尖らせて閉じる
+    if tatter:
+        # 列ごとの垂れの長さ：となりの列と少しずつ違う（数列でひとまとまりの帯）
+        ext = []
+        cur = rnd.uniform(0, 1)
+        for i in range(NA + 1):
+            if i % rnd.choice((2, 3, 3, 4)) == 0:
+                cur = rnd.uniform(0, 1) ** 1.5
+            ext.append(cur)
+        zt = zs[-1] + tatter_zone
+        for k, ring in enumerate(vs):
+            for i, v in enumerate(ring):
+                w = max(0.0, (zt - rows[k][0].z) / tatter_zone)
+                if w > 0:
+                    v.co.z -= tatter * ext[i] * w ** 1.3
+                    if k == NZ - 1:
+                        v.co.z -= rnd.uniform(0, tatter * .25)
+    skip = set()
+    if slits:
+        zt = zs[-1] + tatter_zone * 1.2
+        cols = rnd.sample(range(2, NA - 2), slits)
+        for i in cols:
+            top = rnd.uniform(.3, 1.0)
+            for k in range(NZ - 1):
+                if rows[k + 1][0].z < zs[-1] + (zt - zs[-1]) * top:
+                    skip.add((k, i))
+    if holes:
+        kz = [k for k in range(NZ - 1) if zs[-1] + tatter_zone * 1.3 < rows[k][0].z < (open_bot or zs[0]) - .06]
+        for _ in range(holes):
+            if not kz:
+                break
+            k0, i0 = rnd.choice(kz), rnd.randrange(3, NA - 4)
+            for dk in range(rnd.choice((1, 2))):
+                for di in range(rnd.choice((1, 2, 2))):
+                    skip.add((k0 + dk, i0 + di))
     if cap:
         tip = bm.verts.new(Vector((hc.x, hc.y + .02, ztop + .004)))
         for i in range(NA):
             bm.faces.new((tip, vs[0][i + 1], vs[0][i]))
     for k in range(NZ - 1):
         for i in range(NA):
+            if (k, i) in skip:
+                continue
             bm.faces.new((vs[k][i], vs[k][i + 1], vs[k + 1][i + 1], vs[k + 1][i]))
     # 開いていない輪の継ぎ目（正面）を縫い合わせる
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=.002)

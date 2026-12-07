@@ -108,7 +108,8 @@ def cut_open(ob):
 
 
 cut_open(coat)
-G.solidify(coat, .007)
+G.noise_push(coat, .004, 11, 4)   # 厚い布のゆるいたるみ
+G.solidify(coat, .013)
 G.setmat(coat, M['coat'])
 coat_bot = min(v.co.z for v in coat.data.vertices if abs(v.co.x) < .2)
 log('外套（胴）', round(coat_bot, 3))
@@ -236,8 +237,8 @@ for r, row in enumerate(rad):
     ring = []
     for a, b0 in row:
         back = max(0.0, -math.cos(a))
-        fold = (.5 * math.sin(a * 9 + ph[0] + .8 * math.sin(a * 3 + ph[1])) + .5 * math.sin(a * 5 + ph[2])) * (.022 + .01 * back)
-        rr = b0 + .05 * t ** 1.4 + fold * min(1.0, t / .45) ** 1.2
+        fold = (.5 * math.sin(a * 9 + ph[0] + .8 * math.sin(a * 3 + ph[1])) + .5 * math.sin(a * 5 + ph[2])) * (.03 + .012 * back)
+        rr = b0 + .06 * t ** 1.4 + fold * min(1.0, t / .45) ** 1.2
         zz = z
         if r == NR - 1:   # 裾：ゆるい波と、すり切れ
             zz += .012 * math.sin(a * 4 + ph[1]) + rnd.uniform(0, .014)
@@ -259,7 +260,7 @@ bpy.data.objects.remove(legcol)
 scn = bpy.context.scene
 CHAINS = skin.cloak_chains(arm, sk, NR, NS, rows=(.06, .38, .68, 1.0), parent='hips')
 G.decimate(sk, .45)
-G.solidify(sk, .007)
+G.solidify(sk, .014)
 G.setmat(sk, M['coat'])
 log('外套（裾）')
 
@@ -293,11 +294,13 @@ log('帯')
 
 # ---------- 目深な頭巾と短い肩掛け（一枚の布）----------
 headtop = max(v.co.z for v in body.data.vertices)
-hm = G.hood_mantle('hood', J, [body, mk, sc, coat, vest, sp], headtop + .03, neckz - .15,
-                   open_top=eye.z + .055, open_bot=J['jaw'].z - .03, open_half=50, mantle_gap=16, off_head=.045, off_back=.035,
-                   brim=.04, brim_droop=.04, off_low=.02)
-G.noise_push(hm, .006, 16, 3)
-G.decimate(hm, .32)
+# 長く深く、ぼろぼろに：肩掛けは上腕の半ばまで。縁は前へ大きくせり出して額へ垂れ、裾は長さの違う帯に裂け、虫食いの穴がある
+hm = G.hood_mantle('hood', J, [body, mk, sc, coat, vest, sp], headtop + .045, neckz - .3, NZ=56, NA=72,
+                   open_top=eye.z + .05, open_bot=J['jaw'].z - .045, open_half=44, mantle_gap=12, off_head=.055, off_back=.045,
+                   brim=.075, brim_droop=.05, off_low=.026, tatter=.13, tatter_zone=.12, slits=16, holes=9, seed=13)
+G.noise_push(hm, .008, 12, 3)
+G.decimate(hm, .4)
+G.solidify(hm, .007)          # 厚手の布：縁に厚みが見え、内側は別の面になる（顔のまわりの内側を黒く塗れる）
 G.setmat(hm, M['hood'])
 log('頭巾')
 
@@ -371,7 +374,7 @@ import numpy as np
 import texture as X, hero_paint
 TEX = int(os.environ.get('TEX', 2048))
 DENS = {'body': 1.3, 'eyes': 3.0}                      # 顔は頭巾の奥で暗いので、細かさは控えめ
-HOW = {'body': 'keep', 'eyes': 'keep', 'hood': 'MINIMUM_STRETCH'}   # 覆面は閉じた筒なので、継ぎ目なしでは開けない（smart で開く）
+HOW = {'body': 'keep', 'eyes': 'keep'}   # 覆面・頭巾は厚みのある閉じた形なので、継ぎ目なしでは開けない（smart で開く）
 for o in MESHES:
     X.unwrap(o, HOW.get(o.name, 'smart'))
     if HOW.get(o.name) != 'keep':
@@ -385,7 +388,8 @@ log('UV')
 R = X.bake_maps(hero, TEX)
 R['cov'] = R['M'] >= 0
 names = [s.material.name for s in hero.material_slots]
-col_, hgt, rough, metal = hero_paint.paint(R, names, {k: list(v) for k, v in J.items()})
+import fetch_tex
+col_, hgt, rough, metal = hero_paint.paint(R, names, {k: list(v) for k, v in J.items()}, tex=fetch_tex.fetch())
 log('描く')
 import tempfile
 TD = os.environ.get('TEXDIR') or tempfile.mkdtemp(prefix='hero_tex_')   # 絵は GLB に埋め込むので、ここは作業用
