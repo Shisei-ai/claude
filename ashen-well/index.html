@@ -300,8 +300,8 @@ const ED={
  knight:{name:'墓守騎士',kind:'hum',hp:160,dmg:30,spd:2.2,sight:10,r:.55,range:3,arc:2.8,wind:.9,act:.2,rec:1.1,poise:55,echo:90,body:0x3c3e44,head:0x5a5d66,eye:0xff3030,blade:1.6,bulk:1.4,s:1.2,helm:true,moves:[['melee',0,2.5,2],['k_combo',0,2.5,2],['k_delay',0,2.7,1.6],['k_bash',2.8,4.6,1.3]]},
 };
 const BOSSES=[
- {name:'灰被りの司祭',hp:1150,dmg:50,spd:2.5,body:0x6e665c,head:0xb8ad98,eye:0xff8a3d,blade:1.3,echo:800,crown:'mitre'},
- {name:'溺れた聖騎士',hp:1350,dmg:50,spd:3.2,body:0x3f5560,head:0x8aa0a8,eye:0x9fd8ff,blade:1.5,echo:1500,crown:'helm'},
+ {name:'灰被りの司祭',hp:1050,dmg:50,spd:2.5,body:0x6e665c,head:0xb8ad98,eye:0xff8a3d,blade:1.3,echo:800,crown:'mitre'},
+ {name:'溺れた聖騎士',hp:1400,dmg:58,spd:3.2,body:0x3f5560,head:0x8aa0a8,eye:0x9fd8ff,blade:1.5,echo:1500,crown:'helm'},
  {name:'骨の書庫番',hp:1650,dmg:54,spd:2.5,body:0x8a8466,head:0xd8d2b8,eye:0xb8ff7a,blade:1.4,echo:2400,crown:'horns'},
  {name:'最初の灯持ち',hp:2300,dmg:60,spd:3.3,body:0x2a2228,head:0x4a3a40,eye:0xff4a3a,blade:1.6,echo:0,crown:'crown'},
 ];
@@ -348,7 +348,7 @@ const ATK={
  spin:{hit:'aoe',wind:.7,act:.15,rec:1.3,aoe:3.6,fwd:0,style:'o',mul:1,min:0,max:4},
  charge:{hit:'charge',wind:.7,act:.75,rec:1.2,style:'h',mul:1.1,spd:15,kb:12,min:4,max:30,trk:3,next2:[['charge',.4]],lk:.45},
  leap:{hit:'leap',wind:.8,act:.85,rec:1.5,aoe:3.4,style:'o',mul:1.4,min:5,max:18,trk:3},
- grab:{hit:'lunge',wind:1,act:.32,rec:1.6,range:2.3,arc:1.6,lunge:9,style:'t',mul:1.75,kind:'grab',kb:4,min:0,max:5,trk:3},
+ grab:{hit:'lunge',wind:1,act:.32,rec:1.6,range:2.3,arc:1.6,lunge:9,style:'t',mul:1.6,kind:'grab',kb:4,min:0,max:5,trk:3},
  // 雑兵の技
  h_combo:{hit:'arc',wind:.55,act:.16,rec:.2,range:2.2,arc:2.2,style:'h',mul:.9,chain:'h_combo2'},
  h_combo2:{hit:'arc',wind:.42,act:.16,rec:.95,range:2.4,arc:1.6,style:'o',mul:1.1},
