@@ -83,12 +83,21 @@ def sample(keys, t, loop=False):
 
 
 # ---------------------------------------------------------------- 体の寸法
+STANCE_W = .12   # 立ち姿の足首の、体の中心からの距離 m
+
+
 class Body:
     def __init__(self, S):
         self.S = S
         h = S.h
-        self.ank = {L: h[f'foot.{L}'].copy() for L in 'LR'}
-        self.ball = {L: h[f'toe.{L}'].copy() for L in 'LR'}
+        # 骨の基準の姿勢は脚を少し開いている（足首が中心から約 20cm）。立ち姿の足は腰の関節の真下あたり（12cm）に寄せる
+        self.ank, self.ball = {}, {}
+        for L in 'LR':
+            a, t = h[f'foot.{L}'].copy(), h[f'toe.{L}'].copy()
+            dx = math.copysign(STANCE_W, a.x) - a.x
+            a.x += dx
+            t.x += dx
+            self.ank[L], self.ball[L] = a, t
         self.hip = h['hips'].copy()
         self.sh = {L: h[f'upper_arm.{L}'].copy() for L in 'LR'}
 
@@ -157,7 +166,8 @@ def gait(B, cyc, T, beta, lift, bob, lean, arms, frames, name, run=False):
                 y = cyc * beta / 2 - cyc * beta * e
                 z = lift * math.sin(math.pi * s) ** (1.3 if run else 1.6)
                 pitch = (32 if not run else 45) * (1 - s) ** 2 - 14 * max(0, (s - .8) / .2) * (0 if run else 1)
-            x = -sgn * (.015 if not run else .03)
+            # 足は体の中心線の近くに着く（歩き：中心から 7.5cm、走り：6cm）。脚を開いたまま歩くと、がに股に見える
+            x = -sgn * (STANCE_W - (.075 if not run else .06))
             P[f'leg.{L}'] = B.foot(L, (x, y, z), pitch=pitch, yaw=sgn * (6 if not run else 3))
         # 腰：歩きは片足立ちの真ん中で高い。走りは着地で沈み、宙で高い
         w2 = math.cos(4 * math.pi * (ph - beta / 2))
@@ -176,10 +186,10 @@ def gait(B, cyc, T, beta, lift, bob, lean, arms, frames, name, run=False):
         if not run:
             P['arm.R'] = {'grip': (-.25, -.06 - ar * sw, .9 + .02 * abs(sw)), 'fwd': (-.12, -.75, -.6), 'up': (1, 0, 0)}
             P['arm.L'] = {'grip': (.25, -.03 + al * sw, .92 + .03 * abs(sw)), 'fwd': (.05, -.6, -.8), 'up': (-1, 0, 0)}
-        else:
-            P['arm.R'] = {'grip': (-.27, -.08 - ar * sw, .95 + .1 * max(0, sw)), 'fwd': (-.2, .35 - .4 * sw, -.85), 'up': (1, 0, .2),
+        else:   # 走り：手は肩掛けの裾より下で振る（肘が裾の高さにあるので、胸まで振り上げると前腕が布を突き抜ける）
+            P['arm.R'] = {'grip': (-.27, -.08 - ar * sw, .93 + .04 * max(0, sw)), 'fwd': (-.2, .35 - .4 * sw, -.85), 'up': (1, 0, .2),
                           'elbow': (-.3, .8, -.3)}
-            P['arm.L'] = {'grip': (.22, -.1 + al * sw, .98 + .14 * max(0, -sw)), 'fwd': (.1, -.7, .1), 'up': (-1, 0, .2),
+            P['arm.L'] = {'grip': (.23, -.1 + al * sw, .93 + .05 * max(0, -sw)), 'fwd': (.1, -.7, .1), 'up': (-1, 0, .2),
                           'elbow': (.3, .9, -.2)}
             P['fist.L'] = .8
         out.append((f / 30, P))

@@ -21,7 +21,10 @@ def hand_frame(J, s):
     palm_c = (wrist + mid) / 2
     if n.dot(thumb - palm_c) < 0:
         n = -n
-    grip = (k2 + k5) / 2 + n * .024 + d_hand * .012
+    # 握りの中心＝握りこぶしの指の輪の中心（指を巻き込んだ形で測った値）。
+    # 開いた手で決めると、握ったとき柄が指の輪の外に出て「持っていない」ように見える
+    side = axis.cross(n)          # 刃にも手のひらにも直角（指先の側）
+    grip = (k2 + k5) / 2 + n * .003 + d_hand * .012 + side * .0215 - axis * .0073
     return dict(wrist=wrist, axis=axis, n=n, grip=grip, d_hand=d_hand)
 
 
@@ -65,7 +68,7 @@ def weight_source(H, arm):
     return src
 
 
-def copy(src, dst, allow=None, smooth=0, scale=None):
+def copy(src, dst, allow=None, smooth=0, scale=None, fallback='chest'):
     """近い頂点の重みを写す。allow：使ってよい骨（ほかの骨の分は、残りに配り直す）"""
     from mathutils import kdtree
     kd = kdtree.KDTree(len(src.data.vertices))
@@ -82,10 +85,17 @@ def copy(src, dst, allow=None, smooth=0, scale=None):
             k = 1 / (d + .004)
             for g in src.data.vertices[i].groups:
                 ws[names[g.group]] = ws.get(names[g.group], 0) + g.weight * k
+        raw = ws
         if allow:
             ws = {b: w for b, w in ws.items() if b in allow}
+        allowed = ws
         if scale:
             ws = scale(v.co, ws)
+        # 重みが空になった頂点は、体が動いても元の場所に取り残され、細長い棘になる。必ずどこかの骨につける
+        if sum(ws.values()) <= 1e-6:
+            ws = allowed
+        if sum(ws.values()) <= 1e-6:
+            ws = {fallback: 1.0} if fallback else raw
         tot = sum(ws.values())
         if tot <= 0:
             continue

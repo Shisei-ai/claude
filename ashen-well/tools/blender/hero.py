@@ -315,7 +315,7 @@ headtop = max(v.co.z for v in body.data.vertices)
 # 長く深く、ぼろぼろに：肩掛けは上腕の半ばまで。縁は前へ大きくせり出して額へ垂れ、裾は長さの違う帯に裂け、虫食いの穴がある
 hm = G.hood_mantle('hood', J, [body, mk, sc, coat, vest, sp], headtop + .045, neckz - .3, NZ=56, NA=72,
                    open_top=eye.z + .05, open_bot=J['jaw'].z - .045, open_half=44, mantle_gap=12, off_head=.04, off_back=.035,
-                   brim=.04, brim_droop=.035, brim_pow=.3, brim_fall=.13, brim_side=.3, folds=.016, off_low=.026, tatter=.13, tatter_zone=.12, slits=16, holes=9, seed=13,
+                   brim=.04, brim_droop=.035, brim_pow=.3, brim_fall=.13, brim_side=.3, folds=.016, off_low=.04, tatter=.13, tatter_zone=.12, slits=16, holes=9, seed=13,
                    ridge=.065, ridge_w=.11, ridge_from=eye.z + .02, peak=.06)
 G.decimate(hm, .4)
 # 稜線（頭頂の縫い目）の辺を「角」にする：なめらかな陰で丸く見えないように
@@ -357,9 +357,28 @@ for o in (bt, bk):
     skin.rigid(o, 'hips')
 skin.copy(wsrc, sp, allow={'chest', 'spine', 'hips', 'shoulder.L', 'shoulder.R'}, smooth=2)
 skin.copy(wsrc, mk, allow={'head', 'neck'}, smooth=1)
-skin.copy(wsrc, sc, allow={'neck', 'chest', 'head'}, smooth=2, scale=lambda co, ws: {b: w * (.3 if b == 'head' else 1) for b, w in ws.items()})
-skin.copy(wsrc, hm, allow={'head', 'neck', 'chest', 'shoulder.L', 'shoulder.R', 'upper_arm.L', 'upper_arm.R'}, smooth=3,
-          scale=lambda co, ws: {b: w * (.6 if b.startswith('upper_arm') else 1) for b, w in ws.items()})
+skin.copy(wsrc, sc, allow={'neck', 'chest', 'head', 'shoulder.L', 'shoulder.R'}, smooth=2, scale=lambda co, ws: {b: w * (.3 if b == 'head' else 1) for b, w in ws.items()})
+# 肩掛け：体の近い所の重みを写すと、上腕の近くだけ腕に引っ張られ、胸の近くは胸に残って、境目で布がちぎれたように動く。
+# 肩掛けはほとんど胸と鎖骨について行き、腕の上の部分だけ、少し（最大 4 割）腕に持ち上げられるようにする
+
+
+def hood_w(co, ws):
+    if co.z > neckz - .02:
+        return ws
+    a = math.atan2(co.x, -(co.y - J['spine-1'].y))
+    side = abs(math.sin(a)) ** 1.5                        # 腕の真上ほど 1（前後へもゆるく広がる）
+    low = up((J['l-shoulder'].z - .02 - co.z) / .12)      # 肩より下ほど
+    out = {}
+    for b, w in ws.items():
+        if b.startswith('upper_arm'):
+            w *= .42 * side * low
+        elif b in ('head', 'neck'):
+            w *= .3
+        out[b] = w
+    return out
+
+
+skin.copy(wsrc, hm, allow={'head', 'neck', 'chest', 'shoulder.L', 'shoulder.R', 'upper_arm.L', 'upper_arm.R'}, smooth=6, scale=hood_w)
 # 裾の前の方：腿についてくる（歩くと脚が布を突き抜けないように）。後ろは鎖の骨だけ（ゲームの中でばねで揺れる）
 skin.blend_copy(wsrc, sk, lambda co: .7 * up((yc0 - .02 - co.y) / .1) * up((topz - .08 - co.z) / .2),
                 {'hips', 'thigh.L', 'thigh.R'})
@@ -369,6 +388,9 @@ skin.rigid(eyes, 'head')
 MESHES = [body, vest, bt, bk, coat, tr, bo, cf] + straps + [gl, gc] + wr + [sk, mk, sc, hm, sp, eyes]
 for o in MESHES:
     skin.finish(o)
+    nw = sum(1 for v in o.data.vertices if sum(g.weight for g in v.groups) < .5)
+    if nw:
+        log('重みのない頂点', o.name, nw)   # あると、動いたとき元の場所に取り残されて棘になる
 bpy.data.objects.remove(wsrc)
 bpy.context.view_layer.update()
 arm['sockets'] = __import__('json').dumps(skin.sockets_extra(B, ROLLS))
