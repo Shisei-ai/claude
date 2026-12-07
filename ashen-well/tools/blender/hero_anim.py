@@ -1,0 +1,395 @@
+"""主人公の動き。pose.Solver に「狙い」を渡して、一コマずつ解いて打つ。
+自然に見せるための決まりごと
+- 足は地面に着いているあいだ滑らせない（歩幅 × 一歩の時間 ＝ ゲームの中の速さ）
+- 腰が先に回り、胸、肩、腕、剣の順に遅れて回る（体の芯から末端へ力が伝わる）
+- 振る前に逆へ溜め（予備動作）、振った後も少し流れる（フォロースルー）
+- 頭は狙いの方を向き続ける（視線が揺れない）
+- 止まっていても、呼吸と体重の移し替えで、かすかに動き続ける
+キーの合間は Catmull-Rom（なめらかに速さがつながる曲線）でつなぐ"""
+import math
+from mathutils import Vector
+import pose as PZ
+
+V = Vector
+
+
+# ---------------------------------------------------------------- 姿勢の辞書を混ぜる
+def merge(*ds):
+    out = {}
+    for d in ds:
+        for k, v in d.items():
+            if isinstance(v, dict) and isinstance(out.get(k), dict):
+                out[k] = merge(out[k], v)
+            else:
+                out[k] = v
+    return out
+
+
+def _cr(p0, p1, p2, p3, u, t0, t1, t2, t3):
+    """Catmull-Rom（間隔が不ぞろいなキーにも使える形）"""
+    if isinstance(p1, dict):
+        return {k: _cr(p0.get(k, p1[k]), p1[k], p2.get(k, p1[k]), p3.get(k, p2.get(k, p1[k])), u, t0, t1, t2, t3)
+                for k in set(p1) | set(p2) if k in p1 and k in p2} | {k: (p1[k] if k in p1 else p2[k]) for k in set(p1) ^ set(p2)}
+    if isinstance(p1, (int, float)):
+        # 行き過ぎない曲線（止まるキーでは速さ 0。向きが変わるところで山を作らない）
+        d1 = (p2 - p1) / (t2 - t1)
+        d0 = (p1 - p0) / (t1 - t0) if t1 > t0 else d1
+        d2 = (p3 - p2) / (t3 - t2) if t3 > t2 else d1
+
+        def tan(a, b):
+            if a * b <= 0:
+                return 0.0
+            m = (a + b) / 2
+            return max(-3 * min(abs(a), abs(b)), min(3 * min(abs(a), abs(b)), m))
+        m1 = tan(d0, d1) * (t2 - t1)
+        m2 = tan(d1, d2) * (t2 - t1)
+        u2, u3 = u * u, u * u * u
+        return (2 * u3 - 3 * u2 + 1) * p1 + (u3 - 2 * u2 + u) * m1 + (-2 * u3 + 3 * u2) * p2 + (u3 - u2) * m2
+    if p1 is None or p2 is None:
+        return p1 if u < .5 else p2
+    return tuple(_cr(a, b, c, d, u, t0, t1, t2, t3) for a, b, c, d in zip(p0, p1, p2, p3))
+
+
+def norm(P):
+    """Vector を tuple に（混ぜやすく）"""
+    if isinstance(P, dict):
+        return {k: norm(v) for k, v in P.items()}
+    if isinstance(P, Vector):
+        return tuple(P)
+    if isinstance(P, list):
+        return tuple(P)
+    return P
+
+
+def sample(keys, t, loop=False):
+    keys = [(a, norm(p)) for a, p in keys]
+    ts = [k[0] for k in keys]
+    if t <= ts[0]:
+        return keys[0][1]
+    if t >= ts[-1]:
+        return keys[-1][1]
+    i = max(j for j in range(len(ts) - 1) if ts[j] <= t)
+    n = len(keys)
+    if loop:
+        span = ts[-1] - ts[0]
+        k0 = keys[i - 1] if i > 0 else (keys[-2][0] - span, keys[-2][1])
+        k3 = keys[i + 2] if i + 2 < n else (keys[1][0] + span, keys[1][1])
+    else:
+        k0 = keys[i - 1] if i > 0 else keys[i]
+        k3 = keys[i + 2] if i + 2 < n else keys[i + 1]
+    k1, k2 = keys[i], keys[i + 1]
+    u = (t - k1[0]) / (k2[0] - k1[0])
+    return _cr(k0[1], k1[1], k2[1], k3[1], u, k0[0], k1[0], k2[0], k3[0])
+
+
+# ---------------------------------------------------------------- 体の寸法
+class Body:
+    def __init__(self, S):
+        self.S = S
+        h = S.h
+        self.ank = {L: h[f'foot.{L}'].copy() for L in 'LR'}
+        self.ball = {L: h[f'toe.{L}'].copy() for L in 'LR'}
+        self.hip = h['hips'].copy()
+        self.sh = {L: h[f'upper_arm.{L}'].copy() for L in 'LR'}
+
+    def foot(self, L, p, pitch=0.0, yaw=0.0):
+        """足の置き場所 p（足首の真下の地面の位置からのずれ）と、つま先立ち（+）・かかと着き（-）"""
+        a0 = self.ank[L]
+        base = V((a0.x + p[0], a0.y + p[1], a0.z + p[2]))
+        if pitch > 0:          # かかとを上げる：つま先の付け根を支点に
+            piv = self.ball[L] + V((p[0], p[1], p[2]))
+        else:                  # つま先を上げる：かかとを支点に
+            piv = V((base.x, base.y + .045, p[2]))
+        q = PZ.E((pitch, 0, 0))
+        ank = piv + q @ (base - piv)
+        return {'ankle': tuple(ank), 'foot': (pitch, 0, yaw), 'toe': -max(0.0, pitch) * .9}
+
+
+# ---------------------------------------------------------------- 立ち姿（基準）
+def stance(B, breathe=0.0, shift=0.0):
+    """立ち姿。左足に体重を乗せ、右足を少し前へ緩める。breathe：吸う（0〜1）、shift：体重の揺れ"""
+    return {
+        'hips': {'p': (.02 + shift * .01, 0, -.014 + breathe * .002), 'r': (0, -3 - shift, 4)},
+        'spine': (1 - breathe * 1.5, 2, -2), 'chest': (-2 - breathe * 2.5, 2, -2), 'neck': (2 + breathe, 0, 0),
+        'head_abs': (3 - breathe * .5, 0, 1 + shift * 1.5),
+        'leg.L': B.foot('L', (-.01, 0, 0), yaw=6),
+        'leg.R': B.foot('R', (-.03, -.07, 0), yaw=-14),
+        'arm.R': {'grip': (-.25, -.07 - breathe * .005, .9 + breathe * .006), 'fwd': (-.12, -.75, -.6), 'up': (1, 0, 0)},
+        'arm.L': {'grip': (.24, -.03, .91 + breathe * .006), 'fwd': (.05, -.6, -.8), 'up': (-1, 0, 0)},
+        'shoulder.L': (0, -breathe * 2, 0), 'shoulder.R': (0, breathe * 2, 0),
+        'fist.R': 1, 'fist.L': .55,
+    }
+
+
+def ready(B, crouch=0.0):
+    """構え：膝を緩め、剣を前へ"""
+    return merge(stance(B), {
+        'hips': {'p': (.0, 0, -.04 - crouch), 'r': (4, 0, 10)},
+        'spine': (6, 0, -4), 'chest': (2, 0, -6), 'head_abs': (2, 0, 0),
+        'leg.L': B.foot('L', (.02, -.12, 0), yaw=8),
+        'leg.R': B.foot('R', (-.04, .1, 0), yaw=-24),
+        'arm.R': {'grip': (-.2, -.32, 1.0), 'fwd': (.1, -.8, .55), 'up': (1, 0, 0)},
+        'arm.L': {'grip': (.2, -.12, 1.0), 'fwd': (0, -.7, -.7), 'up': (-1, 0, 0)},
+        'fist.L': .75,
+    })
+
+
+# ---------------------------------------------------------------- 足どり
+def gait(B, cyc, T, beta, lift, bob, lean, arms, frames, name, run=False):
+    """cyc：一周（二歩）の距離 m、T：一周の時間 s、beta：足が地面に着いている割合"""
+    out = []
+    for f in range(frames + 1):
+        ph = f / frames
+        P = stance(B)
+        P['hips'] = {'p': [0, 0, 0], 'r': [lean * .5, 0, 0]}
+        for L, off in (('L', 0.0), ('R', .5)):
+            q = (ph + off) % 1
+            sgn = 1 if L == 'L' else -1
+            if q < beta:                     # 着いている：後ろへ流れる（体が前へ進む）
+                s = q / beta
+                y = -cyc * beta / 2 + cyc * beta * s
+                z = 0.0
+                pitch = -14 * max(0, 1 - s / .12) if not run else 0
+                pitch += (32 if not run else 45) * max(0, (s - .72) / .28) ** 1.6
+            else:                            # 振り出す：持ち上げて前へ
+                s = (q - beta) / (1 - beta)
+                e = .5 - .5 * math.cos(math.pi * s)
+                y = cyc * beta / 2 - cyc * beta * e
+                z = lift * math.sin(math.pi * s) ** (1.3 if run else 1.6)
+                pitch = (32 if not run else 45) * (1 - s) ** 2 - 14 * max(0, (s - .8) / .2) * (0 if run else 1)
+            x = -sgn * (.015 if not run else .03)
+            P[f'leg.{L}'] = B.foot(L, (x, y, z), pitch=pitch, yaw=sgn * (6 if not run else 3))
+        # 腰：歩きは片足立ちの真ん中で高い。走りは着地で沈み、宙で高い
+        w2 = math.cos(4 * math.pi * (ph - beta / 2))
+        P['hips']['p'][2] = (-.02 + bob * w2) if not run else (-.075 - bob * math.cos(4 * math.pi * (ph - beta / 2)))
+        sway = math.sin(2 * math.pi * (ph - beta / 2 + .25))
+        P['hips']['p'][0] = (.022 if not run else .008) * -sway * -1
+        yaw = (7 if not run else 10) * math.sin(2 * math.pi * ph + math.pi / 2)
+        P['hips']['r'] = [lean * .4, (4 if not run else 3) * sway, yaw]
+        P['spine'] = (lean * .4, -sway * 1.5, -yaw * .6)
+        P['chest'] = (lean * .3, -sway * 1.5, -yaw * 1.0)
+        P['neck'] = (0, 0, 0)
+        P['head_abs'] = (-lean * .2 + 4, 0, 0)
+        # 腕：脚と逆に振る。右手は剣を持つので振りは小さく、刃は前下へ
+        sw = math.sin(2 * math.pi * ph + math.pi / 2)
+        ar, al = arms
+        if not run:
+            P['arm.R'] = {'grip': (-.25, -.06 - ar * sw, .9 + .02 * abs(sw)), 'fwd': (-.12, -.75, -.6), 'up': (1, 0, 0)}
+            P['arm.L'] = {'grip': (.25, -.03 + al * sw, .92 + .03 * abs(sw)), 'fwd': (.05, -.6, -.8), 'up': (-1, 0, 0)}
+        else:
+            P['arm.R'] = {'grip': (-.27, -.08 - ar * sw, .95 + .1 * max(0, sw)), 'fwd': (-.2, .35 - .4 * sw, -.85), 'up': (1, 0, .2),
+                          'elbow': (-.3, .8, -.3)}
+            P['arm.L'] = {'grip': (.22, -.1 + al * sw, .98 + .14 * max(0, -sw)), 'fwd': (.1, -.7, .1), 'up': (-1, 0, .2),
+                          'elbow': (.3, .9, -.2)}
+            P['fist.L'] = .8
+        out.append((f / 30, P))
+    return out
+
+
+# ---------------------------------------------------------------- 攻撃
+# 時間の割合：0〜.3 溜め、.3〜.45 振る、.45〜1 戻る（ゲームが技の長さに合わせて伸ばす）
+TA = (0, .12, .3, .345, .39, .45, .6, .8, 1)
+
+
+def attack(B, wind, strike_a, strike_b, follow, step=(.0, -.22), crouch=.05, body=None):
+    """wind：溜めの姿勢、strike_a/b：振りの途中と振り切り、follow：流れ。step：左足の踏み込み（x, y）"""
+    st = stance(B)
+    rd = ready(B, 0)
+    stepL = B.foot('L', (.02 + step[0], -.12 + step[1], 0), yaw=8)
+    liftL = B.foot('L', (.02 + step[0] * .6, -.12 + step[1] * .6, .05), pitch=-8, yaw=8)
+    keys = [
+        (0, st),
+        (.12, merge(rd, {'hips': {'p': (0, .02, -.04)}})),
+        (.3, merge(rd, wind)),
+        (.345, merge(rd, strike_a, {'leg.L': liftL, 'hips': {'p': (0, -.04, -.05 - crouch * .5)}})),
+        (.39, merge(rd, strike_b, {'leg.L': stepL, 'hips': {'p': (0, -.1, -.06 - crouch)}})),
+        (.45, merge(rd, follow, {'leg.L': stepL, 'hips': {'p': (0, -.11, -.07 - crouch)}})),
+        (.6, merge(rd, follow, {'leg.L': stepL, 'hips': {'p': (0, -.09, -.06 - crouch * .6)}})),
+        (.8, merge(rd, {'hips': {'p': (0, -.03, -.045)}})),
+        (1, st),
+    ]
+    if body:
+        keys = [(t, merge(p, body.get(t, {}))) for t, p in keys]
+    return keys
+
+
+def mirror(P):
+    """左右を入れ替える（双短剣の左手の振りなど）"""
+    if isinstance(P, dict):
+        out = {}
+        for k, v in P.items():
+            mk = k
+            if k.endswith('.L'):
+                mk = k[:-2] + '.R'
+            elif k.endswith('.R'):
+                mk = k[:-2] + '.L'
+            if k in ('grip', 'fwd', 'up', 'elbow', 'ankle', 'p', 'knee'):
+                out[mk] = (-v[0], v[1], v[2])
+            elif k in ('r', 'foot') or mk in ('spine', 'chest', 'neck', 'head', 'head_abs') or mk.startswith('shoulder'):
+                out[mk] = (v[0], -v[1], -v[2])
+            else:
+                out[mk] = mirror(v)
+        return out
+    return P
+
+
+def clips(B):
+    C = {}
+    # ---- 立つ：4 秒で一呼吸半。吸うと胸が上がり、ときどき体重を移す ----
+    keys = []
+    for i in range(9):
+        t = i / 8 * 4
+        br = .5 - .5 * math.cos(2 * math.pi * t / 4 * 1.0)
+        sh = math.sin(2 * math.pi * t / 4) * .6
+        keys.append((t, stance(B, br, sh)))
+    C['idle'] = ('loop', keys, 120)
+    # ---- 歩く：一周 1.5 m、1.07 秒（毎秒 1.4 m）。走る：一周 3.6 m、0.64 秒（毎秒 5.6 m）----
+    C['walk'] = ('raw', gait(B, 1.5, 1.07, .62, .07, .012, 4, (.1, .16), 32, 'walk'), 32)
+    C['run'] = ('raw', gait(B, 3.6, .64, .36, .2, .03, 14, (.16, .26), 20, 'run', run=True), 20)
+
+    # ---- 横薙ぎ（左から右へ＝ゲームの dir 1）：手の甲を上に、刃を寝かせて ----
+    C['slash1'] = ('keys', attack(B,
+        {'hips': {'r': (4, 0, 28)}, 'spine': (6, 0, 14), 'chest': (0, 4, 22), 'head_abs': (2, 0, 6),
+         'arm.R': {'grip': (.14, -.18, 1.2), 'fwd': (.75, .6, .2), 'up': (0, .2, -1), 'elbow': (-.2, .3, -.9)}},
+        {'hips': {'r': (6, 0, 4)}, 'spine': (8, 0, 0), 'chest': (4, 0, -6),
+         'arm.R': {'grip': (-.08, -.55, 1.18), 'fwd': (.15, -1, 0), 'up': (0, 0, -1), 'elbow': (-.4, .5, -.7)}},
+        {'hips': {'r': (6, 0, -16)}, 'spine': (8, 0, -10), 'chest': (4, -4, -22),
+         'arm.R': {'grip': (-.45, -.32, 1.12), 'fwd': (-.85, -.4, -.05), 'up': (0, 0, -1), 'elbow': (-.3, .6, -.6)}},
+        {'hips': {'r': (6, 0, -22)}, 'spine': (8, 0, -12), 'chest': (4, -4, -26),
+         'arm.R': {'grip': (-.42, -.05, 1.02), 'fwd': (-.7, .5, -.4), 'up': (0, 0, -1), 'elbow': (-.2, .7, -.6)}}), 60)
+    # ---- 横薙ぎ（右から左へ＝dir -1）：手のひらを上に ----
+    C['slash2'] = ('keys', attack(B,
+        {'hips': {'r': (4, 0, -24)}, 'spine': (6, 0, -12), 'chest': (0, -4, -24), 'head_abs': (2, 0, -4),
+         'arm.R': {'grip': (-.42, .02, 1.18), 'fwd': (-.6, .7, .25), 'up': (0, 0, 1), 'elbow': (-.5, .6, -.5)}},
+        {'hips': {'r': (6, 0, -2)}, 'spine': (8, 0, 0), 'chest': (4, 0, 4),
+         'arm.R': {'grip': (-.12, -.56, 1.16), 'fwd': (-.15, -1, 0), 'up': (0, 0, 1), 'elbow': (-.5, .3, -.7)}},
+        {'hips': {'r': (6, 0, 18)}, 'spine': (8, 0, 10), 'chest': (4, 4, 22),
+         'arm.R': {'grip': (.16, -.4, 1.12), 'fwd': (.85, -.4, -.05), 'up': (0, 0, 1), 'elbow': (-.6, .2, -.7)}},
+        {'hips': {'r': (6, 0, 22)}, 'spine': (8, 0, 12), 'chest': (4, 4, 26),
+         'arm.R': {'grip': (.2, -.2, 1.02), 'fwd': (.7, .3, -.55), 'up': (0, 0, 1), 'elbow': (-.6, .3, -.6)}}), 60)
+    # ---- 振り下ろし：頭の上へ大きく溜めて、まっすぐ落とす。両手を添える ----
+    C['overhead'] = ('keys', attack(B,
+        {'hips': {'r': (-4, 0, 6)}, 'spine': (-8, 0, 2), 'chest': (-8, 0, 2), 'head_abs': (-4, 0, 0),
+         'arm.R': {'grip': (-.06, .02, 1.72), 'fwd': (.05, .75, .35), 'up': (1, 0, 0), 'elbow': (-.6, -.2, .2)},
+         'arm.L': {'grip': (.02, .0, 1.66), 'fwd': (.05, .75, .35), 'up': (-1, 0, 0), 'elbow': (.6, -.2, .2)}, 'fist.L': .9},
+        {'hips': {'r': (8, 0, 0)}, 'spine': (10, 0, 0), 'chest': (6, 0, 0),
+         'arm.R': {'grip': (-.06, -.4, 1.5), 'fwd': (0, -.6, .8), 'up': (1, 0, 0), 'elbow': (-.6, .3, -.3)},
+         'arm.L': {'grip': (.0, -.4, 1.44), 'fwd': (0, -.6, .8), 'up': (-1, 0, 0), 'elbow': (.6, .3, -.3)}, 'fist.L': .9},
+        {'hips': {'r': (16, 0, 0)}, 'spine': (20, 0, 0), 'chest': (12, 0, 0), 'head_abs': (14, 0, 0),
+         'arm.R': {'grip': (-.06, -.52, .98), 'fwd': (0, -.85, -.5), 'up': (1, 0, 0), 'elbow': (-.6, .4, -.5)},
+         'arm.L': {'grip': (.01, -.47, .94), 'fwd': (0, -.85, -.5), 'up': (-1, 0, 0), 'elbow': (.6, .4, -.5)}, 'fist.L': .9},
+        {'hips': {'r': (18, 0, 0)}, 'spine': (22, 0, 0), 'chest': (12, 0, 0), 'head_abs': (16, 0, 0),
+         'arm.R': {'grip': (-.06, -.44, .8), 'fwd': (0, -.6, -.8), 'up': (1, 0, 0), 'elbow': (-.6, .4, -.5)},
+         'arm.L': {'grip': (.01, -.4, .78), 'fwd': (0, -.6, -.8), 'up': (-1, 0, 0), 'elbow': (.6, .4, -.5)}, 'fist.L': .9},
+        step=(.0, -.3), crouch=.12), 60)
+    # ---- 突き：剣を腰へ引き、体ごと前へ ----
+    C['thrust'] = ('keys', attack(B,
+        {'hips': {'r': (0, 0, -22)}, 'spine': (2, 0, -10), 'chest': (-2, 0, -18), 'head_abs': (0, 0, -4),
+         'arm.R': {'grip': (-.3, .14, 1.06), 'fwd': (.05, -1, .05), 'up': (1, 0, .1), 'elbow': (-.4, .9, .1)},
+         'arm.L': {'grip': (.3, -.25, 1.15), 'fwd': (0, -.6, .4), 'up': (-1, 0, 0)}},
+        {'hips': {'r': (6, 0, -6)}, 'spine': (8, 0, 0), 'chest': (6, 0, 0),
+         'arm.R': {'grip': (-.22, -.25, 1.12), 'fwd': (.05, -1, .03), 'up': (1, 0, 0), 'elbow': (-.4, .9, -.2)},
+         'arm.L': {'grip': (.26, .02, 1.05), 'fwd': (0, -.4, -.8), 'up': (-1, 0, 0)}},
+        {'hips': {'r': (10, 0, 10)}, 'spine': (12, 0, 6), 'chest': (8, 0, 10), 'head_abs': (6, 0, 0),
+         'arm.R': {'grip': (-.1, -.78, 1.16), 'fwd': (.02, -1, .02), 'up': (1, 0, 0), 'elbow': (-.6, .4, -.5)},
+         'arm.L': {'grip': (.28, .12, 1.0), 'fwd': (0, -.2, -.9), 'up': (-1, 0, 0)}},
+        {'hips': {'r': (12, 0, 12)}, 'spine': (12, 0, 6), 'chest': (8, 0, 10), 'head_abs': (6, 0, 0),
+         'arm.R': {'grip': (-.1, -.74, 1.12), 'fwd': (.02, -1, -.05), 'up': (1, 0, 0), 'elbow': (-.6, .4, -.5)},
+         'arm.L': {'grip': (.28, .1, .98), 'fwd': (0, -.2, -.9), 'up': (-1, 0, 0)}},
+        step=(.0, -.34), crouch=.1), 60)
+    # ---- 双短剣：交差（両手を外から内へ） ----
+    C['cross'] = ('keys', attack(B,
+        {'hips': {'r': (-2, 0, 0)}, 'chest': (-8, 0, 0), 'head_abs': (0, 0, 0),
+         'arm.R': {'grip': (-.5, -.15, 1.38), 'fwd': (-.6, .1, .8), 'up': (0, -1, 0), 'elbow': (-.5, .5, -.4)},
+         'arm.L': {'grip': (.5, -.15, 1.38), 'fwd': (.6, .1, .8), 'up': (0, -1, 0), 'elbow': (.5, .5, -.4)}, 'fist.L': 1},
+        {'hips': {'r': (6, 0, 0)}, 'chest': (6, 0, 0),
+         'arm.R': {'grip': (-.18, -.5, 1.18), 'fwd': (.5, -.6, .4), 'up': (0, 0, -1), 'elbow': (-.5, .4, -.5)},
+         'arm.L': {'grip': (.18, -.5, 1.18), 'fwd': (-.5, -.6, .4), 'up': (0, 0, -1), 'elbow': (.5, .4, -.5)}, 'fist.L': 1},
+        {'hips': {'r': (10, 0, 0)}, 'spine': (8, 0, 0), 'chest': (10, 0, 0),
+         'arm.R': {'grip': (.16, -.42, 1.0), 'fwd': (.75, -.3, -.4), 'up': (0, 0, -1), 'elbow': (-.4, .5, -.6)},
+         'arm.L': {'grip': (-.16, -.42, 1.0), 'fwd': (-.75, -.3, -.4), 'up': (0, 0, -1), 'elbow': (.4, .5, -.6)}, 'fist.L': 1},
+        {'hips': {'r': (12, 0, 0)}, 'spine': (10, 0, 0), 'chest': (10, 0, 0),
+         'arm.R': {'grip': (.12, -.3, .92), 'fwd': (.6, .2, -.7), 'up': (0, 0, -1), 'elbow': (-.4, .5, -.6)},
+         'arm.L': {'grip': (-.12, -.3, .92), 'fwd': (-.6, .2, -.7), 'up': (0, 0, -1), 'elbow': (.4, .5, -.6)}, 'fist.L': 1},
+        crouch=.08), 60)
+    # ---- 回転斬り（体の回転はゲームが行う）：剣を真横へ伸ばしたまま ----
+    side = {'hips': {'r': (6, 0, -6)}, 'spine': (6, 0, -6), 'chest': (2, 0, -10),
+            'arm.R': {'grip': (-.68, -.12, 1.2), 'fwd': (-.95, -.25, .05), 'up': (0, 0, -1), 'elbow': (-.1, .5, -.9)},
+            'arm.L': {'grip': (.42, -.02, 1.15), 'fwd': (.3, -.5, -.6), 'up': (-1, 0, 0)}}
+    C['spin'] = ('keys', attack(B,
+        merge(side, {'hips': {'r': (6, 0, 22)}, 'chest': (2, 0, 24), 'arm.R': {'grip': (.1, -.2, 1.15), 'fwd': (.6, .7, .1)}}),
+        side, side, merge(side, {'hips': {'p': (0, 0, -.1)}}), step=(-.06, -.05), crouch=.1), 60)
+    # ---- 駆け抜け（双短剣の強攻撃）：低く前へ、両手を後ろへ流す ----
+    low = {'hips': {'r': (24, 0, 0)}, 'spine': (16, 0, 0), 'chest': (8, 0, 0), 'head_abs': (8, 0, 0),
+           'arm.R': {'grip': (-.3, .25, .9), 'fwd': (-.1, .6, -.6), 'up': (1, 0, 0), 'elbow': (-.3, .3, .8)},
+           'arm.L': {'grip': (.3, .25, .9), 'fwd': (.1, .6, -.6), 'up': (-1, 0, 0), 'elbow': (.3, .3, .8)}, 'fist.L': 1}
+    C['dash'] = ('keys', attack(B, merge(low, {'hips': {'r': (16, 0, 0)}}), low, low, low, step=(0, -.4), crouch=.16), 60)
+    # ---- 双短剣の左手の振り：右の横薙ぎを鏡に映す ----
+    for a, b in (('slashL1', 'slash1'), ('slashL2', 'slash2')):
+        C[a] = ('keys', [(t, mirror(norm(p))) for t, p in C[b][1]], 60)
+
+    # ---- 転がる（回転はゲームが行う）：顎を引き、膝を抱えて丸くなる ----
+    tuck = merge(stance(B), {
+        'hips': {'p': (0, .05, -.3), 'r': (38, 0, 0)}, 'spine': (24, 0, 0), 'chest': (20, 0, 0), 'neck': (14, 0, 0), 'head_abs': (70, 0, 0),
+        'leg.L': {'ankle': (B.ank['L'].x - .02, B.ank['L'].y - .32, .62), 'foot': (40, 0, 0), 'toe': 0, 'knee': (0, -1, .3)},
+        'leg.R': {'ankle': (B.ank['R'].x + .02, B.ank['R'].y - .28, .58), 'foot': (40, 0, 0), 'toe': 0, 'knee': (0, -1, .3)},
+        'arm.R': {'grip': (-.2, -.42, .82), 'fwd': (.2, .5, -.8), 'up': (1, 0, 0), 'elbow': (-.4, .3, -.4)},
+        'arm.L': {'grip': (.2, -.42, .82), 'fwd': (0, -.4, -.8), 'up': (-1, 0, 0), 'elbow': (.4, .3, -.4)}, 'fist.L': .8})
+    pre = merge(ready(B, .06), {'hips': {'p': (0, -.06, -.16), 'r': (28, 0, 0)}, 'spine': (16, 0, 0)})
+    C['roll'] = ('keys', [(0, ready(B)), (.1, pre), (.22, tuck), (.7, tuck), (.85, merge(ready(B, .1), {'hips': {'r': (20, 0, 0)}})), (1, ready(B))], 40)
+    # ---- 盾を構える（左腕だけ重ねる）：前腕を胸の前に横たえ、盾の面を前へ ----
+    g = merge(stance(B), {'arm.L': {'grip': (.02, -.36, 1.3), 'fwd': (-.2, -.3, .93), 'up': (-.9, -.1, 0), 'elbow': (.9, .1, -.4)}, 'fist.L': 1})
+    C['guard'] = ('keys', [(0, g), (1, g)], 2)
+    # ---- よろける：胸を打たれ、後ろへのけぞり、腕が泳ぐ ----
+    hit = merge(stance(B), {'hips': {'p': (0, .07, -.05), 'r': (-6, 0, 6)}, 'spine': (-10, 0, 4), 'chest': (-12, 4, 6), 'head_abs': (-22, 0, 10),
+                            'leg.R': B.foot('R', (-.03, .16, 0), yaw=-14),
+                            'arm.R': {'grip': (-.42, .05, 1.02), 'fwd': (-.4, -.4, -.8), 'up': (1, 0, 0)},
+                            'arm.L': {'grip': (.42, -.06, 1.05), 'fwd': (.3, -.5, -.8), 'up': (-1, 0, 0)}})
+    C['stag'] = ('keys', [(0, stance(B)), (.15, hit), (.4, merge(hit, {'hips': {'p': (0, .09, -.08)}, 'spine': (-4, 0, 2)})), (.75, merge(stance(B), {'hips': {'p': (.02, .03, -.05)}})), (1, stance(B))], 40)
+    # ---- 瓶を飲む：左手で口へ運び、頭を少し反らす ----
+    drink = merge(stance(B), {'arm.L': {'grip': (.05, -.17, 1.58), 'fwd': (-.3, -.3, .9), 'up': (-.6, -.6, 0), 'elbow': (.9, .2, -.4)},
+                              'fist.L': .9, 'head_abs': (-20, 0, 0), 'chest': (-6, 0, 0)})
+    C['heal'] = ('keys', [(0, stance(B)), (.25, drink), (.7, merge(drink, {'head_abs': (-28, 0, 0)})), (.85, merge(drink, {'arm.L': {'grip': (.2, -.2, 1.2)}})), (1, stance(B))], 60)
+    # ---- とどめ：深く踏み込んで突き入れ、蹴るように引き抜く ----
+    deep = merge(ready(B), {'hips': {'p': (0, -.14, -.14), 'r': (14, 0, 12)}, 'spine': (12, 0, 6), 'chest': (10, 0, 8), 'head_abs': (18, 0, 0),
+                            'leg.L': B.foot('L', (.02, -.48, 0), yaw=8), 'leg.R': B.foot('R', (-.04, .2, 0), pitch=30, yaw=-20),
+                            'arm.R': {'grip': (-.08, -.72, .9), 'fwd': (0, -.6, -.8), 'up': (1, 0, 0), 'elbow': (-.6, .4, -.4)},
+                            'arm.L': {'grip': (.05, -.66, .95), 'fwd': (0, -.6, -.8), 'up': (-1, 0, 0), 'elbow': (.6, .4, -.4)}, 'fist.L': .9})
+    draw = merge(ready(B), {'hips': {'r': (-2, 0, -20)}, 'chest': (-4, 0, -14),
+                            'arm.R': {'grip': (-.3, .1, 1.1), 'fwd': (.05, -1, .1), 'up': (1, 0, 0), 'elbow': (-.4, .9, 0)}})
+    C['crit'] = ('keys', [(0, stance(B)), (.3, draw), (.45, deep), (.75, merge(deep, {'hips': {'p': (0, -.1, -.12)}})), (.88, merge(ready(B), {'hips': {'p': (0, -.05, -.06)}})), (1, ready(B))], 60)
+    # ---- 倒れる：膝が折れ、前へ崩れて、横たわる ----
+    k1 = merge(stance(B), {'hips': {'p': (0, -.04, -.35), 'r': (20, 0, 4)}, 'spine': (14, 0, 0), 'chest': (10, 0, 0), 'head_abs': (30, 0, 0),
+                           'leg.L': {'ankle': tuple(B.ank['L'] + V((.0, .12, .0))), 'foot': (20, 0, 6), 'knee': (0, -1, 0)},
+                           'leg.R': {'ankle': tuple(B.ank['R'] + V((.0, .18, .02))), 'foot': (40, 0, -10), 'knee': (0, -1, 0)},
+                           'arm.R': {'grip': (-.3, -.25, .5), 'fwd': (-.3, -.8, -.4), 'up': (1, 0, 0)},
+                           'arm.L': {'grip': (.3, -.25, .5), 'fwd': (.3, -.8, -.4), 'up': (-1, 0, 0)}, 'fist.L': .3})
+    k2 = merge(k1, {'hips': {'p': (0, -.12, -.6), 'r': (55, 0, 6)}, 'spine': (20, 0, 0), 'chest': (16, 0, 0), 'head_abs': (70, 0, 20),
+                    'leg.L': {'ankle': tuple(B.ank['L'] + V((.0, .3, .02))), 'foot': (70, 0, 6)},
+                    'leg.R': {'ankle': tuple(B.ank['R'] + V((.0, .34, .04))), 'foot': (75, 0, -10)},
+                    'arm.R': {'grip': (-.32, -.6, .12), 'fwd': (-.3, -.8, -.1), 'up': (1, 0, 0)},
+                    'arm.L': {'grip': (.34, -.58, .12), 'fwd': (.3, -.8, -.1), 'up': (-1, 0, 0)}})
+    k3 = merge(k2, {'hips': {'p': (0, -.3, -.78), 'r': (82, 0, 8)}, 'spine': (6, 0, 0), 'chest': (4, 0, 0), 'head_abs': (95, 0, 35),
+                    'leg.L': {'ankle': tuple(B.ank['L'] + V((.0, .42, .12))), 'foot': (90, 0, 6), 'knee': (0, -.3, -1)},
+                    'leg.R': {'ankle': tuple(B.ank['R'] + V((.0, .5, .16))), 'foot': (90, 0, -10), 'knee': (0, -.3, -1)},
+                    'arm.R': {'grip': (-.5, -.95, .05), 'fwd': (-.5, -.8, 0), 'up': (0, 0, 1)},
+                    'arm.L': {'grip': (.38, -.8, .06), 'fwd': (.2, -.9, 0), 'up': (0, 0, 1)}, 'fist.R': .5})
+    C['death'] = ('keys', [(0, stance(B)), (.22, k1), (.55, k2), (.8, k3), (1, k3)], 60)
+    return C
+
+
+def build(arm, S):
+    """全部の動きを Action にする"""
+    B = Body(S)
+    acts = {}
+    for name, (kind, keys, frames) in clips(B).items():
+        if kind == 'raw':
+            fr = [(f / 30, P) for f, (_, P) in enumerate(keys)]
+        else:
+            span = keys[-1][0]
+            fr = []
+            for f in range(frames + 1):
+                t = f / frames * span
+                fr.append((f / 30, sample(keys, t, loop=(kind == 'loop'))))
+        acts[name] = PZ.write(arm, S, fr, name)
+    return acts

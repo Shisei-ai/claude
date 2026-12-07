@@ -1027,7 +1027,7 @@ function updShade(dt){const F=L&&L.shade;if(!F||F.st==='none'||F.st==='done'||!s
  if((F.st==='fade'||F.st==='wall'||F.st==='fall')&&F.a<=0){F.st='done';H.g.visible=false;F.snd=false}
  H.g.position.set(F.x,0,F.z);H.g.rotation.y=F.face;const s=Math.sin(F.walk||0),mv=F.st==='walk'||F.st==='wall'?1:0;H.legL.rotation.x=s*.5*mv;H.legR.rotation.x=-s*.5*mv;H.lamp.rotation.z=Math.sin(F.walk||0)*.1*mv;
  H.dark.opacity=F.a*.92;H.g.traverse(o=>{if(o.userData.glow)o.material.opacity=F.a});H.b.position.y=.85+(H.rig?0:Math.abs(s)*.03*mv);
- if(H.rig)rigPose(H.rig,rigLoco(mv?1.9:0,F.walk||0),null,'loco',dt);
+ if(H.rig){F.gph=(F.gph||0)+dt*(mv?1.9:0)/locoLen(1.9);rigPose(H.rig,rigLoco(mv?1.9:0,F.gph),null,'loco',dt)}
  L.shadeSnd=F.snd&&F.a>0?{x:F.x,z:F.z,a:F.a}:null}
 
 /* ---- 隠し壁を崩す・落とし格子を開ける ---- */
@@ -1155,7 +1155,8 @@ function parseGLB(buf){const dv=new DataView(buf);if(dv.getUint32(0,true)!==0x46
   let arr=new C(bin.slice(off,off+a.count*n*C.BYTES_PER_ELEMENT));
   if(a.normalized&&C!==Float32Array){const f=new Float32Array(arr.length),d=DIV[a.componentType];for(let k=0;k<arr.length;k++)f[k]=arr[k]/d;arr=f}
   return{arr,n,count:a.count}};
- return{json,acc}}
+ const img=i=>{const im=json.images[i],bv=json.bufferViews[im.bufferView],off=bv.byteOffset||0;return new Blob([bin.slice(off,off+bv.byteLength)],{type:im.mimeType})};
+ return{json,acc,img}}
 // 一度だけ読み解き、形・骨・動きを「型」にする。人形はこの型から何体でも作れる
 function rigTemplate(G){const J=G.json,A=G.acc,skin=J.skins[0],joints=skin.joints,par={};
  J.nodes.forEach((n,i)=>(n.children||[]).forEach(c=>par[c]=i));
@@ -1165,6 +1166,8 @@ function rigTemplate(G){const J=G.json,A=G.acc,skin=J.skins[0],joints=skin.joint
  const mi=J.nodes.findIndex(n=>n.skin!==undefined&&n.mesh!==undefined),prims=[];
  for(const p of J.meshes[J.nodes[mi].mesh].primitives){const g=new T.BufferGeometry(),at=p.attributes;
   g.setAttribute('position',new T.BufferAttribute(A(at.POSITION).arr,3));
+  if(at.NORMAL!==undefined)g.setAttribute('normal',new T.BufferAttribute(A(at.NORMAL).arr,3));
+  if(at.TEXCOORD_0!==undefined)g.setAttribute('uv',new T.BufferAttribute(A(at.TEXCOORD_0).arr,2));
   if(at.COLOR_0!==undefined){const c=A(at.COLOR_0);let v=c.arr;if(c.n===4){v=new Float32Array(c.count*3);for(let k=0;k<c.count;k++){v[k*3]=c.arr[k*4];v[k*3+1]=c.arr[k*4+1];v[k*3+2]=c.arr[k*4+2]}}g.setAttribute('color',new T.BufferAttribute(v,3))}
   const j=A(at.JOINTS_0).arr;g.setAttribute('skinIndex',new T.BufferAttribute(j instanceof Float32Array?j:new Uint16Array(j),4));
   g.setAttribute('skinWeight',new T.BufferAttribute(A(at.WEIGHTS_0).arr,4));
@@ -1175,7 +1178,16 @@ function rigTemplate(G){const J=G.json,A=G.acc,skin=J.skins[0],joints=skin.joint
   for(const ch of an.channels){const bi=joints.indexOf(ch.target.node);if(bi<0)continue;const sm=an.samplers[ch.sampler],t=A(sm.input).arr,v=A(sm.output).arr;c.dur=Math.max(c.dur,t[t.length-1]);
    if(ch.target.path==='rotation')c.rot.push([bi,t,v]);else if(ch.target.path==='translation')c.pos.push([bi,t,v])}
   clips[an.name]=c}
- return{bones,ibm,restQ,restP,prims,clips}}
+ // 素材の絵（色・法線・粗さと金属）。読み込みは loadRig が待つ
+ const md=(J.materials||[])[0],tx=k=>{const t=k&&J.textures[k.index],src=t&&(t.source!==undefined?t.source:t.extensions&&t.extensions.EXT_texture_webp&&t.extensions.EXT_texture_webp.source);return src!==undefined&&src!==null?G.img(src):null},pbr=md&&md.pbrMetallicRoughness||{};
+ const imgs=md?{map:tx(pbr.baseColorTexture),normalMap:tx(md.normalTexture),orm:tx(pbr.metallicRoughnessTexture)}:{};
+ const an=J.nodes.find(n=>n.extras&&n.extras.sockets);let sockets=null;try{sockets=an?JSON.parse(an.extras.sockets):null}catch(e){}
+ return{bones,ibm,restQ,restP,prims,clips,imgs,sockets,tex:null}}
+// 絵を GPU 用の形にする（glTF の絵は上下を返さない）
+async function rigTextures(tpl){const out={};
+ for(const k in tpl.imgs){const b=tpl.imgs[k];if(!b)continue;const bm=await createImageBitmap(b);const t=new T.Texture(bm);t.flipY=false;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;
+  t.anisotropy=4;if(k==='map')t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;out[k]=t}
+ tpl.tex=Object.keys(out).length?out:null;return tpl}
 function mkRig(tpl,matFor){const root=new T.Group(),bones=tpl.bones.map(b=>{const o=new T.Bone();o.name=b.name;o.position.fromArray(b.t);o.quaternion.fromArray(b.r);return o});
  tpl.bones.forEach((b,i)=>(b.p>=0?bones[b.p]:root).add(bones[i]));
  const skel=new T.Skeleton(bones,tpl.ibm.map(m=>m.clone()));
@@ -1201,32 +1213,53 @@ function rigPose(R,L,G,key,dt){const{q:Q,p:Pp,tq,tp}=R;
  R.bones.forEach((b,i)=>{b.quaternion.fromArray(Q,i*4);b.position.fromArray(Pp,i*3)})}
 // 主人公（骨入り）。mkPlayer と同じ名前の部品を返すので、ほかの処理はそのまま使える
 function mkHeroRig(){const g=new T.Group(),b=new T.Group();b.position.y=.85;g.add(b);const n=new T.Group();n.position.y=-.85;b.add(n);
- const M={cloth:lam(0xffffff,{vertexColors:true,roughness:.92,flatShading:true}),metal:metal(0xffffff,{vertexColors:true,roughness:.45}),eye:hdr(0xffb070,2.2),core:hdr(0xffc27a,5)};
- const R=mkRig(RIG.tpl,m=>m==='glow'?M.eye:M.cloth);n.add(R.root);g.updateMatrixWorld(true);
+ const tp=RIG.tpl,X=tp.tex;
+ // 絵があれば：布・革・肌を一枚の絵で。外套や頭巾は一枚布なので裏も描く
+ const skinM=X?new T.MeshStandardMaterial({map:X.map||null,normalMap:X.normalMap||null,normalScale:new T.Vector2(1,-1),roughnessMap:X.orm||null,metalnessMap:X.orm||null,
+  roughness:1,metalness:1,side:T.DoubleSide,envMapIntensity:.45}):null;
+ const M={cloth:skinM||lam(0xffffff,{vertexColors:true,roughness:.92,flatShading:true}),metal:metal(0xffffff,{vertexColors:true,roughness:.45}),eye:hdr(0xffb070,2.2),core:hdr(0xffc27a,5)};
+ const R=mkRig(tp,m=>m==='glow'?M.eye:M.cloth);n.add(R.root);g.updateMatrixWorld(true);
  // 骨に付ける受け口。立ち姿（骨の基準の形）のとき、世界に対して向き wq になるよう回しておく
  const sock=(bone,wq)=>{const s=new T.Group(),bo=R.bones[R.by[bone]];bo.add(s);s.quaternion.copy(bo.getWorldQuaternion(new T.Quaternion()).invert().multiply(wq||new T.Quaternion()));return s};
- const w1=sock('grip_R'),w2=sock('grip_L'),shs=sock('shield_L',new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2)),sh=new T.Group();sh.position.z=.05;shs.add(sh);
+ // 握り：刃（武器の +Z）は小指から人差し指の向き、刃の平たい面（武器の Y）は手のひらの向き。盾：面（+Z）は前腕の外側、横（X）は前腕に沿う
+ const SK=tp.sockets,V3=a=>new T.Vector3(a[0],a[1],a[2]).normalize();
+ const qz=(f,u)=>{const z=V3(f),y=V3(u),x=new T.Vector3().crossVectors(y,z).normalize();y.crossVectors(z,x);return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
+ const qx=(f,u)=>{const x=V3(f),z=V3(u),y=new T.Vector3().crossVectors(z,x).normalize();z.crossVectors(x,y);return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
+ const w1=sock('grip_R',SK&&qz(SK['grip.R'].fwd,SK['grip.R'].up)),w2=sock('grip_L',SK&&qz(SK['grip.L'].fwd,SK['grip.L'].up)),
+  shs=sock('shield_L',SK?qx(SK['shield.L'].fwd,SK['shield.L'].up):new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2)),sh=new T.Group();sh.position.z=SK?.03:.05;shs.add(sh);
  const lamp=mkLampG(M);sock('lamp').add(lamp);
- R.guard=['upper_arm_L','forearm_L','hand_L'].map(k=>R.by[k]);
+ R.guard=['shoulder_L','upper_arm_L','forearm_L','hand_L'].concat(R.bones.map(b=>b.name).filter(k=>/^(thumb|index|middle|ring|pinky)_\d+_L$/.test(k))).map(k=>R.by[k]).filter(i=>i!==undefined);
+ // 外套の鎖の骨：ばねで揺らす（走ると後ろへなびき、向きを変えると振られる）
+ const cl=[];R.bones.forEach((bo,i)=>{const m=/^cloak_(\d+)_(\d+)$/.exec(bo.name);if(!m)return;const wq=bo.getWorldQuaternion(new T.Quaternion()).invert();
+  cl.push({i,c:+m[1],k:+m[2],ax:new T.Vector3(1,0,0).applyQuaternion(wq),az:new T.Vector3(0,0,1).applyQuaternion(wq),x:0,vx:0,z:0,vz:0})});R.cloak=cl;R.cf=P.face;
  blob(g,.45);scene.add(g);const dm=()=>new T.Group();
  return{g,b,n,arm:dm(),arm2:dm(),legL:dm(),legR:dm(),w1,w2,sh,lamp,cloak:{material:{userData:{u:{uV:{value:new T.Vector2()},uA:{value:0}}}}},core:M.core,rig:R,lp:[.05,-.27,.06,-.09]}}
 const ATKC={o:'overhead',t:'thrust',x:'cross',spin:'spin',dash:'dash'};
 function atkClip(m){if(m.style==='h'||m.style==='h2'){const d=(m.style==='h2'?-1:1)*(m.dir||1);return m.hand==='L'?(d>0?'slashL2':'slashL1'):(d>0?'slash1':'slash2')}return ATKC[m.style]||'slash1'}
 // 足どり：止まる・歩く・走るを、速さで混ぜる。足の運びは歩いた距離（walk）に合わせる
-function rigLoco(sp,walk){const ph=((walk/TAU)%1+1)%1,wi=clamp(sp/1.4,0,1),wr=clamp((sp-3.3)/1.8,0,1);return[['idle',(wt/2)%1,1-wi],['walk',ph,wi*(1-wr)],['run',ph,wi*wr]]}
+// ph は一周（二歩）を 1 とした位相。歩きは一周 1.5m、走りは 3.6m（足が地面に着いているあいだ滑らない）
+const locoLen=sp=>lerp(1.5,3.6,clamp((sp-3.3)/1.8,0,1));
+function rigLoco(sp,ph){ph=(ph%1+1)%1;const wi=clamp(sp/1.4,0,1),wr=clamp((sp-3.3)/1.8,0,1);return[['idle',(wt/4)%1,1-wi],['walk',ph,wi*(1-wr)],['run',ph,wi*wr]]}
+// 外套のばね：体の速さ（前後・左右）と向きの変わり方から、なびく角度を決め、鎖の下ほど遅れて大きく揺れる
+function rigCloak(R,dt){if(!R.cloak||!R.cloak.length)return;const c=Math.cos(P.face),s=Math.sin(P.face),vf=P.vx*s+P.vz*c,vl=P.vx*c-P.vz*s;
+ let dw=adiff(P.face,R.cf)/Math.max(dt,1e-3);R.cf=P.face;dw=clamp(dw,-8,8);const roll=P.act==='roll',q=new T.Quaternion(),q2=new T.Quaternion(),h=Math.min(dt,.05);
+ for(const b of R.cloak){const side=b.c===0||b.c===4?.7:1,ks=[60,42,30][b.k]||30,
+   tx=clamp(Math.max(0,vf)*.075*side,0,.75)+(roll?.5:0)+Math.sin(wt*1.3+b.c)*.02,tz=clamp(vl*.05+dw*.06,-.45,.45);
+  b.vx+=((tx-b.x)*ks-b.vx*7.5)*h;b.x+=b.vx*h;b.vz+=((tz-b.z)*ks-b.vz*7.5)*h;b.z+=b.vz*h;
+  const k=[.55,.35,.3][b.k]||.3;q.setFromAxisAngle(b.ax,b.x*k);q2.setFromAxisAngle(b.az,b.z*k);R.bones[b.i].quaternion.multiply(q).multiply(q2)}}
 function heroRigUpd(H,k,dt){const a=P.act;let L,key=a||'loco';
  if((a==='atk'||a==='heavy')&&P.mv){const m=P.mv,t=P.actT,a0=m.wind,a1=a0+m.act;
   const u=t<a0?.3*t/a0:t<a1?.3+.15*(t-a0)/m.act:.45+.55*clamp((t-a1)/Math.max(.01,P.dur-a1),0,1);L=[[atkClip(m),u,1]];key=a+P.swing}
  else if(a==='roll'||a==='heal'||a==='stag'||a==='crit'){L=[[a,k,1]];if(a==='roll'||a==='heal')key=a+P.swing}
  else if(a==='death')L=[['death',clamp(P.actT/1.3,0,1),1]];
- else{L=rigLoco(Math.hypot(P.vx,P.vz),P.walk);key='loco'}
- rigPose(H.rig,L,['guard',.5,P.shk||0,H.rig.guard],key,dt)}
+ else{const sp=Math.hypot(P.vx,P.vz);H.gph=(H.gph||0)+dt*sp/locoLen(sp);L=rigLoco(sp,H.gph);key='loco'}
+ rigPose(H.rig,L,['guard',.5,P.shk||0,H.rig.guard],key,dt);rigCloak(H.rig,dt)}
 function swapHero(){const old=hero.g,h=mkHeroRig();h.g.position.copy(old.position);h.g.rotation.copy(old.rotation);scene.remove(old);
  for(const k in hero)delete hero[k];Object.assign(hero,h);try{equip(SV.weapon)}catch(e){}}
 // models/hero.glb を読む。.glb を置けない公開先のために、同じ中身を base64 で包んだ models/hero.glb.json も試す
 function getBin(u){return fetch(u).then(r=>{if(!r.ok)throw Error(u+' HTTP '+r.status);return u.endsWith('.json')?r.json().then(j=>Uint8Array.from(atob(j.glb),c=>c.charCodeAt(0)).buffer):r.arrayBuffer()})}
 function loadRig(){if(location.protocol==='file:')return;getBin('models/hero.glb').catch(()=>getBin('models/hero.glb.json'))
- .then(buf=>{RIG.tpl=rigTemplate(parseGLB(buf));swapHero()}).catch(e=>console.warn('models/hero.glb を読めないため、手続きで作った形で遊ぶ：',e.message))}
+ .then(buf=>rigTextures(rigTemplate(parseGLB(buf)))).then(tpl=>{RIG.tpl=tpl;swapHero()}).catch(e=>console.warn('models/hero.glb を読めないため、手続きで作った形で遊ぶ：',e.message))}
 
 /* ---- 敵の形：種類ごとに一度だけ組み立て、使い回す ---- */
 const TPL={};
@@ -2572,7 +2605,7 @@ addEventListener('resize',resize);applyGfx();
 loadRig();
 state='title';$('#load').remove();requestAnimationFrame(loop);
 window.__ri=()=>{renderer.info.autoReset=false;renderer.info.reset();renderer.render(scene,camera);const i=renderer.info.render;const o={calls:i.calls,tris:i.triangles,progs:renderer.info.programs.length,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures};renderer.info.autoReset=true;return o};
-window.__dbg={P,RIG,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,guardDown,guardUp,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
+window.__dbg={P,RIG,stick,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,guardDown,guardUp,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
 })();
 </script>
 </body>

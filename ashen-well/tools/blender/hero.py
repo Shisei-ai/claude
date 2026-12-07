@@ -1,300 +1,392 @@
-import os
-"""灰の井戸：主人公「灯持ち」を作る
-
-使い方（作業場で）：
-  bpyenv/bin/python hero.py <出力の .glb> [描いた絵を置くフォルダ]
-
-形：頭巾を深くかぶった細身の旅人。前の割れた長い外套、赤い襟巻き、革の帯と小袋、
-    前腕の革巻き、長靴。顔は闇で、目だけが灯の色に光る。左の腰に灯を吊るす（灯はゲーム側の部品）。
-"""
-import sys, os, math, random
+"""灰の井戸の主人公（灯持ち）を組み立てる：素体 → 服 → 外套（布の模擬）→ 骨と重み → 質感の焼き込み → 動き → GLB
+使い方：python hero.py OUT.glb [確かめ用の絵の出力先]
+素体と体つきの差分は MakeHuman（CC0）。fetch_mh.py が mh_cache/ に取ってくる。"""
+import sys, os, math, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import bpy
+import bpy, bmesh
 from mathutils import Vector
-from rig import *
+import human, fetch_mh, garment as G, skin
+from rig import reset, lin
 
-OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else sys.argv[1]
-RENDER = (sys.argv[sys.argv.index('--') + 2] if '--' in sys.argv else (sys.argv[2] if len(sys.argv) > 2 else None))
+OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else (sys.argv[1] if len(sys.argv) > 1 else None)
+RENDER = sys.argv[2] if len(sys.argv) > 2 else None
+STAGE = os.environ.get('STAGE', 'all')
+T0 = time.time()
+
+
+def log(*a):
+    print(f'[{time.time() - T0:6.1f}s]', *a, flush=True)
+
 
 reset()
-C = {k: lin(v) for k, v in dict(
-    tunic=0x2e2622, trousers=0x26201c, wrap=0x4a3424, glove=0x3a2a1c, boot=0x33241a, bootcuff=0x3a2a1c,
-    face=0x0a0807, cloak=0x3a302a, cloak2=0x30271f, hood=0x302824, hood2=0x2a231f, scarf=0x7a2420, scarf2=0x6a2020,
-    belt=0x4a3424, buckle=0x9a8a60, pouch=0x3e2c1e, pauldron=0x4a3a2c, rim=0x6f6a5f).items()}
-CLOTH = mat_vcol('cloth', 0.92)
-GLOW = mat_glow('glow', 0xffb070, 8)
+H = human.load(fetch_mh.fetch())
+human.repose(H)
+J = H['J']
+S = G.skeleton(J)
+log('素体', 'height', round(float(H['V'][:, 2].max()), 3))
 
-# ---------- 体 ----------
-J = [(0, 0, .95), (0, 0, 1.10), (0, .01, 1.30), (0, 0, 1.47), (0, -.01, 1.62), (0, 0, 1.75),
-     (.18, 0, 1.44), (-.18, 0, 1.44), (.33, 0, 1.20), (-.33, 0, 1.20), (.45, -.02, .99), (-.45, -.02, .99),
-     (.50, -.03, .90), (-.50, -.03, .90), (.10, 0, .90), (-.10, 0, .90), (.11, -.01, .50), (-.11, -.01, .50),
-     (.12, .01, .10), (-.12, .01, .10), (.12, -.12, .035), (-.12, -.12, .035)]
-E = [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (2, 6), (6, 8), (8, 10), (10, 12), (2, 7), (7, 9), (9, 11), (11, 13),
-     (0, 14), (14, 16), (16, 18), (18, 20), (0, 15), (15, 17), (17, 19), (19, 21)]
-Rr = [(.15, .11), (.125, .095), (.165, .11), (.06, .06), (.095, .105), (.08, .08),
-      .068, .068, .052, .052, .042, .042, .048, .048, .085, .085, .062, .062, .05, .05, .045, .045]
-body = skin_body('hero', J, E, Rr, subdiv=1)
+# 色（線形にして使う）。灰の冬を旅する、くすんだ色の重ね着
+C = {'skin': 0xb48a6c, 'hair': 0x2a201a, 'gam': 0x5e5240, 'trou': 0x2f2b27, 'boot': 0x3b2a1e, 'glove': 0x35281e,
+     'leather': 0x4a3626, 'belt': 0x3a2a1d, 'metal': 0x8a8478, 'scarf': 0x6e2420, 'cloak': 0x3b3631, 'hood': 0x35302c}
+M = {k: G.mat(k, lin(v), .9) for k, v in C.items()}
+M['metal'].node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = .9
+M['metal'].node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .45
+for k in ('boot', 'glove', 'leather', 'belt'):
+    M[k].node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .6
 
+# ---------- 骨組み：素体の関節から。重みの元（素体まるごと）に自動の重みをつける ----------
+B, ROLLS = skin.bones(J)
+arm = human.armature('hero_rig', B, ROLLS)
+wsrc = skin.weight_source(H, arm)
+wsrc.hide_render = True
+log('骨', len(B))
 
-def body_col(c, p):
-    z, ax = c.z, abs(c.x)
-    if z > 1.5:
-        return C['face']
-    if ax > 0.14 and z > 0.85:  # 腕
-        if z < 0.97:
-            return C['glove']
-        if z < 1.17:
-            return vary(C['wrap'], .1)
-        return C['tunic']
-    if z < 0.16:
-        return C['boot']
-    if z < 0.36:
-        return vary(C['bootcuff'], .06)
-    if z < 0.9:
-        return C['trousers']
-    return C['tunic']
+eye = (J['l-eye'] + J['r-eye']) / 2
+neckz = J['neck'].z
+waist = J['spine-3'].z - .01
 
+# ---------- 体：頭と首だけを見せる（ほかは服の下）----------
+body = human.make(H, 'body', {'body'})
+G.setmat(body, M['skin'])
 
-paint(body, body_col)
-set_mat(body, CLOTH)
+# ---------- 綿入れ（中綿を縫い込んだ上着）：胴は厚く、袖は薄く ----------
+gam = human.make(H, 'gambeson', {'helper-tights'}, G.region(S, {'pelvis': (.3, 1), 'spine': (0, 1), 'chest': (0, 1), 'clav.*': (0, 1),
+                                                                'uarm.*': (0, 1), 'farm.*': (0, .9), 'neck': (0, .2)}))
+G.smooth(gam, 10, .6)
+G.inflate_fn(gam, lambda p: .026 if G.classify(S, p)[0] in ('pelvis', 'spine', 'chest', 'neck') else .017)
+G.push_from(gam, body, .014)
+G.setmat(gam, M['gam'])
+# 立ち襟
+col = human.make(H, 'collar', {'helper-tights'}, G.region(S, {'neck': (0, .5), 'chest': (.9, 1)}))
+G.delete_faces(col, lambda c: c.z < neckz - .035)
+G.smooth(col, 4, .5)
+G.inflate(col, .03)
+G.push_from(col, body, .02)
+G.solidify(col, .012)
+G.setmat(col, M['gam'])
+# 裾：腿の中ほどまで。前と後ろに切れ込み（脚が動けるように）
+sk = human.make(H, 'skirt', {'helper-skirt'}, lambda p: p.z > .6)
+G.delete_faces(sk, lambda c: abs(c.x) < .018 and c.z < waist - .12)
+G.inflate(sk, .026)
+G.push_from(sk, body, .022)
+G.push_from(sk, gam, .004)
+G.setmat(sk, M['gam'])
+log('綿入れ')
 
-# ---------- 骨 ----------
-BONES = humanoid_bones()
-arm = make_armature('hero_rig', BONES, extra={
-    'lamp': (Vector((0.23, -0.07, 0.93)), Vector((0.23, -0.07, 1.03)), 'hips', False),
-})
-weight_auto(body, arm)
+# ---------- ズボン・長靴 ----------
+tr = human.make(H, 'trousers', {'helper-tights'}, G.region(S, {'thigh.*': (0, 1), 'shin.*': (0, .62), 'pelvis': (0, .4)}))
+G.smooth(tr, 3, .5)
+G.inflate(tr, .009)
+G.push_from(tr, body, .007)
+G.setmat(tr, M['trou'])
+bo = human.make(H, 'boots', {'helper-tights'}, G.region(S, {'shin.*': (.38, 1), 'foot.*': (0, 1)}))
+G.smooth(bo, 6, .5)
+G.inflate_fn(bo, lambda p: .016 if p.z > .12 else .012)
+G.push_from(bo, body, .012)
+G.push_from(bo, tr, .004)
+top = max(v.co.z for v in bo.data.vertices)
+for v in bo.data.vertices:
+    if v.co.z > top - .035:  # 履き口を少し開く
+        k = (v.co.z - (top - .035)) / .035
+        c = Vector((J['l-knee'].x if v.co.x > 0 else J['r-knee'].x, J['l-knee'].y, v.co.z))
+        v.co += (v.co - c).normalized() * .012 * k
+    if v.co.z < .022:  # 靴底：平らにし、少し張り出す
+        v.co.z = max(0.0, v.co.z - .01)
+G.solidify(bo, .006)
+G.setmat(bo, M['boot'])
+log('脚')
 
-# ---------- 身につけるもの ----------
-parts = []
-# 頭巾：前を開けた低い球、後ろに垂れ
-hood = prim('sphere', 'hood', loc=(0, .015, 1.66), scale=(1, 1.12, 1.06), r=.165, seg=12, ring=8)
-import bmesh
+# ---------- 手袋・籠手 ----------
+gl = human.make(H, 'gloves', {'body'}, G.region(S, {'hand.*': (0, 1), 'farm.*': (.92, 1)}))
+G.inflate(gl, .0025)
+G.setmat(gl, M['glove'])
+br = human.make(H, 'bracers', {'helper-tights'}, G.region(S, {'farm.*': (.32, .9)}))
+G.smooth(br, 4, .5)
+G.inflate(br, .032)
+G.push_from(br, gam, .007)
+G.solidify(br, .006)
+G.setmat(br, M['leather'])
+log('手')
+
+# ---------- 革帯・斜めの吊り帯・留め金・物入れ ----------
+bt = human.make(H, 'belt', {'helper-tights'}, lambda p: abs(p.z - waist) < .028 and G.classify(S, p)[0] in ('pelvis', 'spine'))
+G.smooth(bt, 2, .5)
+G.inflate(bt, .036)
+G.push_from(bt, gam, .006)
+G.push_from(bt, sk, .006)
+G.solidify(bt, .008)
+G.setmat(bt, M['belt'])
+# 吊り帯：右肩から左腰へ（灯を提げる）
+pa, pb_ = J['r-clavicle'] * .3 + J['r-shoulder'] * .7 + Vector((0, 0, .05)), J['l-upper-leg'] + Vector((.06, 0, .05))
+nrm = (pb_ - pa).cross(Vector((0, 1, 0))).normalized()
+sp = G.ribbon('strap', gam, (pa + pb_) / 2, nrm, .05, lift=.007)
+G.solidify(sp, .005)
+G.setmat(sp, M['belt'])
+bk = G.tube('buckle', [Vector((0, 0, 0)) + Vector((0, -.001, 0)), Vector((0, -.012, 0))], (.03, .024), seg=4)
+for v in bk.data.vertices:
+    v.co += Vector((0, min(v.co.y for v in bt.data.vertices if abs(v.co.x) < .02 and abs(v.co.z - waist) < .02), waist))
+bk.rotation_euler = (0, 0, 0)
+G.setmat(bk, M['metal'], False)
+pu = G.tube('pouch', [Vector((0, 0, -.06)), Vector((0, 0, .06))], (.065, .035), seg=10)
+for v in pu.data.vertices:
+    v.co = Vector((-.2, -.06, waist - .07)) + v.co
+G.setmat(pu, M['leather'])
+log('帯')
+
+# ---------- 襟巻き（赤い毛織）----------
+sc = human.make(H, 'scarf', {'helper-tights'}, G.region(S, {'neck': (0, .8), 'chest': (.85, 1), 'clav.*': (0, .35)}))
+G.delete_faces(sc, lambda c: c.z < neckz - .06)
+G.smooth(sc, 6, .6)
+G.inflate(sc, .05)
+G.noise_push(sc, .012, 18, 2)
+G.push_from(sc, col, .006)
+G.solidify(sc, .01)
+G.setmat(sc, M['scarf'])
+log('襟巻き')
+
+# ---------- 外套：胸元で留め、肩にかかり、腕の後ろへ落ちる（布の模擬で垂らす）----------
+# 裾は体まわりより布が多いので、垂れると縦のひだになる。始めの形に小さな波を入れて、ひだのきっかけにする
+NS, NR = 64, 44
+topz, botz = neckz - .045, .26
 bm = bmesh.new()
-bm.from_mesh(hood.data)
-dead = [f for f in bm.faces if f.calc_center_median().y < -0.07 and 1.53 < f.calc_center_median().z < 1.78 and abs(f.calc_center_median().x) < 0.11]
-bmesh.ops.delete(bm, geom=dead, context='FACES')
-bm.to_mesh(hood.data)
+rows = []
+for r in range(NR):
+    t = r / (NR - 1)
+    z = topz - (topz - botz) * t
+    sh = min(1, t / .14) ** .65
+    rx = .135 + .30 * sh + .3 * max(0, t - .14)
+    ry = .115 + .15 * sh + .3 * max(0, t - .14)
+    gap = math.radians(34 + 170 * min(1, t / .2) ** .8)   # 首元は前で留まり、肩の下から腕の後ろへ開く
+    row = []
+    for i in range(NS):
+        a = gap / 2 + (2 * math.pi - gap) * i / (NS - 1)
+        wv = 1 + .06 * min(1, t / .3) * math.sin(i * 2 * math.pi * 7 / (NS - 1))
+        row.append(bm.verts.new((math.sin(a) * rx * wv, -math.cos(a) * ry * wv + .035, z)))
+    rows.append(row)
+for r in range(NR - 1):
+    for i in range(NS - 1):
+        bm.faces.new((rows[r][i], rows[r][i + 1], rows[r + 1][i + 1], rows[r + 1][i]))
+me = bpy.data.meshes.new('cloak')
+bm.to_mesh(me)
 bm.free()
-solidify(hood, .025)
-tail = prim('cyl', 'hoodtail', loc=(0, .17, 1.63), rot=(-62, 0, 0), r1=.09, r2=.01, h=.26, seg=6)
-cowl = prim('cyl', 'cowl', loc=(0, .01, 1.47), r1=.25, r2=.15, h=.12, seg=12, caps=False)
-solidify(cowl, .02)
-for o, c1, c2 in [(hood, C['hood'], C['hood2']), (tail, C['hood2'], C['hood2']), (cowl, C['hood'], C['hood2'])]:
-    paint(o, lambda c, p, c1=c1, c2=c2: vary(c1 if p.index % 3 else c2, .06))
-    weight_fn(o, lambda co: {'head': 1.0} if co.z > 1.56 else ({'neck': .5, 'head': .5} if co.z > 1.5 else {'chest': .6, 'neck': .4}))
-    set_mat(o, CLOTH)
-    parts.append(o)
-# 闇の顔と目
-voidf = prim('cyl', 'void', loc=(0, -.055, 1.655), rot=(90, 0, 0), r1=.105, h=.01, seg=12)
-paint(voidf, lambda c, p: C['face'])
-rigid(voidf, 'head')
-set_mat(voidf, CLOTH)
-parts.append(voidf)
-for s in (-1, 1):
-    e = prim('ico', 'eye', loc=(s * .043, -.068, 1.66), r=.017, sub=1)
-    paint(e, lambda c, p: (1, 1, 1, 1))
-    rigid(e, 'head')
-    set_mat(e, GLOW)
-    parts.append(e)
+cl = bpy.data.objects.new('cloak', me)
+bpy.context.scene.collection.objects.link(cl)
+pin = cl.vertex_groups.new(name='pin')
+for v in me.vertices:
+    if v.co.z > topz - .03:
+        pin.add([v.index], 1.0, 'REPLACE')
+colliders = [body, gam, sk]
+for o in colliders:
+    o.modifiers.new('col', 'COLLISION')
+    o.collision.thickness_outer = .012
+    o.collision.cloth_friction = 1
+cm = cl.modifiers.new('cloth', 'CLOTH')
+s = cm.settings
+s.quality, s.mass, s.air_damping = 6, .35, 1
+s.tension_stiffness, s.compression_stiffness = 40, 4
+s.shear_stiffness, s.bending_stiffness = 15, 1
+s.vertex_group_mass = 'pin'
+cm.collision_settings.distance_min = .008
+scn = bpy.context.scene
+scn.frame_start, scn.frame_end = 1, 200
+cm.point_cache.frame_end = 200
+for f in range(1, 131):
+    scn.frame_set(f)
+G.apply_mods(cl)
+for o in colliders:
+    o.modifiers.remove(o.modifiers['col'])
+scn.frame_set(1)
+import random
+rnd = random.Random(5)
+bm = bmesh.new()
+bm.from_mesh(cl.data)
+low = min(v.co.z for v in bm.verts)
+for v in bm.verts:   # 裾のほつれ
+    if v.co.z < low + .025:
+        v.co.z += rnd.uniform(0, .04)
+bm.to_mesh(cl.data)
+bm.free()
+CHAINS = skin.cloak_chains(arm, cl, NR, NS)   # 格子のうちに（間引く前に）鎖の骨と重み
+G.decimate(cl, .42)
+G.solidify(sk, .008)
+G.setmat(cl, M['cloak'])
+log('外套')
 
-# 外套：肩から足首まで、前が割れ、裾がほつれる
-rows = [(1.47, .17, .15, .01), (1.41, .26, .19, .02), (1.30, .27, .19, .03), (1.10, .27, .2, .03),
-        (.88, .31, .25, .04), (.6, .38, .31, .05), (.32, .44, .37, .07), (.08, .49, .41, .09)]
-cloak = ring_sheet('cloak', rows, 20, lambda r: [70, 80, 66, 58, 74, 92, 110, 124][r], jag=.07)
-solidify(cloak, .016)
-paint(cloak, lambda c, p: vary(C['cloak'] if (p.index // 2) % 5 else C['cloak2'], .1))
+# ---------- 頭巾と肩掛け（一枚の布）----------
+headtop = max(v.co.z for v in body.data.vertices)
+hm = G.hood_mantle('hood', J, [body, sc, col, cl, gam], headtop + .02, neckz - .19,
+                   open_top=eye.z + .085, open_bot=J['jaw'].z - .03, open_half=56, mantle_gap=22, off_head=.038)
+G.noise_push(hm, .006, 16, 3)
+G.decimate(hm, .3)
+G.setmat(hm, M['hood'])
+log('頭巾')
 
+# ---------- 目・髪 ----------
+# 軽くする（iPhone 16e で一人二万三角形ほどまで）。形の大事なところは残る
+G.decimate(gl, .32)
+G.decimate(bo, .5)
+eyes = human.make(H, 'eyes', {'helper-l-eye', 'helper-r-eye'})
+G.setmat(eyes, G.mat('eyew', lin(0xd8d0c4), .2))
+G.delete_faces(body, lambda c: G.classify(S, c)[0] not in ('head', 'neck') or (G.classify(S, c)[0] == 'neck' and c.z < neckz - .01))
+G.decimate(body, .4)
 
-def cloak_w(co):
-    z = co.z
-    if z > 1.36:
-        return {'chest': 1.0}
-    if z > 1.18:
-        t = (1.36 - z) / .18
-        return {'chest': 1 - t * .6, 'spine': t * .6}
-    if z > .95:
-        t = (1.18 - z) / .23
-        return {'spine': .6 - t * .4, 'hips': .4 + t * .4}
-    k = min(1, (.95 - z) / .8) * .42
-    side = 'thigh.L' if co.x > 0 else 'thigh.R'
-    front = co.y < 0
-    w = {'hips': 1 - k}
-    w[side] = k * (1 if front else .6)
-    if not front:
-        w['hips'] += k * .4
-    return w
+# ---------- 重み ----------
+up = lambda v: max(0.0, min(1.0, v))
+skin.copy(wsrc, body)
+skin.copy(wsrc, gam, smooth=1)
+skin.copy(wsrc, col, allow={'neck', 'chest'}, smooth=2)
+skin.copy(wsrc, sk, allow={'hips', 'thigh.L', 'thigh.R'}, smooth=3,
+          scale=lambda co, ws: {b: (w * .65 * up((waist - .06 - co.z) / .3) if b.startswith('thigh') else w) for b, w in ws.items()})
+skin.copy(wsrc, tr)
+skin.copy(wsrc, bo)
+skin.copy(wsrc, gl)
+skin.copy(wsrc, br, allow={'forearm.L', 'forearm.R', 'hand.L', 'hand.R'}, smooth=1)
+for o in (bt, bk, pu):
+    skin.rigid(o, 'hips')
+skin.copy(wsrc, sp, allow={'chest', 'spine', 'hips', 'shoulder.L', 'shoulder.R'}, smooth=2)
+skin.copy(wsrc, sc, allow={'neck', 'chest', 'head'}, smooth=2, scale=lambda co, ws: {b: w * (.3 if b == 'head' else 1) for b, w in ws.items()})
+skin.copy(wsrc, hm, allow={'head', 'neck', 'chest', 'shoulder.L', 'shoulder.R', 'upper_arm.L', 'upper_arm.R'}, smooth=3,
+          scale=lambda co, ws: {b: w * (.6 if b.startswith('upper_arm') else 1) for b, w in ws.items()})
+# 外套の肩：腕を下ろしても上腕が布を突き抜けないよう、肩のあたりは体の重み（肩・上腕）にも従わせる
+shz = J['l-shoulder'].z
+skin.blend_copy(wsrc, cl, lambda co: up((co.z - (shz - .24)) / .12) * up((abs(co.x) - .08) / .08),
+                {'chest', 'shoulder.L', 'shoulder.R', 'upper_arm.L', 'upper_arm.R'},
+                scale=lambda ws: {b: w * (.5 if b.startswith('upper_arm') else 1) for b, w in ws.items()})
+skin.rigid(eyes, 'head')
+MESHES = [body, gam, col, sk, tr, bo, gl, br, bt, bk, pu, sp, sc, cl, hm, eyes]
+for o in MESHES:
+    skin.finish(o)
+bpy.data.objects.remove(wsrc)
+bpy.context.view_layer.update()
+arm['sockets'] = __import__('json').dumps(skin.sockets_extra(B, ROLLS))
+log('重み')
 
+bpy.context.scene['J'] = {k: list(v) for k, v in J.items()}   # 目印の位置（質感で顔を描くのに使う）
+if os.environ.get('SAVE'):   # 形の段階を保存（質感づくりの試行を速くするため）
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.environ['SAVE']))
+    log('保存', os.environ['SAVE'])
 
-weight_fn(cloak, cloak_w)
-set_mat(cloak, CLOTH)
-parts.append(cloak)
+if RENDER and os.environ.get('CLAY'):
+    import studio
+    os.makedirs(RENDER, exist_ok=True)
+    fs = [studio.shoot(os.path.join(RENDER, f'geo_{a:03d}.png'), a, dist=4.4, h=1.25, tgt=1.0) for a in (0, 40, 90, 180, 270)]
+    fs.append(studio.shoot(os.path.join(RENDER, 'geo_face.png'), 20, dist=1.5, h=1.62, tgt=1.6, lens=60))
+    studio.sheet(fs, 3, os.path.join(RENDER, 'geo.png'))
+    log('絵（形）')
 
-# 肩当て
-for s in (-1, 1):
-    pa = prim('sphere', 'pauldron', loc=(s * .2, .01, 1.43), rot=(0, s * 28, 0), scale=(1, 1.05, .8), r=.115, seg=8, ring=5)
-    paint(pa, lambda c, p: vary(C['pauldron'], .08))
-    rigid(pa, 'upper_arm.' + ('L' if s > 0 else 'R'))
-    set_mat(pa, CLOTH)
-    parts.append(pa)
-# 襟巻きと、垂れ
-sc = prim('torus', 'scarf', loc=(0, -.01, 1.49), scale=(1, 1.08, 1), R=.125, r=.05, seg=12, seg2=5)
-paint(sc, lambda c, p: vary(C['scarf'], .08))
-weight_fn(sc, lambda co: {'chest': .6, 'neck': .4})
-set_mat(sc, CLOTH)
-parts.append(sc)
-st = prim('box', 'scarftail', loc=(-.07, -.16, 1.3), rot=(8, 0, 8), scale=(.11, .03, .34))
-paint(st, lambda c, p: vary(C['scarf2'], .08))
-rigid(st, 'chest')
-set_mat(st, CLOTH)
-parts.append(st)
-# 帯、留め金、小袋、斜めの革紐
-bt = prim('torus', 'belt', loc=(0, 0, .98), scale=(1, .8, 1), R=.19, r=.03, seg=14, seg2=4)
-paint(bt, lambda c, p: C['belt'])
-rigid(bt, 'hips')
-bk = prim('box', 'buckle', loc=(0, -.17, .98), scale=(.08, .03, .07))
-paint(bk, lambda c, p: C['buckle'])
-rigid(bk, 'hips')
-pu = prim('box', 'pouch', loc=(-.17, -.1, .9), rot=(0, 0, -30), scale=(.1, .07, .12))
-paint(pu, lambda c, p: C['pouch'])
-rigid(pu, 'hips')
-sp = prim('torus', 'strap', loc=(0, 0, 1.27), rot=(0, 32, 0), scale=(1, .72, 1), R=.21, r=.016, seg=14, seg2=4)
-paint(sp, lambda c, p: C['belt'])
-weight_fn(sp, lambda co: {'chest': 1.0} if co.z > 1.25 else {'spine': 1.0})
-for o in (bt, bk, pu, sp):
-    set_mat(o, CLOTH)
-    parts.append(o)
+tot = 0
+for o in MESHES:
+    n = sum(len(p.vertices) - 2 for p in o.data.polygons)
+    tot += n
+    print('TRIS', o.name, n)
+print('TRIS total', tot)
+if STAGE == 'geo':
+    sys.exit(0)
 
-join(parts, body)
-bind(body, arm)
-body.name = 'hero'
-
-# ---------- 動き ----------
-REST = {'upper_arm.R': (-14, 0, 0), 'forearm.R': (-48, 0, 0), 'hand.R': (34, 0, 0),
-        'upper_arm.L': (-6, 0, 0), 'forearm.L': (-22, 0, 0), 'spine': (3, 0, 0), 'chest': (2, 0, 0), 'head': (-4, 0, 0),
-        'thigh.L': (-2, 0, 0), 'thigh.R': (2, 0, 0), 'shin.L': (4, 0, 0), 'shin.R': (4, 0, 0)}
-
-
-ARMB = ('upper_arm', 'forearm', 'hand')
-
-
-def X(*ps):
-    # 腕と手は「置き換え」、胴や脚は「足し算」：攻撃の腕の形を、立ち姿の腕の曲げに左右されないようにする
-    out = {}
-    for p in ps:
-        for k, v in p.items():
-            if k.startswith(ARMB) and k in out and p is not ps[0]:
-                out[k] = v
-            else:
-                o = out.get(k, (0, 0, 0))
-                out[k] = (o[0] + v[0], o[1] + v[1], o[2] + v[2])
-    return out
-
-
-def P(**k):
-    return X(REST, {n.replace('_L', '.L').replace('_R', '.R'): v for n, v in k.items()})
-
-
-
-
-clips = {}
-# 立つ：息をする
-clips['idle'] = [(0, P()), (1, P(chest=(3, 0, 0), loc=(0, 0, -.012))), (2, P())]
-# 歩く・走る
-def gait(a, lean, armk, bob, kneek, name):
-    S = lambda s: {
-        'thigh.L': (-a * s, 0, 0), 'thigh.R': (a * s, 0, 0), 'shin.L': (6 if s > 0 else 20, 0, 0), 'shin.R': (20 if s > 0 else 6, 0, 0),
-        'foot.L': (-10 * s, 0, 0), 'foot.R': (10 * s, 0, 0), 'upper_arm.R': (-armk * s, 0, 0), 'upper_arm.L': (armk * s, 0, 0),
-        'spine': (lean, 0, -4 * s), 'chest': (0, 0, 6 * s), 'loc': (0, 0, -bob)}
-    M = lambda up: {'thigh.L': (-a * .3 if up else 0, 0, 0), 'thigh.R': (0 if up else -a * .3, 0, 0),
-                    'shin.L': (kneek if up else 6, 0, 0), 'shin.R': (6 if up else kneek, 0, 0), 'spine': (lean, 0, 0), 'loc': (0, 0, bob * .6)}
-    T = 1.0 if name == 'walk' else 0.72
-    clips[name] = [(0, X(P(), S(1))), (T * .25, X(P(), M(False))), (T * .5, X(P(), S(-1))), (T * .75, X(P(), M(True))), (T, X(P(), S(1)))]
-
-
-gait(28, 4, 18, .02, 40, 'walk')
-gait(42, 14, 34, .045, 75, 'run')
-
-# 攻撃：0〜0.3 構え、0.3〜0.45 振る、0.45〜1 戻る（ゲームの技の長さに合わせて引き伸ばす）
-def atk(name, wind, mid, strike, crouch=0.0):
-    clips[name] = [(0, P()), (.3, X(P(), wind)), (.37, X(P(), mid)), (.45, X(P(), strike)), (.62, X(P(), strike, {'loc': (0, 0, crouch * .5)})), (1, P())]
+# ---------- 質感：UV を開き、一枚の絵にまとめ、焼いて、描く ----------
+import numpy as np
+import texture as X, hero_paint
+TEX = int(os.environ.get('TEX', 2048))
+DENS = {'body': 2.2, 'eyes': 6.0}                      # 顔と目は細かく描く
+HOW = {'body': 'keep', 'eyes': 'keep', 'cloak': 'MINIMUM_STRETCH', 'hood': 'MINIMUM_STRETCH'}
+for o in MESHES:
+    X.unwrap(o, HOW.get(o.name, 'smart'))
+    X.set_density(o, DENS.get(o.name, 1.0))
+    for p in o.data.polygons:
+        p.use_smooth = True
+hero = X.join(MESHES, 'hero')
+X.pack(hero)
+log('UV')
+R = X.bake_maps(hero, TEX)
+R['cov'] = R['M'] >= 0
+names = [s.material.name for s in hero.material_slots]
+col_, hgt, rough, metal = hero_paint.paint(R, names, {k: list(v) for k, v in J.items()})
+log('描く')
+import tempfile
+TD = os.environ.get('TEXDIR') or tempfile.mkdtemp(prefix='hero_tex_')   # 絵は GLB に埋め込むので、ここは作業用
+os.makedirs(TD, exist_ok=True)
 
 
-# 横薙ぎ（左から右へ＝ゲームの dir 1）
-atk('slash1', {'upper_arm.R': (-70, 0, 75), 'forearm.R': (-25, 0, 0), 'hand.R': (75, 0, 0), 'chest': (0, 0, 28), 'spine': (0, 0, 10), 'loc': (0, 0, -.03)},
-    {'upper_arm.R': (-82, 0, 20), 'forearm.R': (5, 0, 0), 'hand.R': (80, 0, 0), 'chest': (4, 0, 0)},
-    {'upper_arm.R': (-75, 0, -40), 'forearm.R': (10, 0, 0), 'hand.R': (75, 0, 0), 'chest': (6, 0, -20), 'spine': (0, 0, -8), 'loc': (0, 0, -.05)}, -.04)
-# 横薙ぎ（右から左へ＝dir -1）
-atk('slash2', {'upper_arm.R': (-70, 0, -45), 'forearm.R': (10, 0, 0), 'hand.R': (75, 0, 0), 'chest': (0, 0, -30), 'spine': (0, 0, -10), 'loc': (0, 0, -.03)},
-    {'upper_arm.R': (-84, 0, -20), 'forearm.R': (5, 0, 0), 'hand.R': (80, 0, 0), 'chest': (4, 0, 0)},
-    {'upper_arm.R': (-72, 0, 70), 'forearm.R': (-15, 0, 0), 'hand.R': (70, 0, 0), 'chest': (6, 0, 28), 'spine': (0, 0, 10), 'loc': (0, 0, -.05)}, -.04)
-# 振り下ろし
-atk('overhead', {'upper_arm.R': (-165, 0, 8), 'forearm.R': (-40, 0, 0), 'hand.R': (60, 0, 0), 'upper_arm.L': (-150, 0, -8), 'forearm.L': (-50, 0, 0), 'chest': (-12, 0, 0), 'spine': (-6, 0, 0), 'loc': (0, 0, .01)},
-    {'upper_arm.R': (-110, 0, 4), 'forearm.R': (-5, 0, 0), 'hand.R': (70, 0, 0), 'upper_arm.L': (-90, 0, -10), 'chest': (8, 0, 0)},
-    {'upper_arm.R': (-55, 0, 0), 'forearm.R': (-5, 0, 0), 'hand.R': (40, 0, 0), 'upper_arm.L': (-30, 0, 0), 'chest': (24, 0, 0), 'spine': (12, 0, 0), 'thigh.L': (-22, 0, 0), 'shin.L': (25, 0, 0), 'thigh.R': (12, 0, 0), 'shin.R': (30, 0, 0), 'loc': (0, 0, -.1)}, -.1)
-# 突き
-atk('thrust', {'upper_arm.R': (25, 0, -10), 'forearm.R': (-105, 0, 0), 'hand.R': (85, 0, 0), 'upper_arm.L': (-40, 0, 0), 'chest': (0, 0, -24), 'spine': (-4, 0, 0), 'loc': (0, .04, -.02)},
-    {'upper_arm.R': (-60, 0, 0), 'forearm.R': (-40, 0, 0), 'hand.R': (85, 0, 0), 'chest': (4, 0, 0)},
-    {'upper_arm.R': (-88, 0, -6), 'forearm.R': (0, 0, 0), 'hand.R': (66, 0, 0), 'upper_arm.L': (20, 0, 0), 'chest': (10, 0, 6), 'spine': (10, 0, 0),
-     'thigh.L': (-32, 0, 0), 'shin.L': (28, 0, 0), 'thigh.R': (18, 0, 0), 'shin.R': (10, 0, 0), 'loc': (0, -.08, -.08)}, -.08)
-# 双短剣の交差
-atk('cross', {'upper_arm.R': (-95, 0, 55), 'forearm.R': (-35, 0, 0), 'hand.R': (75, 0, 0), 'upper_arm.L': (-95, 0, -55), 'forearm.L': (-35, 0, 0), 'hand.L': (75, 0, 0), 'chest': (-6, 0, 0)},
-    {'upper_arm.R': (-85, 0, 0), 'hand.R': (75, 0, 0), 'upper_arm.L': (-85, 0, 0), 'hand.L': (75, 0, 0), 'chest': (6, 0, 0)},
-    {'upper_arm.R': (-60, 0, -70), 'forearm.R': (10, 0, 0), 'hand.R': (70, 0, 0), 'upper_arm.L': (-60, 0, 70), 'forearm.L': (10, 0, 0), 'hand.L': (70, 0, 0), 'chest': (14, 0, 0), 'loc': (0, 0, -.06)}, -.05)
-# 回転斬り（体の回転はゲームが行う）
-atk('spin', {'upper_arm.R': (-80, 0, -95), 'forearm.R': (10, 0, 0), 'hand.R': (75, 0, 0), 'upper_arm.L': (-40, 0, 40), 'chest': (0, 0, -40), 'loc': (0, 0, -.06)},
-    {'upper_arm.R': (-85, 0, -80), 'forearm.R': (15, 0, 0), 'hand.R': (75, 0, 0), 'upper_arm.L': (-50, 0, 50), 'chest': (6, 0, -10), 'loc': (0, 0, -.08)},
-    {'upper_arm.R': (-85, 0, -75), 'forearm.R': (15, 0, 0), 'hand.R': (75, 0, 0), 'upper_arm.L': (-50, 0, 50), 'chest': (6, 0, -10), 'loc': (0, 0, -.08)}, -.08)
-# 駆け抜け（双短剣の強攻撃）
-atk('dash', {'upper_arm.R': (30, 0, -10), 'forearm.R': (-30, 0, 0), 'hand.R': (60, 0, 0), 'upper_arm.L': (30, 0, 10), 'forearm.L': (-30, 0, 0), 'hand.L': (60, 0, 0), 'spine': (25, 0, 0), 'chest': (10, 0, 0), 'loc': (0, 0, -.1)},
-    {'upper_arm.R': (45, 0, -15), 'hand.R': (60, 0, 0), 'upper_arm.L': (45, 0, 15), 'hand.L': (60, 0, 0), 'spine': (35, 0, 0), 'chest': (10, 0, 0), 'thigh.L': (-40, 0, 0), 'thigh.R': (30, 0, 0), 'shin.R': (40, 0, 0), 'loc': (0, 0, -.12)},
-    {'upper_arm.R': (45, 0, -15), 'hand.R': (60, 0, 0), 'upper_arm.L': (45, 0, 15), 'hand.L': (60, 0, 0), 'spine': (35, 0, 0), 'chest': (10, 0, 0), 'thigh.L': (30, 0, 0), 'thigh.R': (-40, 0, 0), 'shin.L': (40, 0, 0), 'loc': (0, 0, -.12)}, -.1)
-# 左手の横薙ぎ（双短剣の 2・4 撃目）
-clips['slashL1'] = [(t, mirror_pose(p)) for t, p in clips['slash1']]
-clips['slashL2'] = [(t, mirror_pose(p)) for t, p in clips['slash2']]
-# 転がる（前転の回転はゲームが行う。ここでは体を丸める）
-tuck = {'spine': (40, 0, 0), 'chest': (30, 0, 0), 'head': (30, 0, 0), 'neck': (10, 0, 0), 'thigh.L': (-100, 0, 0), 'thigh.R': (-95, 0, 0), 'shin.L': (125, 0, 0), 'shin.R': (125, 0, 0),
-        'upper_arm.R': (-40, 0, 20), 'forearm.R': (-80, 0, 0), 'upper_arm.L': (-40, 0, -20), 'forearm.L': (-90, 0, 0)}
-clips['roll'] = [(0, X(P(), {'spine': (20, 0, 0), 'thigh.L': (-30, 0, 0), 'shin.L': (40, 0, 0), 'loc': (0, 0, -.1)})), (.18, tuck), (.75, tuck), (1, P())]
-# 盾を構える（左腕だけ使う）
-clips['guard'] = [(0, P(upper_arm_L=(-62, 0, -38), forearm_L=(-78, 0, 0), hand_L=(0, 0, 0), chest=(4, 0, -6))), (1, P(upper_arm_L=(-62, 0, -38), forearm_L=(-78, 0, 0), chest=(4, 0, -6)))]
-# よろける
-clips['stag'] = [(0, P()), (.22, P(spine=(-14, 0, 0), chest=(-14, 0, 6), head=(-24, 0, 0), upper_arm_R=(10, -30, 0), upper_arm_L=(5, 25, 0), loc=(0, .05, -.03))), (1, P())]
-# 瓶を飲む（左手を口へ）
-drink = P(upper_arm_L=(-55, 0, -85), forearm_L=(-128, 0, 0), hand_L=(-20, 0, 0), head=(-22, 0, 0), chest=(-6, 0, 0))
-clips['heal'] = [(0, P()), (.3, drink), (.7, X(drink, {'head': (-6, 0, 0)})), (1, P())]
-# とどめ（深く突き、引き抜く）
-deep = {'upper_arm.R': (-82, 0, 8), 'forearm.R': (0, 0, 0), 'hand.R': (88, 0, 0), 'upper_arm.L': (-50, 0, -10), 'forearm.L': (-40, 0, 0), 'chest': (16, 0, 14), 'spine': (14, 0, 0),
-        'thigh.L': (-38, 0, 0), 'shin.L': (32, 0, 0), 'thigh.R': (22, 0, 0), 'shin.R': (14, 0, 0), 'loc': (0, -.1, -.12)}
-clips['crit'] = [(0, P()), (.33, X(P(), {'upper_arm.R': (30, 0, -10), 'forearm.R': (-110, 0, 0), 'hand.R': (85, 0, 0), 'chest': (-4, 0, -28), 'loc': (0, .05, -.04)})),
-                 (.45, deep), (.75, deep), (1, P())]
-# 倒れる（膝から崩れ、前へ）
-clips['death'] = [(0, P()), (.25, P(thigh_L=(-30, 0, 0), thigh_R=(-25, 0, 0), shin_L=(70, 0, 0), shin_R=(65, 0, 0), spine=(20, 0, 0), head=(20, 0, 0), loc=(0, 0, -.3))),
-                  (.6, P(thigh_L=(-70, 0, 0), thigh_R=(-65, 0, 0), shin_L=(140, 0, 0), shin_R=(140, 0, 0), spine=(45, 0, 0), chest=(25, 0, 0), head=(30, 0, 0),
-                         upper_arm_R=(-20, 0, 0), forearm_R=(-10, 0, 0), upper_arm_L=(-10, 0, 0), forearm_L=(-5, 0, 0), loc=(0, 0, -.5))),
-                  (1, P(thigh_L=(-75, 0, 0), thigh_R=(-70, 0, 0), shin_L=(150, 0, 0), shin_R=(150, 0, 0), spine=(70, 0, 0), chest=(30, 0, 0), head=(20, 0, 0),
-                        upper_arm_R=(-60, 0, 0), forearm_R=(-10, 0, 0), upper_arm_L=(-50, 0, 0), forearm_L=(-10, 0, 0), loc=(0, -.25, -.62)))]
+def down(a, k):
+    if k == 1:
+        return a
+    h, w = a.shape[:2]
+    return a.reshape(h // k, k, w // k, k, *a.shape[2:]).mean((1, 3))
 
-for name, keys in clips.items():
-    clip(arm, name, keys)
-arm.animation_data.action = bpy.data.actions['idle']
+
+texel = 1.7e-3 * 2048 / TEX
+f_alb = X.save(col_, os.path.join(TD, 'albedo.png'))
+f_nrm = X.save(down(X.height_to_normal(hgt, texel), 2), os.path.join(TD, 'normal.png'), srgb_=False)
+f_orm = X.save(down(np.stack([np.ones_like(rough), rough, metal], -1), 4), os.path.join(TD, 'orm.png'), srgb_=False)
+# 一つの素材にまとめる（glTF の標準の形：色・法線・粗さと金属）
+for i in range(len(hero.material_slots) - 1, 0, -1):
+    hero.active_material_index = i
+    bpy.context.view_layer.objects.active = hero
+    bpy.ops.object.material_slot_remove()
+for p in hero.data.polygons:
+    p.material_index = 0
+m = bpy.data.materials.new('hero')
+m.use_nodes = True
+nt = m.node_tree
+bs = nt.nodes['Principled BSDF']
+
+
+def timg(path, cs):
+    im = bpy.data.images.load(path)
+    im.colorspace_settings.name = cs
+    t = nt.nodes.new('ShaderNodeTexImage')
+    t.image = im
+    return t
+
+
+ta = timg(f_alb, 'sRGB')
+nt.links.new(ta.outputs['Color'], bs.inputs['Base Color'])
+to = timg(f_orm, 'Non-Color')
+spc = nt.nodes.new('ShaderNodeSeparateColor')
+nt.links.new(to.outputs['Color'], spc.inputs[0])
+nt.links.new(spc.outputs[1], bs.inputs['Roughness'])
+nt.links.new(spc.outputs[2], bs.inputs['Metallic'])
+tn = timg(f_nrm, 'Non-Color')
+nm = nt.nodes.new('ShaderNodeNormalMap')
+nt.links.new(tn.outputs['Color'], nm.inputs['Color'])
+nt.links.new(nm.outputs['Normal'], bs.inputs['Normal'])
+m.use_backface_culling = False
+hero.material_slots[0].material = m
+log('素材')
+
+# ---------- 骨に結び、動きを作る ----------
+import pose as PZ, hero_anim
+skin.bind([hero], arm)
+scn.render.fps = 30
+SOL = PZ.Solver(arm)
+acts = hero_anim.build(arm, SOL)
+arm.animation_data.action = acts['idle']
+log('動き', len(acts))
 
 # ---------- 書き出し ----------
 bpy.ops.object.select_all(action='DESELECT')
 arm.select_set(True)
-body.select_set(True)
+hero.select_set(True)
 os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
-bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_animations=True, export_animation_mode='ACTIONS',
-                          export_force_sampling=True, export_frame_step=2, export_optimize_animation_size=True, export_skins=True,
-                          export_vertex_color='ACTIVE', export_yup=True, export_apply=False, export_def_bones=False, export_texcoords=False,
-                          export_reset_pose_bones=True)
-tris = sum(len(p.vertices) - 2 for p in body.data.polygons)
-print('EXPORTED', OUT, 'tris', tris, 'verts', len(body.data.vertices), 'bones', len(arm.data.bones), 'clips', len(clips))
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format='GLB', use_selection=True, export_animations=True,
+                          export_animation_mode='ACTIONS', export_force_sampling=True, export_frame_step=2,
+                          export_optimize_animation_size=True, export_skins=True, export_yup=True, export_apply=False,
+                          export_def_bones=False, export_texcoords=True, export_normals=True, export_vertex_color='NONE',
+                          export_reset_pose_bones=True, export_image_format='WEBP', export_image_quality=82, export_extras=True,
+                          export_tangents=False, export_materials='EXPORT')
+log('書き出し', OUT, os.path.getsize(OUT) // 1024, 'KB')
 
-# ---------- 絵（確かめ用） ----------
 if RENDER:
-    import render_util
-    if os.environ.get('PROBE'):
-        exec(open(os.environ['PROBE']).read())
-        sys.exit(0)
-    render_util.turntable_and_poses(arm, body, RENDER, 'hero', poses=[('idle', 0), ('slash1', .37), ('slash1', .45), ('overhead', .3), ('overhead', .45), ('thrust', .45), ('roll', .4), ('heal', .5), ('guard', .5)])
+    import studio
+    os.makedirs(RENDER, exist_ok=True)
+    fs = []
+    for nm_, u, ang in (('idle', 0, 20), ('idle', 0, 160), ('walk', .25, 40), ('slash1', .39, 30), ('overhead', .3, 30), ('heal', .5, 20)):
+        a = acts[nm_]
+        arm.animation_data.action = a
+        scn.frame_set(int(round(u * a.frame_range[1])))
+        fs.append(studio.shoot(os.path.join(RENDER, f'fin_{nm_}_{ang}.png'), ang, dist=4.4, h=1.25, tgt=.95))
+    arm.animation_data.action = acts['idle']
+    scn.frame_set(0)
+    fs.append(studio.shoot(os.path.join(RENDER, 'fin_face.png'), 15, dist=1.0, h=1.66, tgt=1.64, lens=70))
+    studio.sheet(fs, 4, os.path.join(RENDER, 'final.png'))
+    log('絵')
