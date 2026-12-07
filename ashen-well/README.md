@@ -24,7 +24,7 @@
 ## 敵の技
 | 敵 | 技 |
 |---|---|
-| 亡者 | 斬りつけ・2連撃（2撃目は振り下ろし）・離れた所から踏み込んで突く |
+| 亡者 | 背を丸めてのろのろ歩く。斬りつけ・2連撃（2撃目は振り下ろし）・離れた所から踏み込んで突く（どれも溜めが長い） |
 | 屍犬 | 飛びかかり・近くでの素早い噛みつき |
 | 怨霊 | 魂弾・3連射・ゆっくり追ってくる大きな魂弾・近づくと離れた所へ消えて現れる |
 | 墓守騎士 | 斬りつけ・3連撃・振りかぶったまま溜める一撃・盾ごとの体当たり |
@@ -121,7 +121,16 @@
   - 面を 3〜4 割に減らし（凹凸は法線の絵が受け持つ）、絵を 512 画素（粗さ・金属は 256 画素）にし、色の彩度と明るさを落として灰に煤けた世界に沈める。錆・擦り傷・刃こぼれの模様は写真のまま。
   - 鍔の高さ・刃の向き・刃の平たい面の向きを、ゲームの握りの決まり（鍔は握りの中心から 0.1m 上）に合わせて置き直す。灯の硝子は透かし、中に灯の芯（混ぜた火の色に変わる）を吊るす。
   - 槍と大剣は、ちょうどよい素材がないので手続きで作った形のまま。`gear.glb` が読めないときも、手続きの形で遊べる。
-- `.glb` を置けない公開先では、同じ中身を base64 で包んだ `models/hero.glb.json`・`models/gear.glb.json` を読む。
+- **亡者も、骨と動きと質感の入った形**（`models/hollow.glb`、約2万3千三角形・骨は主人公と同じ組み方・動き9種・約2.5MB）。
+  - 体は主人公と同じ MakeHuman の素体から、老いた・筋肉も脂肪も最も少ない・背の低い男の体つきを混ぜ、さらに手足を骨へ向けて細らせる（関節のこぶは残す）。
+  - アンデッドらしさ：肋骨が一本ずつ浮き（胴の内側から外へ光線を当てて、皮膚のすぐ外に細い骨を這わせる）、腹は肋骨の下で異常にえぐれ（胸より 6〜9cm 奥）、頬・こめかみ・鎖骨のくぼみをえぐる。唇は無く歯がむき出しで、眼は抜け落ちた穴の奥に残り火が灯る。
+  - 破れた胴着（前は斜めの帯だけが残る）・ぼろ布の腰巻き・縄の帯・包帯・足の布。右手に錆びた山刀、腰の縄に割れた古い角灯（硝子の無い枠だけ）を提げる。
+  - **動きは緩慢に**：主人公と同じ素材の動きを亡者の骨へ写し、背を丸め（腰 6°・背骨 13°・胸 14°）、腰を落として膝を緩め、首を突き出して頭をかしげる。腕は重さで肩の真下へ垂れ（左手はだらりと下がったまま）、立つ動きは 1.6 倍、倒れる動きは 1.45 倍に引き伸ばす。
+  - 歩く速さは毎秒 2.7m → 1.3m（足の運びは歩いた距離に合わせるので、床で滑らない）。技の溜めを 3〜4 割長く（斬りつけ 0.6→0.85 秒、2 連撃 0.55→0.75 秒・2 撃目 0.42→0.6 秒、突き 0.7→0.9 秒）、戻りも少し長くした。動きの継ぎ目も長め（0.25 秒）に溶かす。
+  - 倒されると、崩れ落ちる動きを最後まで見せてから沈む。弾かれた・掴まれたときは膝をついてうなだれる。
+  - 山刀＝Machete、角灯＝Lantern 01（どちらも Poly Haven、CC0）。写真の絵のまま、彩度と明るさを落とす。
+  - 作り方：`python tools/blender/hollow.py models/hollow.glb [確かめ用の絵の出力先]`（約4分。`hollow_paint.py` が質感、`hollow_anim.py` が動き）。
+- `.glb` を置けない公開先では、同じ中身を base64 で包んだ `models/hero.glb.json`・`models/gear.glb.json`・`models/hollow.glb.json` を読む。
 - `models/hero.glb` が読めないとき（ファイルを直接開いたときなど）は、以前の手続きで作った形で遊べる。
 
 作り方：`tools/blender/` に、Blender 5 の bpy（Python）で、形・服・骨・重み・質感・動きを組み立てて書き出す仕組みがある（約4分）。
@@ -148,10 +157,11 @@ python tools/blender/hero.py models/hero.glb [確かめ用の絵の出力先]
 | `ual_extract.py` | 動きの素材（glTF）から、骨ごとの位置と向きを毎秒 30 コマで書き出す（`data/ual.npz`） |
 | `ual.py` | 素材の動きを主人公の骨へ移す（リターゲット） |
 | `fetch_gear.py`, `gear.py` | 武器と灯の 3D モデル（Poly Haven）を取ってきて、軽くしてまとめる |
+| `hollow.py`, `hollow_paint.py`, `hollow_anim.py` | 亡者の形・質感・動き |
 | `studio.py` | 確かめ用の撮影台 |
 | `hero_v1.py`, `rig.py`, `render_util.py` | 以前の（角ばった）主人公 |
 
-素体と体つきの差分は MakeHuman（CC0 1.0）。動きは Quaternius「Universal Animation Library」Standard（CC0 1.0）。武器と灯は Poly Haven（CC0）：antique_estoc・ornate_medieval_dagger・wooden_lantern_01。布・革・錆・汚れの写真は Poly Haven（CC0）：hessian_230・hessian_380・poly_wool_herringbone・knitted_fleece・denim_fabric_05・brown_leather・fabric_leather_02・rust_coarse_01・brushed_concrete_2・blue_plaster_weathered。
+素体と体つきの差分は MakeHuman（CC0 1.0）。動きは Quaternius「Universal Animation Library」Standard（CC0 1.0）。武器と灯は Poly Haven（CC0）：antique_estoc・ornate_medieval_dagger・wooden_lantern_01・machete・Lantern_01。布・革・錆・汚れの写真は Poly Haven（CC0）：hessian_230・hessian_380・poly_wool_herringbone・knitted_fleece・denim_fabric_05・brown_leather・fabric_leather_02・rust_coarse_01・brushed_concrete_2・blue_plaster_weathered。
 
 ## 探索の設計（ネタばらしを含む）
 報酬で釣るのではなく、「見えるのに届かない」「何かがいる」「何があったのか」で歩かせる。ゲーム内では説明しない。

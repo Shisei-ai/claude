@@ -41,6 +41,28 @@ J = H['J']
 S = G.skeleton(J)
 log('素体', 'height', round(float(H['V'][:, 2].max()), 3))
 
+
+def thin_limbs():
+    """手足と首を骨の線へ寄せて細くする（皮と骨だけ）。関節のまわりは細くしない＝肘・膝がこぶのように浮く。
+    素体の全部の頂点（服の元になる tights も）を動かすので、服も細い手足に沿う"""
+    K = {'uarm': .34, 'farm': .32, 'thigh': .3, 'shin': .28, 'neck': .22, 'hand': .12}
+    V = H['V']
+    for i in range(len(V)):
+        p = Vector(V[i])
+        k, t = G.classify(S, p)
+        base = k.split('.')[0]
+        if base not in K:
+            continue
+        a, b = S[k]
+        q = a.lerp(b, t)
+        mid = 1.0 if base in ('hand', 'neck') else sstep(0, .2, t) * sstep(1, .8, t)
+        f = K[base] * (.25 + .75 * mid)
+        V[i] = tuple(q + (p - q) * (1 - f))
+
+
+thin_limbs()
+log('手足を細く')
+
 C = {'skin': 0x6e655b, 'rag': 0x4b4338, 'cowl': 0x37332d, 'rope': 0x5b4b36, 'band': 0x857a66, 'wrap': 0x4f463a,
      'wood': 0x3a2c20, 'iron': 0x55504a, 'blade': 0x6b5a48}
 M = {k: G.mat(k, lin(v), .9) for k, v in C.items()}
@@ -93,7 +115,7 @@ def f_eye(p, n):
         c = E[s] + Vector((0, .004, .002))
         d = ((p.x - c.x) / 1.15) ** 2 + ((p.z - c.z) / .9) ** 2
         if p.y < c.y + .02:
-            k = max(k, .006 * sstep(.03 ** 2, .012 ** 2, d))
+            k = max(k, .007 * sstep(.032 ** 2, .012 ** 2, d))
     return k
 
 
@@ -101,9 +123,9 @@ def f_eye(p, n):
 def f_cheek(p, n):
     if p.y > eye.y + .03 or abs(p.x) < .025:
         return 0
-    zc = eye.z - .055
-    d = math.hypot((abs(p.x) - .047) / 1.0, (p.z - zc) / 1.5)
-    return .0045 * sstep(.045, .01, d)
+    zc = eye.z - .062
+    d = math.hypot((abs(p.x) - .046) / 1.0, (p.z - zc) / 1.4)
+    return .013 * sstep(.04, .008, d)          # 頬骨の下が深くえぐれる（頬骨・顎の骨が浮く）
 
 
 # こめかみ：くぼむ
@@ -111,7 +133,7 @@ def f_temple(p, n):
     if abs(p.x) < .05:
         return 0
     d = math.hypot(abs(p.x) - .068, (p.z - (eye.z + .02)) / 1.2, (p.y - (eye.y + .03)) / 1.2)
-    return .004 * sstep(.025, .005, d)
+    return .008 * sstep(.028, .005, d)
 
 
 # 腹：肋骨の籠の下で大きくへこむ（籠が張り出して見える）
@@ -119,8 +141,8 @@ def f_belly(p, n):
     if p.y > yc - .02 or not (waist - .05 < p.z < chestz + .02):
         return 0
     rib_bot = chestz - .07 - .05 * up(abs(p.x) / .12)            # 籠の下の縁（脇へ行くほど下がる）
-    k = sstep(rib_bot, rib_bot - .045, p.z) * sstep(waist - .05, waist + .03, p.z) * sstep(.16, .04, abs(p.x))
-    return .016 * k
+    k = sstep(rib_bot, rib_bot - .025, p.z) * sstep(waist - .07, waist + .0, p.z) * sstep(.18, .07, abs(p.x))
+    return .065 * k                              # 異常なほど深く：背骨に張りつくほど
 
 
 # 肋骨：胸の横から前へ、斜めに下る畝。間をへこませる（細かい畝は質感の法線の絵が足す）
@@ -133,7 +155,7 @@ def f_ribs(p, n):
     u = p.z + .05 * (1 - abs(a) / math.pi) - .03 * abs(a) / math.pi      # 前へ行くほど下がる
     w = .5 - .5 * math.cos(u / .034 * math.tau)
     zone = sstep(chestz + .09, chestz + .04, p.z) * sstep(chestz - .16, chestz - .1, p.z) * sstep(.25, .5, abs(a))
-    return .0035 * w * zone
+    return .009 * w * zone
 
 
 # 鎖骨の下・肩の付け根：くぼむ（骨ばった肩）
@@ -141,25 +163,38 @@ def f_clav(p, n):
     k = 0
     for s in ('l', 'r'):
         c = J[f'{s}-clavicle'] * .45 + J[f'{s}-shoulder'] * .55 + Vector((0, -.04, -.035))
-        k = max(k, .006 * sstep(.04, .01, (p - c).length))
+        k = max(k, .011 * sstep(.045, .01, (p - c).length))
     return k
 
 
-for f in (f_eye, f_cheek, f_temple, f_belly, f_ribs, f_clav):
+# 首：のどの両脇の筋だけが残り、そのあいだと鎖骨の上がくぼむ
+def f_neck(p, n):
+    if not (neckz - .08 < p.z < neckz + .06) or p.y > J['neck'].y:
+        return 0
+    return .006 * sstep(.02, .0, abs(abs(p.x) - .028)) * sstep(neckz + .06, neckz + .02, p.z)
+
+
+for f in (f_eye, f_cheek, f_temple, f_belly, f_ribs, f_clav, f_neck):
     carve(f)
 G.smooth(body, 1, .25)
 G.setmat(body, M['skin'])
 log('体を彫る')
 
+# 口：唇が干からびて縮み、歯がむき出し
+teeth = human.make(H, 'teeth', {'helper-upper-teeth', 'helper-lower-teeth'})
+MZ = sum(v.co.z for v in teeth.data.vertices) / len(teeth.data.vertices)      # 唇の高さ（素体の「口」の目印は鼻の下にずれている）
+J['lips'] = Vector((0, J['mouth'].y, MZ))
+G.delete_faces(body, lambda c: (c.x / .021) ** 2 + ((c.z - MZ) / .0085) ** 2 < 1 and c.y < J['mouth'].y - .04)
+G.setmat(teeth, G.mat('teeth', lin(0x8a7a5a), .6))
 # 目：まぶたごと無い。眼窩は黒い穴（奥に器の形の内張り）で、その奥に残り火の粒
-G.delete_faces(body, lambda c: any(((c.x - E[s].x) / .0165) ** 2 + ((c.z - E[s].z - .001) / .0105) ** 2 < 1 and c.y < E[s].y + .006 for s in ('l', 'r')))
+G.delete_faces(body, lambda c: any(((c.x - E[s].x) / .018) ** 2 + ((c.z - E[s].z - .001) / .012) ** 2 < 1 and c.y < E[s].y + .006 for s in ('l', 'r')))
 eyes = None
 for s in ('l', 'r'):
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=1)
-    c0 = E[s] + Vector((0, .012, .001))
+    c0 = E[s] + Vector((0, .014, .001))
     for v in bm.verts:
-        v.co = c0 + Vector((v.co.x * .022, v.co.y * .026, v.co.z * .0145))
+        v.co = c0 + Vector((v.co.x * .025, v.co.y * .028, v.co.z * .017))
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < E[s].y - .004], context='VERTS')
     me = bpy.data.meshes.new('socket' + s)
     bm.to_mesh(me)
@@ -181,6 +216,37 @@ for s in ('l', 'r'):
     o.data.transform(Matrix.Translation(E[s] + Vector((0, .006, 0))))
     G.setmat(o, EMB)
     embers.append(o)
+
+# ---------- 肋骨：胸の皮の下に浮き出た骨。体の面に沿って、脇から前へ斜めに下る骨を左右 7 本ずつ ----------
+_tor = body.copy()
+_tor.data = body.data.copy()
+bpy.context.scene.collection.objects.link(_tor)
+G.delete_faces(_tor, lambda c: G.classify(S, c)[0] not in ('chest', 'spine', 'pelvis', 'clav.L', 'clav.R'))
+bpy.context.view_layer.update()
+_bt = BVHTree.FromObject(_tor, bpy.context.evaluated_depsgraph_get())
+bpy.data.objects.remove(_tor)
+ribs = []
+for sgn in (1, -1):
+    for n_ in range(-5, 3):
+        pts, rr = [], []
+        for i in range(16):
+            a = .3 + (1.85 - .3) * i / 15
+            z = n_ * .034 + chestz + .025 - .05 * (1 - a / math.pi) + .03 * a / math.pi
+            if not (chestz - .17 < z < chestz + .085):
+                continue
+            d = Vector((sgn * math.sin(a), -math.cos(a), 0))
+            c = Vector((0, yc - .075, z))     # 胴の前後の真ん中（背骨の関節は背中寄りにある）
+            h = _bt.ray_cast(c, d, .4)          # 胴の内側から外へ：腕や服に邪魔されない
+            if h[0] is None:
+                continue
+            nn = h[1] if h[1].dot(d) > 0 else -h[1]
+            pts.append(h[0] + nn * .003)
+            rr.append(.0075 * (.5 + .5 * math.sin(math.pi * i / 15)))
+        if len(pts) > 3:
+            rb = G.tube(f'rib{sgn}{n_}', pts, rr, seg=5)
+            G.setmat(rb, M['skin'])
+            ribs.append(rb)
+log('肋骨', len(ribs))
 
 # ---------- 胴衣：裂けた麻の胴衣。右肩はちぎれて無い。左の脇腹が大きく裂け、肋骨が見える ----------
 tu = human.make(H, 'tunic', {'helper-tights'}, G.region(S, {'pelvis': (.55, 1), 'spine': (0, 1), 'chest': (0, 1), 'clav.L': (0, 1), 'clav.R': (0, .55),
@@ -204,7 +270,14 @@ def rip(c):
     e4 = c.z < waist - .02 + .05 * (noise.noise(Vector((c.x * 9, c.y * 9, 1))) + .4)
     # 右の肩口：ちぎれたぎざぎざの縁
     e5 = c.x < -.12 and c.z > chestz - .02 + .03 * noise.noise(c * 30)
-    return e1 or e2 or e3 or e4 or e5
+    # 前身ごろは朽ち落ちた：左肩から右の腰へ斜めに残る一本の帯だけ（肋骨と腹が見える）
+    pa, pb = Vector((.11, 0, chestz + .13)), Vector((-.12, 0, waist + .01))
+    ab = pb - pa
+    tq = up(((c - pa).dot(ab)) / ab.length_squared)
+    q = pa + ab * tq
+    band = math.hypot(c.x - q.x, c.z - q.z) < .04 + .008 * noise.noise(c * 40)
+    e6 = c.y < yc - .015 and not band
+    return e1 or e2 or e3 or e4 or e5 or e6
 
 
 G.delete_faces(tu, rip)
@@ -403,7 +476,7 @@ log('包帯')
 
 # ---------- 肩掛けのぼろ：灯持ちの肩掛けの名残。首まわりから胸の上まで、裂けて穴だらけ ----------
 cw = G.hood_mantle('cowl', J, [body, tu], neckz - .01, neckz - .22, NZ=26, NA=60, cap=False,
-                   open_top=neckz + .2, open_bot=neckz + .1, mantle_gap=34, off_head=.008, off_back=.02, off_low=.016,
+                   open_top=neckz + .2, open_bot=neckz + .1, mantle_gap=120, off_head=.008, off_back=.02, off_low=.016,
                    tatter=.09, tatter_zone=.1, slits=12, holes=4, seed=21, folds=.012, hug=.45, bridge=3)
 G.decimate(cw, .35)
 relax_boundary(cw, 4)
@@ -491,7 +564,28 @@ except Exception as e:
 
 # ---------- 面を減らす ----------
 # 亡者は一度に何体も出る：一体あたりを主人公より軽く（目安 2 万面以下）
-G.decimate(body, .22)
+def decimate_keep(ob, ratio, keep):
+    """面を減らす。keep(位置) が 1 に近い所（顔・肋骨・腹）ほど細かさを残す"""
+    vg = ob.vertex_groups.new(name='keep')
+    for v in ob.data.vertices:
+        vg.add([v.index], keep(v.co), 'REPLACE')
+    m = ob.modifiers.new('dec', 'DECIMATE')
+    m.ratio = ratio
+    m.use_collapse_triangulate = True
+    m.vertex_group = 'keep'
+    m.vertex_group_factor = 1.5
+    m.invert_vertex_group = True
+    G.apply_mods(ob)
+    if ob.vertex_groups.get('keep'):
+        ob.vertex_groups.remove(ob.vertex_groups['keep'])
+
+
+n0 = len(body.data.vertices)
+face_n = lambda: sum(1 for v in body.data.vertices if v.co.z > neckz + .06)
+log('頭（減らす前）', face_n())
+decimate_keep(body, .3, lambda p: max(sstep(neckz + .02, neckz + .06, p.z) * sstep(.3, .1, abs(p.x)),
+                                       sstep(waist - .08, waist - .02, p.z) * sstep(neckz + .02, neckz - .04, p.z) * sstep(.2, .1, abs(p.x))))
+log('体の頂点', n0, '→', len(body.data.vertices), '頭', face_n())
 G.decimate(fw, .5)
 G.decimate(tu, .6)
 G.decimate(lo, .35)
@@ -515,7 +609,10 @@ for o in embers:
 for o in GEAR:
     skin.rigid(o, o['rigid'])
 skin.rigid(eyes, 'head')
-MESHES = [body, eyes, tu, lo, fw, cw] + bands + ropes + embers + GEAR
+skin.rigid(teeth, 'head')
+for o in ribs:
+    skin.copy(wsrc, o, allow={'chest', 'spine'}, smooth=1)
+MESHES = [body, eyes, teeth, tu, lo, fw, cw] + ribs + bands + ropes + embers + GEAR
 for o in MESHES:
     skin.finish(o)
 bpy.data.objects.remove(wsrc)
@@ -683,3 +780,54 @@ if RENDER:
     log('絵')
 if STAGE == 'tex':
     sys.exit(0)
+
+# ---------- 骨に結び、動きを作る ----------
+# ゲームは「骨入りの形」を一つだけ読むので、体・残り火・持ち物を一つにまとめる（素材は別々のまま）
+import pose as PZ, hollow_anim
+for o in MESHES:
+    for md in [m_ for m_ in o.modifiers if m_.type == 'ARMATURE']:
+        o.modifiers.remove(md)
+    o.parent = None
+bpy.ops.object.select_all(action='DESELECT')
+for o in MESHES:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = hol
+bpy.ops.object.join()
+hol = bpy.context.view_layer.objects.active
+hol.name = 'hollow'
+skin.finish(hol)
+skin.bind([hol], arm)
+log('まとめ', [s_.material.name for s_ in hol.material_slots], sum(len(p.vertices) - 2 for p in hol.data.polygons))
+scn = bpy.context.scene
+scn.render.fps = 30
+SOL = PZ.Solver(arm)
+acts = hollow_anim.build(arm, SOL)
+arm['loco'] = __import__('json').dumps({k: round(v, 3) for k, v in hollow_anim.HA.LOCO.items()})
+arm.animation_data.action = acts['idle']
+log('動き', len(acts))
+
+bpy.ops.object.select_all(action='DESELECT')
+arm.select_set(True)
+hol.select_set(True)
+os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format='GLB', use_selection=True, export_animations=True,
+                          export_animation_mode='ACTIONS', export_force_sampling=True, export_frame_step=2,
+                          export_optimize_animation_size=True, export_skins=True, export_yup=True, export_apply=False,
+                          export_def_bones=False, export_texcoords=True, export_normals=True, export_vertex_color='NONE',
+                          export_reset_pose_bones=True, export_image_format='WEBP', export_image_quality=80, export_extras=True,
+                          export_tangents=False, export_materials='EXPORT')
+log('書き出し', OUT, os.path.getsize(OUT) // 1024, 'KB')
+
+if RENDER:
+    import studio
+    fs = []
+    for nm_, u, ang in (('idle', 0, 20), ('walk', .25, 70), ('slash', .3, 30), ('slash', .4, 30), ('chop', .35, 80), ('thrust', .42, 80),
+                        ('stun', .9, 40), ('death', 1, 60)):
+        a = acts[nm_]
+        arm.animation_data.action = a
+        scn.frame_set(int(round(u * a.frame_range[1])))
+        fs.append(studio.shoot(os.path.join(RENDER, f'anim_{nm_}_{int(u * 100)}.png'), ang, dist=3.8, h=1.1, tgt=.85))
+    studio.sheet(fs, 4, os.path.join(RENDER, 'anim.png'))
+    arm.animation_data.action = acts['idle']
+    scn.frame_set(0)
+    log('絵（動き）')

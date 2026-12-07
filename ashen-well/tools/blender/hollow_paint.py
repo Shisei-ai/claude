@@ -136,7 +136,7 @@ def paint(R, names, J, seed=3, tex=None, edges=None):
         q = J[f'{s}-eye']
         d = np.hypot((x - q[0]) / 1.2, (z - q[2] + .002) / .95)
         eyehole = np.maximum(eyehole, smooth(.028, .009, d) * (y < q[1] + .03))
-    mouth = smooth(.026, .006, np.hypot(x / 1.6, z - J['mouth'][2])) * (y < J['mouth'][1] + .02)
+    mouth = smooth(.03, .012, np.hypot(x / 1.4, z - J['lips'][2])) * (y < J['mouth'][1] - .02)
     head = smooth(neckz + .02, neckz + .06, z)
     hollow_ = np.maximum.reduce([eyehole, mouth * .5, ribgap * .6, smooth(.75, .35, ao) * .5 * (1 - head)])
     # 手足の先：煤と泥で黒い
@@ -161,6 +161,11 @@ def paint(R, names, J, seed=3, tex=None, edges=None):
     rgh = .93 - .2 * bony + .05 * ash
     put('skin', c, hh, np.clip(rgh, .45, .95))
     put('eyew', SOOT * .15, 0, 1.0, 1.0)
+    # 歯：黄ばんで茶色い、根元は黒い
+    k = sel('teeth')
+    c = mottle(0x8c7c5c, 0x7a6a4c) * (.85 + .3 * vnoise(P, 400, seed + 61)[..., None])
+    c = lerp(c, SOOT * 2, smooth(.6, .2, ao) * .8)
+    put('teeth', c, 0, .55)
 
     # ---------------- 布：胴衣と腰布（色あせた麻）・肩掛け（暗い毛織）----------------
     def fray_of(name, k):
