@@ -1223,7 +1223,9 @@ function heroRigUpd(H,k,dt){const a=P.act;let L,key=a||'loco';
  rigPose(H.rig,L,['guard',.5,P.shk||0,H.rig.guard],key,dt)}
 function swapHero(){const old=hero.g,h=mkHeroRig();h.g.position.copy(old.position);h.g.rotation.copy(old.rotation);scene.remove(old);
  for(const k in hero)delete hero[k];Object.assign(hero,h);try{equip(SV.weapon)}catch(e){}}
-function loadRig(){if(location.protocol==='file:')return;fetch('models/hero.glb').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()})
+// models/hero.glb を読む。.glb を置けない公開先のために、同じ中身を base64 で包んだ models/hero.glb.json も試す
+function getBin(u){return fetch(u).then(r=>{if(!r.ok)throw Error(u+' HTTP '+r.status);return u.endsWith('.json')?r.json().then(j=>Uint8Array.from(atob(j.glb),c=>c.charCodeAt(0)).buffer):r.arrayBuffer()})}
+function loadRig(){if(location.protocol==='file:')return;getBin('models/hero.glb').catch(()=>getBin('models/hero.glb.json'))
  .then(buf=>{RIG.tpl=rigTemplate(parseGLB(buf));swapHero()}).catch(e=>console.warn('models/hero.glb を読めないため、手続きで作った形で遊ぶ：',e.message))}
 
 /* ---- 敵の形：種類ごとに一度だけ組み立て、使い回す ---- */
