@@ -1003,7 +1003,7 @@ function buildExplore(X,R){const pb=L.pb,S=L.S;
 function pathCells(from,to){const d=bfsG(L.g,to[0],to[1],v=>v===1||v===3);if(d[from[1]*W+from[0]]<0)return null;const out=[from];let[x,y]=from;
  for(let k=0;k<400&&(x!==to[0]||y!==to[1]);k++){let b=null;for(const[dx,dy]of D4){const n=(y+dy)*W+x+dx;if(d[n]>=0&&d[n]<d[y*W+x]){b=[x+dx,y+dy];break}}if(!b)break;[x,y]=b;out.push(b)}return out}
 let shade=null;
-function mkShade(){const h=mkPlayer();const dark=new T.MeshBasicMaterial({color:0x050404,transparent:true,opacity:0,depthWrite:true});
+function mkShade(){const h=RIG.tpl?mkHeroRig():mkPlayer();const dark=new T.MeshBasicMaterial({color:0x050404,transparent:true,opacity:0,depthWrite:true});
  h.g.traverse(o=>{if(!o.isMesh)return;if(o.geometry===BLOB_G){o.visible=false;return}const keep=o.material&&o.material.color&&o.material.emissive===undefined&&o.material.color.r>1;o.castShadow=false;if(keep){o.material=o.material.clone();o.material.transparent=true;o.userData.glow=true}else o.material=dark});
  h.dark=dark;h.g.visible=false;return h}
 function planShade(){const F={st:'wait',t:0,i:0,a:0};L.shade=F;if(!shade)shade=mkShade();shade.g.visible=false;
@@ -1026,7 +1026,8 @@ function updShade(dt){const F=L&&L.shade;if(!F||F.st==='none'||F.st==='done'||!s
  else F.a=Math.max(0,F.a-dt*1.6);
  if((F.st==='fade'||F.st==='wall'||F.st==='fall')&&F.a<=0){F.st='done';H.g.visible=false;F.snd=false}
  H.g.position.set(F.x,0,F.z);H.g.rotation.y=F.face;const s=Math.sin(F.walk||0),mv=F.st==='walk'||F.st==='wall'?1:0;H.legL.rotation.x=s*.5*mv;H.legR.rotation.x=-s*.5*mv;H.lamp.rotation.z=Math.sin(F.walk||0)*.1*mv;
- H.dark.opacity=F.a*.92;H.g.traverse(o=>{if(o.userData.glow)o.material.opacity=F.a});H.b.position.y=.85+Math.abs(s)*.03*mv;
+ H.dark.opacity=F.a*.92;H.g.traverse(o=>{if(o.userData.glow)o.material.opacity=F.a});H.b.position.y=.85+(H.rig?0:Math.abs(s)*.03*mv);
+ if(H.rig)rigPose(H.rig,rigLoco(mv?1.9:0,F.walk||0),null,'loco',dt);
  L.shadeSnd=F.snd&&F.a>0?{x:F.x,z:F.z,a:F.a}:null}
 
 /* ---- 隠し壁を崩す・落とし格子を開ける ---- */
@@ -1126,10 +1127,11 @@ function mkPlayer(){const g=new T.Group(),b=new T.Group();b.position.y=.85;g.add
  const mkArm=(x,y,z,len)=>{const a=new T.Group();a.position.set(x,y,z);n.add(a);const p=PB();p.add('cloth',Gz(.078,.062,len),0x2e2622);p.add('leather',Gz(.068,.064,.15),0x4a3424,0,0,len-.16);p.add('leather',Gs(.066,10,8),0x3a2a1c,0,0,len+.03);addParts(a,p.build(),M);const w=new T.Group();w.position.z=len+.03;a.add(w);return[a,w]};
  const[arm,w1]=mkArm(.3,1.38,0,.38),[arm2,w2]=mkArm(-.3,1.32,.04,.34);
  const legs=[-1,1].map(s=>{const l=new T.Group();l.position.set(s*.11,.82,0);n.add(l);const p=PB();p.add('cloth',Gd(.078,.066,.56),0x26201c);p.add('leather',Gd(.075,.082,.26),0x3a2a1c,0,-.5,0);p.add('leather',Gb(.12,.08,.24),0x33241a,0,-.78,.05);addParts(l,p.build(),M);return l});
- const lamp=new T.Group();lamp.position.set(-.34,.98,.13);n.add(lamp);{const p=PB();p.add('metal',Gt(.03,.008,4,10),0x6f6a5f,0,.02,0);p.add('metal',Gc(.03,.075,.06,8),0x5a554c,0,-.05,0);
-  for(const[x,z]of[[-.05,-.05],[.05,-.05],[-.05,.05],[.05,.05]])p.add('metal',Gc(.007,.007,.17,4),0x5a554c,x,-.16,z);p.add('metal',Gc(.075,.06,.04,8),0x5a554c,0,-.26,0);p.add('core',Gc(.04,.04,.13,8),0xffffff,0,-.16,0);addParts(lamp,p.build(),M,false)}
+ const lamp=mkLampG(M);lamp.position.set(-.34,.98,.13);n.add(lamp);
  const sh=new T.Group();n.add(sh);blob(g,.45);
- scene.add(g);return{g,b,arm,arm2,n,w1,w2,sh,legL:legs[0],legR:legs[1],lamp,cloak,core:M.core}}
+ scene.add(g);return{g,b,arm,arm2,n,w1,w2,sh,legL:legs[0],legR:legs[1],lamp,cloak,core:M.core,lp:[.98,.66,.13,-.02]}}
+function mkLampG(M){const lamp=new T.Group(),p=PB();p.add('metal',Gt(.03,.008,4,10),0x6f6a5f,0,.02,0);p.add('metal',Gc(.03,.075,.06,8),0x5a554c,0,-.05,0);
+ for(const[x,z]of[[-.05,-.05],[.05,-.05],[-.05,.05],[.05,.05]])p.add('metal',Gc(.007,.007,.17,4),0x5a554c,x,-.16,z);p.add('metal',Gc(.075,.06,.04,8),0x5a554c,0,-.26,0);p.add('core',Gc(.04,.04,.13,8),0xffffff,0,-.16,0);addParts(lamp,p.build(),M,false);return lamp}
 const LAMPC=new T.Color(0xffc27a);
 function updLampColor(){const c=new T.Color(0xffc27a),l=new T.Color(0xffb066);SV.mix.forEach((id,i)=>{const f=FLAMES[id];if(!f)return;const k=1/(i+2);c.lerp(new T.Color(f.col),k);l.lerp(new T.Color(f.col),k)});LAMPC.copy(c);lantern.color.copy(l)}
 function toggleLamp(){if(state!=='play'||P.dead)return;P.lampDown=!P.lampDown;$('#bLamp').classList.toggle('dim',P.lampDown);if(ac&&!muted){tone('sine',P.lampDown?420:620,P.lampDown?300:820,.18,.05);noise(.12,P.lampDown?600:1400,400,.08,1)}}
@@ -1141,6 +1143,88 @@ function equip(id){if(!WEAPONS[id])id='sword';SV.weapon=id;const H=hero;updShiel
  [H.w1,H.w2].forEach(w=>{while(w.children.length)w.remove(w.children[0])});
  addParts(H.w1,weaponGeos(id),WMATS);if(id==='daggers')addParts(H.w2,weaponGeos(id),WMATS);
  $('#weapN').textContent=WEAPONS[id].short}
+
+/* ---- Blender で作った骨入りの形（models/*.glb）を読む。読めなければ、上の手続きの形のまま遊べる ---- */
+const RIG={tpl:null};
+function parseGLB(buf){const dv=new DataView(buf);if(dv.getUint32(0,true)!==0x46546C67)throw Error('GLB ではない');
+ let o=12,json=null,bin=null;while(o<buf.byteLength){const len=dv.getUint32(o,true),ty=dv.getUint32(o+4,true),body=buf.slice(o+8,o+8+len);
+  if(ty===0x4E4F534A)json=JSON.parse(new TextDecoder().decode(body));else if(ty===0x004E4942)bin=body;o+=8+len}
+ const CT={5120:Int8Array,5121:Uint8Array,5122:Int16Array,5123:Uint16Array,5125:Uint32Array,5126:Float32Array},NC={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16},DIV={5120:127,5121:255,5122:32767,5123:65535};
+ const acc=i=>{const a=json.accessors[i],bv=json.bufferViews[a.bufferView],C=CT[a.componentType],n=NC[a.type],off=(bv.byteOffset||0)+(a.byteOffset||0);
+  if(bv.byteStride&&bv.byteStride!==n*C.BYTES_PER_ELEMENT)throw Error('詰められていない配列には未対応');
+  let arr=new C(bin.slice(off,off+a.count*n*C.BYTES_PER_ELEMENT));
+  if(a.normalized&&C!==Float32Array){const f=new Float32Array(arr.length),d=DIV[a.componentType];for(let k=0;k<arr.length;k++)f[k]=arr[k]/d;arr=f}
+  return{arr,n,count:a.count}};
+ return{json,acc}}
+// 一度だけ読み解き、形・骨・動きを「型」にする。人形はこの型から何体でも作れる
+function rigTemplate(G){const J=G.json,A=G.acc,skin=J.skins[0],joints=skin.joints,par={};
+ J.nodes.forEach((n,i)=>(n.children||[]).forEach(c=>par[c]=i));
+ const bones=joints.map(ni=>{const n=J.nodes[ni];return{name:n.name.replace(/[.\s]/g,'_'),p:joints.indexOf(par[ni]),t:n.translation||[0,0,0],r:n.rotation||[0,0,0,1]}});
+ const ib=A(skin.inverseBindMatrices).arr,ibm=joints.map((_,i)=>new T.Matrix4().fromArray(ib,i*16));
+ const restQ=new Float32Array(bones.length*4),restP=new Float32Array(bones.length*3);bones.forEach((b,i)=>{restQ.set(b.r,i*4);restP.set(b.t,i*3)});
+ const mi=J.nodes.findIndex(n=>n.skin!==undefined&&n.mesh!==undefined),prims=[];
+ for(const p of J.meshes[J.nodes[mi].mesh].primitives){const g=new T.BufferGeometry(),at=p.attributes;
+  g.setAttribute('position',new T.BufferAttribute(A(at.POSITION).arr,3));
+  if(at.COLOR_0!==undefined){const c=A(at.COLOR_0);let v=c.arr;if(c.n===4){v=new Float32Array(c.count*3);for(let k=0;k<c.count;k++){v[k*3]=c.arr[k*4];v[k*3+1]=c.arr[k*4+1];v[k*3+2]=c.arr[k*4+2]}}g.setAttribute('color',new T.BufferAttribute(v,3))}
+  const j=A(at.JOINTS_0).arr;g.setAttribute('skinIndex',new T.BufferAttribute(j instanceof Float32Array?j:new Uint16Array(j),4));
+  g.setAttribute('skinWeight',new T.BufferAttribute(A(at.WEIGHTS_0).arr,4));
+  if(p.indices!==undefined)g.setIndex(new T.BufferAttribute(A(p.indices).arr,1));
+  prims.push({geo:g,mat:p.material!==undefined?J.materials[p.material].name:''})}
+ const clips={};
+ for(const an of J.animations||[]){const c={dur:0,rot:[],pos:[]};
+  for(const ch of an.channels){const bi=joints.indexOf(ch.target.node);if(bi<0)continue;const sm=an.samplers[ch.sampler],t=A(sm.input).arr,v=A(sm.output).arr;c.dur=Math.max(c.dur,t[t.length-1]);
+   if(ch.target.path==='rotation')c.rot.push([bi,t,v]);else if(ch.target.path==='translation')c.pos.push([bi,t,v])}
+  clips[an.name]=c}
+ return{bones,ibm,restQ,restP,prims,clips}}
+function mkRig(tpl,matFor){const root=new T.Group(),bones=tpl.bones.map(b=>{const o=new T.Bone();o.name=b.name;o.position.fromArray(b.t);o.quaternion.fromArray(b.r);return o});
+ tpl.bones.forEach((b,i)=>(b.p>=0?bones[b.p]:root).add(bones[i]));
+ const skel=new T.Skeleton(bones,tpl.ibm.map(m=>m.clone()));
+ const meshes=tpl.prims.map(p=>{const m=new T.SkinnedMesh(p.geo,matFor(p.mat));m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;root.add(m);return m});
+ root.updateMatrixWorld(true);meshes.forEach(m=>m.bind(skel,m.matrixWorld));
+ const N=bones.length,by={};bones.forEach((b,i)=>by[b.name]=i);
+ return{tpl,root,bones,by,meshes,q:new Float32Array(N*4),p:new Float32Array(N*3),tq:new Float32Array(N*4),tp:new Float32Array(N*3),pq:new Float32Array(N*4),pp:new Float32Array(N*3),key:'',fade:0,fadeT:1}}
+function seek(t,x){let lo=0,hi=t.length-1;if(x<=t[0])return[0,0];if(x>=t[hi])return[hi,0];while(hi-lo>1){const m=(lo+hi)>>1;if(t[m]<=x)lo=m;else hi=m}return[lo,(x-t[lo])/(t[lo+1]-t[lo])]}
+// 動き c の、割合 u（0〜1）の姿勢を Q（向き）と Pp（位置）へ
+function sampleClip(tpl,c,u,Q,Pp){Q.set(tpl.restQ);Pp.set(tpl.restP);const C=tpl.clips[c];if(!C)return;const x=clamp(u,0,1)*C.dur;
+ for(const[bi,t,v]of C.rot){const[i,f]=seek(t,x);if(f===0)Q.set(v.subarray(i*4,i*4+4),bi*4);else T.Quaternion.slerpFlat(Q,bi*4,v,i*4,v,i*4+4,f)}
+ for(const[bi,t,v]of C.pos){const[i,f]=seek(t,x);for(let k=0;k<3;k++)Pp[bi*3+k]=f===0?v[i*3+k]:v[i*3+k]+(v[i*3+3+k]-v[i*3+k])*f}}
+function blendInto(Q,Pp,q2,p2,f,idx){const n=Q.length/4;for(let a=0,m=idx?idx.length:n;a<m;a++){const i=idx?idx[a]:a;
+ T.Quaternion.slerpFlat(Q,i*4,Q,i*4,q2,i*4,f);for(let k=0;k<3;k++)Pp[i*3+k]+=(p2[i*3+k]-Pp[i*3+k])*f}}
+// L=[[動き, 割合, 重み]…] を混ぜる。G=[動き, 割合, 重み, 骨の番号]は、その骨だけ上から重ねる（盾を構える腕など）
+// key が変わったら、直前の姿勢から短く溶かしてつなぐ
+function rigPose(R,L,G,key,dt){const{q:Q,p:Pp,tq,tp}=R;
+ if(key!==R.key){if(R.key){R.pq.set(Q);R.pp.set(Pp);R.fade=R.fadeT=(key==='loco'||R.key==='loco')?.14:.07}R.key=key}
+ let ws=0;for(const[c,u,w]of L){if(w<=.001)continue;if(!ws)sampleClip(R.tpl,c,u,Q,Pp);else{sampleClip(R.tpl,c,u,tq,tp);blendInto(Q,Pp,tq,tp,w/(ws+w),null)}ws+=w}
+ if(!ws){Q.set(R.tpl.restQ);Pp.set(R.tpl.restP)}
+ if(G&&G[2]>.001){sampleClip(R.tpl,G[0],G[1],tq,tp);blendInto(Q,Pp,tq,tp,G[2],G[3])}
+ if(R.fade>0){R.fade=Math.max(0,R.fade-dt);blendInto(Q,Pp,R.pq,R.pp,R.fade/R.fadeT,null)}
+ R.bones.forEach((b,i)=>{b.quaternion.fromArray(Q,i*4);b.position.fromArray(Pp,i*3)})}
+// 主人公（骨入り）。mkPlayer と同じ名前の部品を返すので、ほかの処理はそのまま使える
+function mkHeroRig(){const g=new T.Group(),b=new T.Group();b.position.y=.85;g.add(b);const n=new T.Group();n.position.y=-.85;b.add(n);
+ const M={cloth:lam(0xffffff,{vertexColors:true,roughness:.92,flatShading:true}),metal:metal(0xffffff,{vertexColors:true,roughness:.45}),eye:hdr(0xffb070,2.2),core:hdr(0xffc27a,5)};
+ const R=mkRig(RIG.tpl,m=>m==='glow'?M.eye:M.cloth);n.add(R.root);g.updateMatrixWorld(true);
+ // 骨に付ける受け口。立ち姿（骨の基準の形）のとき、世界に対して向き wq になるよう回しておく
+ const sock=(bone,wq)=>{const s=new T.Group(),bo=R.bones[R.by[bone]];bo.add(s);s.quaternion.copy(bo.getWorldQuaternion(new T.Quaternion()).invert().multiply(wq||new T.Quaternion()));return s};
+ const w1=sock('grip_R'),w2=sock('grip_L'),shs=sock('shield_L',new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2)),sh=new T.Group();sh.position.z=.05;shs.add(sh);
+ const lamp=mkLampG(M);sock('lamp').add(lamp);
+ R.guard=['upper_arm_L','forearm_L','hand_L'].map(k=>R.by[k]);
+ blob(g,.45);scene.add(g);const dm=()=>new T.Group();
+ return{g,b,n,arm:dm(),arm2:dm(),legL:dm(),legR:dm(),w1,w2,sh,lamp,cloak:{material:{userData:{u:{uV:{value:new T.Vector2()},uA:{value:0}}}}},core:M.core,rig:R,lp:[.05,-.27,.06,-.09]}}
+const ATKC={o:'overhead',t:'thrust',x:'cross',spin:'spin',dash:'dash'};
+function atkClip(m){if(m.style==='h'||m.style==='h2'){const d=(m.style==='h2'?-1:1)*(m.dir||1);return m.hand==='L'?(d>0?'slashL2':'slashL1'):(d>0?'slash1':'slash2')}return ATKC[m.style]||'slash1'}
+// 足どり：止まる・歩く・走るを、速さで混ぜる。足の運びは歩いた距離（walk）に合わせる
+function rigLoco(sp,walk){const ph=((walk/TAU)%1+1)%1,wi=clamp(sp/1.4,0,1),wr=clamp((sp-3.3)/1.8,0,1);return[['idle',(wt/2)%1,1-wi],['walk',ph,wi*(1-wr)],['run',ph,wi*wr]]}
+function heroRigUpd(H,k,dt){const a=P.act;let L,key=a||'loco';
+ if((a==='atk'||a==='heavy')&&P.mv){const m=P.mv,t=P.actT,a0=m.wind,a1=a0+m.act;
+  const u=t<a0?.3*t/a0:t<a1?.3+.15*(t-a0)/m.act:.45+.55*clamp((t-a1)/Math.max(.01,P.dur-a1),0,1);L=[[atkClip(m),u,1]];key=a+P.swing}
+ else if(a==='roll'||a==='heal'||a==='stag'||a==='crit'){L=[[a,k,1]];if(a==='roll'||a==='heal')key=a+P.swing}
+ else if(a==='death')L=[['death',clamp(P.actT/1.3,0,1),1]];
+ else{L=rigLoco(Math.hypot(P.vx,P.vz),P.walk);key='loco'}
+ rigPose(H.rig,L,['guard',.5,P.shk||0,H.rig.guard],key,dt)}
+function swapHero(){const old=hero.g,h=mkHeroRig();h.g.position.copy(old.position);h.g.rotation.copy(old.rotation);scene.remove(old);
+ for(const k in hero)delete hero[k];Object.assign(hero,h);try{equip(SV.weapon)}catch(e){}}
+function loadRig(){if(location.protocol==='file:')return;fetch('models/hero.glb').then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.arrayBuffer()})
+ .then(buf=>{RIG.tpl=rigTemplate(parseGLB(buf));swapHero()}).catch(e=>console.warn('models/hero.glb を読めないため、手続きで作った形で遊ぶ：',e.message))}
 
 /* ---- 敵の形：種類ごとに一度だけ組み立て、使い回す ---- */
 const TPL={};
@@ -2411,11 +2495,12 @@ function update(rdt){
   else swingPose(m.hand==='L'?H.arm2:H.arm,m.style,st,kk,(m.dir||1))}
  const gp=P.guarding&&!P.act||P.act==='block';if(gp){H.arm2.rotation.set(-.2,.5,0)}
  P.shk=(P.shk||0)+((gp?1:0)-(P.shk||0))*Math.min(1,dt*18);const q=P.shk;
- H.sh.position.set(lerp(-.5,-.08,q),lerp(1.05,1.18,q),lerp(0,.5,q));H.sh.rotation.set(0,lerp(-Math.PI/2,0,q),0)
+ if(!H.rig){H.sh.position.set(lerp(-.5,-.08,q),lerp(1.05,1.18,q),lerp(0,.5,q));H.sh.rotation.set(0,lerp(-Math.PI/2,0,q),0)}
  if(P.act==='crit'){const t=P.actT;H.arm.rotation.set(.04,0,0);H.arm.position.z=t<.4?lerp(0,-.5,t/.4):t<.55?lerp(-.5,.6,(t-.4)/.15):lerp(.6,0,clamp((t-.55)/.5,0,1))}
  H.b.rotation.y=spinY;
- H.b.rotation.x=lean+(P.act==='roll'?k*Math.PI*2:P.act==='stag'?-.3:P.act==='death'?Math.min(1.5,P.actT*2):0);
- H.b.position.y=P.act==='roll'?.55:P.act==='death'?.85-Math.min(.6,P.actT):.85+(P.act?0:Math.abs(Math.sin(P.walk))*.04);
+ if(H.rig){H.b.rotation.x=lean+(P.act==='roll'?k*Math.PI*2:0);H.b.position.y=P.act==='roll'?.55:.85}
+ else{H.b.rotation.x=lean+(P.act==='roll'?k*Math.PI*2:P.act==='stag'?-.3:P.act==='death'?Math.min(1.5,P.actT*2):0);
+ H.b.position.y=P.act==='roll'?.55:P.act==='death'?.85-Math.min(.6,P.actT):.85+(P.act?0:Math.abs(Math.sin(P.walk))*.04)}
  if(P.act==='death')P.actT+=rdt;
  {const sp=Math.hypot(P.vx,P.vz),a=P.act?0:Math.min(1,sp/4),s=Math.sin(P.walk);H.legL.rotation.x=s*.6*a;H.legR.rotation.x=-s*.6*a;
   H.lamp.rotation.x=lerp(H.lamp.rotation.x,clamp(-sp*.05,-.5,.5)+Math.sin(P.walk*2)*.12*a,Math.min(1,rdt*8));H.lamp.rotation.z=Math.sin(P.walk)*.1*a;
@@ -2424,7 +2509,7 @@ function update(rdt){
  const fl=.9+Math.sin(wt*17)*.04+Math.sin(wt*7.3)*.06;
  P.lampK+=((P.lampDown?1:0)-P.lampK)*Math.min(1,rdt*6);const lk=P.lampK;
  lantern.position.set(P.x+Math.sin(P.face+1.2)*.4,lerp(1.6,.9,lk),P.z+Math.cos(P.face+1.2)*.4);lantern.intensity=(P.dead?5:lerp(20,3.2,lk))*fl;lantern.distance=lerp(22,8,lk);
- H.lamp.position.y=lerp(.98,.66,lk);H.lamp.position.z=lerp(.13,-.02,lk);H.core.color.copy(LAMPC).multiplyScalar(lerp(5,1.3,lk)*fl);
+ H.lamp.position.y=lerp(H.lp[0],H.lp[1],lk);H.lamp.position.z=lerp(H.lp[2],H.lp[3],lk);if(H.rig)heroRigUpd(H,k,rdt);H.core.color.copy(LAMPC).multiplyScalar(lerp(5,1.3,lk)*fl);
  lightT-=rdt;if(lightT<=0&&L){lightT=.3;const ls=L.lights.slice().sort((a,b)=>((a.x-P.x)**2+(a.z-P.z)**2)-((b.x-P.x)**2+(b.z-P.z)**2));
   torchL.forEach((l,i)=>{const s=ls[i];if(s){l.position.set(s.x,s.y,s.z);l.color.set(s.col);l.userData.b=s.base}else l.userData.b=0})}
  {const be=L&&L.bossE,on=be&&!be.dead&&Math.hypot(be.x-P.x,be.z-P.z)<30;if(on){bossL.color.set(L.S.flame).lerp(new T.Color(0xffffff),.45);bossL.position.set(lerp(be.x,P.x,.35),7.5,lerp(be.z,P.z,.35))}
@@ -2482,9 +2567,10 @@ function loop(now){requestAnimationFrame(loop);const raw=(now-last)/1000,dt=Math
  if(GQ[gq].post&&raw<.5){perf.a+=raw;perf.n++;if(perf.n>=90){const av=perf.a/perf.n;perf.a=perf.n=0;if(av>1/40&&rScale>.6){rScale=Math.max(.6,rScale-.1);sizePost()}else if(av<1/56&&rScale<1){rScale=Math.min(1,rScale+.1);sizePost()}}}}
 addEventListener('resize',resize);applyGfx();
 {const s=loadSave();if(s)SV=s;buildLevel(SV.f);placeAtBonfire(SV.cp);SV=s||newSave();equip(SV.weapon);$('#contBtn').disabled=!s}
+loadRig();
 state='title';$('#load').remove();requestAnimationFrame(loop);
 window.__ri=()=>{renderer.info.autoReset=false;renderer.info.reset();renderer.render(scene,camera);const i=renderer.info.render;const o={calls:i.calls,tris:i.triangles,progs:renderer.info.programs.length,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures};renderer.info.autoReset=true;return o};
-window.__dbg={P,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,guardDown,guardUp,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v};
+window.__dbg={P,RIG,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,guardDown,guardUp,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
 })();
 </script>
 </body>
