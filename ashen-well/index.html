@@ -79,7 +79,7 @@ body.touch.bossOn #toasts{top:calc(100px + var(--st))}
 #tkAsk{display:flex;gap:8px;flex-wrap:wrap}
 #tkAsk:not(:empty){margin-top:8px}
 #tkAsk .btn{width:auto;flex:1 1 40%;margin:0;min-height:42px;padding:6px 14px;font-size:16px;text-align:center}
-body.talking .tb,body.talking .topb,body.talking #prompt,body.talking.touch #bUse.show,body.talking.touch #bGuard.show{display:none!important}
+body.talking .tb,body.talking .topb,body.talking #prompt,body.talking.touch #bUse.show{display:none!important}
 /* 持ち物 */
 .invc{background:#120f0d;max-width:900px;padding:14px 18px;display:flex;flex-direction:column;height:min(88vh,600px)}
 .invh{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding-bottom:8px}
@@ -138,10 +138,9 @@ body.touch .tb{display:grid}
 #bLock{width:44px;height:44px;right:calc(96px + var(--sr));bottom:calc(78px + var(--sb))}
 #bHeal{width:44px;height:44px;right:calc(160px + var(--sr));bottom:calc(14px + var(--sb))}
 #bUse{width:auto;height:38px;border-radius:19px;padding:0 14px;right:calc(26px + var(--sr));bottom:calc(158px + var(--sb));display:none!important}
-#bGuard{width:56px;height:56px;left:calc(22px + var(--sl));bottom:calc(150px + var(--sb));display:none!important}
 #bLamp{width:48px;height:48px;left:calc(26px + var(--sl));bottom:calc(218px + var(--sb));border-color:rgba(255,190,120,.75)}
 #bLamp.dim{border-color:rgba(230,223,207,.3);color:rgba(230,223,207,.45);background:rgba(10,8,7,.7)}
-body.touch #bUse.show,body.touch #bGuard.show{display:grid!important}
+body.touch #bUse.show{display:grid!important}
 .topb{position:fixed;z-index:6;top:calc(10px + var(--st));height:40px;border:1px solid var(--line);background:var(--panel);padding:0 14px;font-size:14px}
 #bPause{left:50%;transform:translateX(-50%);width:44px;padding:0}
 #bMap{left:calc(50% + 30px)}
@@ -198,7 +197,7 @@ body.touch .pc,body:not(.touch) .mob{display:none}
 <button class="tb" id="bAtk">攻撃</button>
 <button class="tb" id="bHeavy">強攻撃</button>
 <button class="tb" id="bRoll">回避</button>
-<button class="tb" id="bGuard">防御</button>
+
 <button class="tb" id="bLamp">灯</button>
 <button class="tb" id="bHeal">回復</button>
 <button class="tb" id="bLock">注目</button>
@@ -214,11 +213,11 @@ body.touch .pc,body:not(.touch) .mob{display:none}
   <dl class="keys pc">
     <dt>WASD</dt><dd>移動</dd><dt>マウス</dt><dd>視点（画面をクリックで固定、Escで解除）</dd>
     <dt>左クリック / J</dt><dd>攻撃（続けて押すと連撃）</dd><dt>右クリック / K</dt><dd>強攻撃</dd>
-    <dt>Space</dt><dd>回避</dd><dt>Shift / L</dt><dd>盾で防御（押した直後は受け流し）</dd><dt>Q</dt><dd>注目（敵がいなければ視点を背後へ）</dd><dt>Tab・マウスを振る</dt><dd>注目する敵を切り替え</dd><dt>R</dt><dd>回復の瓶</dd>
+    <dt>Space</dt><dd>回避</dd><dt>Q</dt><dd>注目（敵がいなければ視点を背後へ）</dd><dt>Tab・マウスを振る</dt><dd>注目する敵を切り替え</dd><dt>R</dt><dd>回復の瓶</dd>
     <dt>F</dt><dd>灯を掲げる / 伏せる</dd><dt>X</dt><dd>武器の持ち替え</dd><dt>E</dt><dd>調べる・話す・休む（会話中は送る）</dd><dt>I</dt><dd>持ち物</dd><dt>M / Esc</dt><dd>地図 / メニュー</dd>
   </dl>
   <dl class="keys mob">
-    <dt>左側をなぞる</dt><dd>移動</dd><dt>右側をなぞる</dt><dd>視点</dd><dt>右下のボタン</dt><dd>攻撃・強攻撃・回避・回復・注目</dd><dt>左の 灯</dt><dd>灯を掲げる / 伏せる</dd><dt>左の 防御</dt><dd>盾を持っているときだけ出る</dd><dt>注目中に右側を払う</dt><dd>注目する敵を切り替え</dd><dt>上の ☰</dt><dd>持ち物・地図・設定</dd><dt>会話</dt><dd>画面をタップで送る</dd>
+    <dt>左側をなぞる</dt><dd>移動</dd><dt>右側をなぞる</dt><dd>視点</dd><dt>右下のボタン</dt><dd>攻撃・強攻撃・回避・回復・注目</dd><dt>左の 灯</dt><dd>灯を掲げる / 伏せる</dd><dt>注目中に右側を払う</dt><dd>注目する敵を切り替え</dd><dt>上の ☰</dt><dd>持ち物・地図・設定</dd><dt>会話</dt><dd>画面をタップで送る</dd>
   </dl>
 </div></div>
 
@@ -407,11 +406,6 @@ const WEAPONS={
          {style:'o',wind:.42,act:.16,dur:1.1,dmg:66,range:3.6,arc:1.7,poise:40,st:28,lunge:2.2,sfx:'heavy',quake:true}],
   heavy:{style:'spin',wind:.3,act:.5,dur:1.15,dmg:72,range:3.9,arc:TAU,poise:50,st:40,lunge:2,sfx:'heavy',heavy:true}},
 };
-const SHIELDS={
- round:{name:'木の円盾',desc:'軽い木の盾。受けきれない重さもあるが、構えやすく、払いやすい。',red:.6,parry:.24,slow:.6},
- tower:{name:'墓守の大盾',desc:'墓守騎士が死んでも手放さなかった鉄の壁。ほとんどの一撃を止めるが、構えは重い。',red:.9,parry:.12,slow:.4},
-};
-const SHIELD_AT={0:'round',3:'tower'};
 const WEAPON_AT={0:'daggers',2:'spear',4:'great'};
 const LORE=[
  {t:'擦り切れた祈祷書の頁',x:'火は天より来たらず、地の底より来たる。ゆえに我らは井戸を掘った。王はそれを「祈り」と呼び、民は「墓」と呼んだ。'},
@@ -431,7 +425,7 @@ const ENDING=['最初の灯持ちは、膝をついて灯を差し出した。�
 
 /* ================= セーブ ================= */
 const SKEY='hainoido-save-v1';
-const newSave=()=>({f:0,cp:0,lv:{vit:0,end:0,str:0},echoes:0,relics:[],lore:[],taken:[],bosses:[],drop:null,flaskBonus:0,deaths:0,time:0,done:false,weapon:'sword',weapons:['sword'],shield:null,shields:[],gates:[],secrets:[],beasts:{},flames:[],mix:[],mourned:[],ruin:[],npc:{met:false,clock:0,talk:0,gone:false,said2:false},npcs:{},met:[],items:{},keeps:[],carved:[],recs:[],seen:['w:sword'],lit:['0:0'],deep:0,know:[]});
+const newSave=()=>({f:0,cp:0,lv:{vit:0,end:0,str:0},echoes:0,relics:[],lore:[],taken:[],bosses:[],drop:null,flaskBonus:0,deaths:0,time:0,done:false,weapon:'sword',weapons:['sword'],gates:[],secrets:[],beasts:{},flames:[],mix:[],mourned:[],ruin:[],npc:{met:false,clock:0,talk:0,gone:false,said2:false},npcs:{},met:[],items:{},keeps:[],carved:[],recs:[],seen:['w:sword'],lit:['0:0'],deep:0,know:[]});
 let SV=newSave();
 function save(){try{localStorage.setItem(SKEY,JSON.stringify(SV))}catch(e){}}
 function loadSave(){try{const s=JSON.parse(localStorage.getItem(SKEY));if(!(s&&typeof s.f==='number'&&!s.done))return null;const o=Object.assign(newSave(),s);if(!s.seen)o.seen=null;if(!s.lit){o.lit=[];for(let f=0;f<=s.f;f++)o.lit.push(f+':0');if(s.cp)o.lit.push(s.f+':'+s.cp)}if(s.deep==null)o.deep=s.f;return o}catch(e){return null}}
@@ -706,7 +700,6 @@ function buildLevel(f){
  if(X.hole&&R()<.75){const h=X.hole,r=h.r;L.spawns.push({type:S.foes[Math.floor(R()*S.foes.length)],x:h.horiz?cc(r.cx+1):cc(h.b),z:h.horiz?cc(h.b):cc(r.cy+1)})}
  for(const r of nonStart){if(r===L.pre||r.hole||L.hunt&&L.hunt.nest===r)continue;const n=clamp(Math.round(r.w*r.h/24+R()*.8+f*.15),1,4);for(let k=0;k<n;k++)L.spawns.push({type:S.foes[Math.floor(R()*S.foes.length)],x:(r.x+1+R()*(r.w-2))*C,z:(r.y+1+R()*(r.h-2))*C})}
  const wid=WEAPON_AT[f];if(wid&&!SV.weapons.includes(wid)){const r=pick();weaponPick(cc(r.cx),cc(r.cy)+3,wid,f)}
- const sid=SHIELD_AT[f];if(sid&&!(SV.shields||[]).includes(sid)){const r=pick();weaponPick(cc(r.cx)-3,cc(r.cy)-2,sid,f)}
  // 霧の門
  for(const d of L.doors){const m=mesh(geo('fogp',()=>new T.PlaneGeometry(C,7)),gateMat(),cc(d.x)+d.dx*C/2,3.5,cc(d.y)+d.dy*C/2,grp);m.rotation.y=d.dx?Math.PI/2:0;L.fogs.push(m)}
  // 探索の仕掛け（大穴・格子・隠し部屋・情景・光の筋）
@@ -777,11 +770,10 @@ function weaponPick(x,z,wid,f){const g=new T.Group();g.position.set(x,0,z);L.grp
  pb.add('bone',Gs(.17,10,8),0xd8d0b8,.4,.15,-.3,0,0,0,.9,1,1.1);pb.add('void',Gs(.04,6,4),0x050404,.35,.17,-.15);pb.add('void',Gs(.04,6,4),0x050404,.45,.17,-.16);
  addParts(g,pb.build(false),Object.assign(levelMats(),{void:VOIDM}));
  const w=new T.Group();g.add(w);
- if(SHIELDS[wid]){addParts(w,shieldGeos(wid),WMATS);w.position.set(0,.55,0);w.rotation.set(-.35,.5,0)}
- else{addParts(w,weaponGeos(wid),WMATS);const len={sword:1.3,daggers:.7,spear:2.4,great:2}[wid]||1.2;w.position.set(0,len*.55+(wid==='spear'?.3:0),0);w.rotation.set(Math.PI/2+.25,0,.15);
+ {addParts(w,weaponGeos(wid),WMATS);const len={sword:1.3,daggers:.7,spear:2.4,great:2}[wid]||1.2;w.position.set(0,len*.55+(wid==='spear'?.3:0),0);w.rotation.set(Math.PI/2+.25,0,.15);
   if(wid==='daggers'){const w2=w.clone();w2.position.x=.35;w2.rotation.z=-.3;g.add(w2)}}
  const gl=mesh(GEO.glow,basic(0xe6dfcf,{transparent:true,opacity:.16,blending:T.AdditiveBlending,depthWrite:false}),0,.05,0,g);gl.rotation.x=-Math.PI/2;gl.scale.setScalar(.6);
- L.inter.push({type:'weapon',x,z,id:(SHIELDS[wid]?'s':'w')+f,wid,g,label:'拾う'});L.circles.push({x,z,r:.5})}
+ L.inter.push({type:'weapon',x,z,id:'w'+f,wid,g,label:'拾う'});L.circles.push({x,z,r:.5})}
 function chest(x,z,id,roll){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=Math.floor(roll*4)*Math.PI/2;L.grp.add(g);
  const M=levelMats();const pb=PB();pb.add('wood',Gb(1.1,.56,.7),0x4a3426,0,.28,0);[-.4,0,.4].forEach(a=>pb.add('metal',Gb(.07,.6,.74),0x5a554c,a,.3,0));pb.add('metal',Gb(1.14,.06,.74),0x5a554c,0,.04,0);
  addParts(g,pb.build(false),M);
@@ -1101,14 +1093,6 @@ function weaponGeos(id){if(WGEO[id])return WGEO[id];const pb=PB();
  else if(id==='spear'){pb.add('wood',Gz(.026,.03,2.35,7),0x4a3424,0,0,-.55);pb.add('metal',new T.OctahedronGeometry(.11,0),0xd0ccc4,0,0,1.98,0,0,0,.7,.22,2.6);pb.add('metal',Gt(.035,.012,5,10),0x6f6a5f,0,0,1.72);pb.add('leather',Gz(.032,.032,.3,7),0x2a1e16,0,0,-.1)}
  else{pb.add('metal',Gblade(.17,.035,1.8,.12),0x8d8a84,0,0,.22+.9);pb.add('metal',Gb(.04,.04,1.4),0x6a6760,0,0,.9);pb.add('metal',Gb(.56,.07,.09),0x4a4540,0,0,.2);pb.add('leather',Gz(.032,.034,.42,7),0x2a1e16,0,0,-.22);pb.add('metal',Gs(.055,8,6),0x4a4540,0,0,-.25)}
  return WGEO[id]=pb.build()}
-function shieldGeos(id){const k='sh_'+id;if(WGEO[k])return WGEO[k];const pb=PB();
- if(id==='round'){pb.add('wood',Gc(.4,.4,.055,20).rotateX(Math.PI/2),0x5a3e28);for(let i=-2;i<=2;i++)pb.add('wood',Gb(.012,.74-Math.abs(i)*.12,.01),0x3a2818,i*.15,0,.03);
-  pb.add('metal',Gt(.4,.028,6,24),0x5a554c);pb.add('metal',Gs(.1,12,6,0,TAU,0,Math.PI/2).rotateX(Math.PI/2),0x7a756c,0,0,.025);
-  for(let i=0;i<8;i++){const a=i/8*TAU;pb.add('metal',Gs(.018,5,4),0x8a857c,Math.cos(a)*.33,Math.sin(a)*.33,.035)}}
- else{pb.add('metal',Gb(.72,1.02,.07),0x4a4d55,0,-.08,0);[[0,.43,.76,.06],[0,-.6,.76,.06],[.36,-.08,.06,1.08],[-.36,-.08,.06,1.08]].forEach(([x,y,w,h])=>pb.add('metal',Gb(w,h,.09),0x3a3c42,x,y,0));
-  pb.add('metal',Gb(.1,.7,.03),0x8a7a50,0,-.05,.05);pb.add('metal',Gb(.46,.1,.03),0x8a7a50,0,.1,.05);
-  for(const[x,y]of[[-.3,.37],[.3,.37],[-.3,-.54],[.3,-.54]])pb.add('metal',Gs(.025,5,4),0x9a9488,x,y,.05)}
- return WGEO[k]=pb.build()}
 function mkPlayer(){const g=new T.Group(),b=new T.Group();b.position.y=.85;g.add(b);const n=new T.Group();n.position.y=-.85;b.add(n);
  const M={cloth:lam(0xffffff,Object.assign({vertexColors:true,roughness:.95},DN2())),leather:lam(0xffffff,Object.assign({vertexColors:true,roughness:.62},DN2())),metal:metal(0xffffff,{vertexColors:true,roughness:.45}),void:VOIDM,eye:hdr(0xffb070,2.2),core:hdr(0xffc27a,5)};
  const pb=PB();
@@ -1128,8 +1112,8 @@ function mkPlayer(){const g=new T.Group(),b=new T.Group();b.position.y=.85;g.add
  const[arm,w1]=mkArm(.3,1.38,0,.38),[arm2,w2]=mkArm(-.3,1.32,.04,.34);
  const legs=[-1,1].map(s=>{const l=new T.Group();l.position.set(s*.11,.82,0);n.add(l);const p=PB();p.add('cloth',Gd(.078,.066,.56),0x26201c);p.add('leather',Gd(.075,.082,.26),0x3a2a1c,0,-.5,0);p.add('leather',Gb(.12,.08,.24),0x33241a,0,-.78,.05);addParts(l,p.build(),M);return l});
  const lamp=mkLampG(M);lamp.position.set(-.34,.98,.13);n.add(lamp);
- const sh=new T.Group();n.add(sh);blob(g,.45);
- scene.add(g);return{g,b,arm,arm2,n,w1,w2,sh,legL:legs[0],legR:legs[1],lamp,cloak,core:M.core,lp:[.98,.66,.13,-.02]}}
+ blob(g,.45);
+ scene.add(g);return{g,b,arm,arm2,n,w1,w2,legL:legs[0],legR:legs[1],lamp,cloak,core:M.core,lp:[.98,.66,.13,-.02]}}
 function mkLampG(M){const lamp=new T.Group();fillLamp(lamp,M);return lamp}
 // 腰の灯：写真から起こした木の角灯（gear.glb）があればそれを。中に灯の芯（色は混ぜた火で変わる）を吊るす
 function fillLamp(lamp,M){if(GEAR.lantern){lamp.add(GEAR.lantern.clone());const c=new T.Mesh(new T.CylinderGeometry(.024,.024,.075,8),M.core);c.position.y=-.165;lamp.add(c);return lamp}
@@ -1139,11 +1123,7 @@ function refreshLamp(){const L=hero&&hero.lamp;if(!L||!hero.core)return;while(L.
 const LAMPC=new T.Color(0xffc27a);
 function updLampColor(){const c=new T.Color(0xffc27a),l=new T.Color(0xffb066);SV.mix.forEach((id,i)=>{const f=FLAMES[id];if(!f)return;const k=1/(i+2);c.lerp(new T.Color(f.col),k);l.lerp(new T.Color(f.col),k)});LAMPC.copy(c);lantern.color.copy(l)}
 function toggleLamp(){if(state!=='play'||P.dead)return;P.lampDown=!P.lampDown;$('#bLamp').classList.toggle('dim',P.lampDown);if(ac&&!muted){tone('sine',P.lampDown?420:620,P.lampDown?300:820,.18,.05);noise(.12,P.lampDown?600:1400,400,.08,1)}}
-function canGuard(){return !!(SV.shield&&SHIELDS[SV.shield]&&WEAPONS[SV.weapon].hands!==2)}
-function updShield(){const H=hero;while(H.sh.children.length)H.sh.remove(H.sh.children[0]);
- if(canGuard())addParts(H.sh,shieldGeos(SV.shield),WMATS);
- $('#bGuard').classList.toggle('show',canGuard())}
-function equip(id){if(!WEAPONS[id])id='sword';SV.weapon=id;const H=hero;updShield();
+function equip(id){if(!WEAPONS[id])id='sword';SV.weapon=id;const H=hero;
  [H.w1,H.w2].forEach(w=>{while(w.children.length)w.remove(w.children[0])});
  // 長剣と双短剣は、写真から起こした古い剣（gear.glb）があればそれを使う。槍と大剣は手続きの形
  const gk={sword:'sword',daggers:'dagger'}[id];
@@ -1210,7 +1190,7 @@ function sampleClip(tpl,c,u,Q,Pp){Q.set(tpl.restQ);Pp.set(tpl.restP);const C=tpl
  for(const[bi,t,v]of C.pos){const[i,f]=seek(t,x);for(let k=0;k<3;k++)Pp[bi*3+k]=f===0?v[i*3+k]:v[i*3+k]+(v[i*3+3+k]-v[i*3+k])*f}}
 function blendInto(Q,Pp,q2,p2,f,idx){const n=Q.length/4;for(let a=0,m=idx?idx.length:n;a<m;a++){const i=idx?idx[a]:a;
  T.Quaternion.slerpFlat(Q,i*4,Q,i*4,q2,i*4,f);for(let k=0;k<3;k++)Pp[i*3+k]+=(p2[i*3+k]-Pp[i*3+k])*f}}
-// L=[[動き, 割合, 重み]…] を混ぜる。G=[動き, 割合, 重み, 骨の番号]は、その骨だけ上から重ねる（盾を構える腕など）
+// L=[[動き, 割合, 重み]…] を混ぜる。G=[動き, 割合, 重み, 骨の番号]は、その骨だけ上から重ねる（腕だけ別の動きにするときなど）
 // key が変わったら、直前の姿勢から短く溶かしてつなぐ
 function rigPose(R,L,G,key,dt){const{q:Q,p:Pp,tq,tp}=R;
  if(key!==R.key){if(R.key){R.pq.set(Q);R.pp.set(Pp);R.fade=R.fadeT=(key==='loco'||R.key==='loco')?.14:.07}R.key=key}
@@ -1229,19 +1209,17 @@ function mkHeroRig(){const g=new T.Group(),b=new T.Group();b.position.y=.85;g.ad
  const R=mkRig(tp,m=>m==='glow'?M.eye:M.cloth);n.add(R.root);g.updateMatrixWorld(true);
  // 骨に付ける受け口。立ち姿（骨の基準の形）のとき、世界に対して向き wq になるよう回しておく
  const sock=(bone,wq)=>{const s=new T.Group(),bo=R.bones[R.by[bone]];bo.add(s);s.quaternion.copy(bo.getWorldQuaternion(new T.Quaternion()).invert().multiply(wq||new T.Quaternion()));return s};
- // 握り：刃（武器の +Z）は小指から人差し指の向き、刃の平たい面（武器の Y）は手のひらの向き。盾：面（+Z）は前腕の外側、横（X）は前腕に沿う
+ // 握り：刃（武器の +Z）は小指から人差し指の向き、刃の平たい面（武器の Y）は手のひらの向き
  const SK=tp.sockets,V3=a=>new T.Vector3(a[0],a[1],a[2]).normalize();
  const qz=(f,u)=>{const z=V3(f),y=V3(u),x=new T.Vector3().crossVectors(y,z).normalize();y.crossVectors(z,x);return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
  const qx=(f,u)=>{const x=V3(f),z=V3(u),y=new T.Vector3().crossVectors(z,x).normalize();z.crossVectors(x,y);return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,z))};
- const w1=sock('grip_R',SK&&qz(SK['grip.R'].fwd,SK['grip.R'].up)),w2=sock('grip_L',SK&&qz(SK['grip.L'].fwd,SK['grip.L'].up)),
-  shs=sock('shield_L',SK?qx(SK['shield.L'].fwd,SK['shield.L'].up):new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI/2)),sh=new T.Group();sh.position.z=SK?.03:.05;shs.add(sh);
+ const w1=sock('grip_R',SK&&qz(SK['grip.R'].fwd,SK['grip.R'].up)),w2=sock('grip_L',SK&&qz(SK['grip.L'].fwd,SK['grip.L'].up));
  const lamp=mkLampG(M);sock('lamp').add(lamp);
- R.guard=['shoulder_L','upper_arm_L','forearm_L','hand_L'].concat(R.bones.map(b=>b.name).filter(k=>/^(thumb|index|middle|ring|pinky)_\d+_L$/.test(k))).map(k=>R.by[k]).filter(i=>i!==undefined);
  // 外套の鎖の骨：ばねで揺らす（走ると後ろへなびき、向きを変えると振られる）
  const cl=[];R.bones.forEach((bo,i)=>{const m=/^cloak_(\d+)_(\d+)$/.exec(bo.name);if(!m)return;const wq=bo.getWorldQuaternion(new T.Quaternion()).invert();
   cl.push({i,c:+m[1],k:+m[2],ax:new T.Vector3(1,0,0).applyQuaternion(wq),az:new T.Vector3(0,0,1).applyQuaternion(wq),x:0,vx:0,z:0,vz:0})});R.cloak=cl;R.cf=P.face;
  blob(g,.45);scene.add(g);const dm=()=>new T.Group();
- return{g,b,n,arm:dm(),arm2:dm(),legL:dm(),legR:dm(),w1,w2,sh,lamp,cloak:{material:{userData:{u:{uV:{value:new T.Vector2()},uA:{value:0}}}}},core:M.core,rig:R,lp:[.05,-.27,.06,-.09]}}
+ return{g,b,n,arm:dm(),arm2:dm(),legL:dm(),legR:dm(),w1,w2,lamp,cloak:{material:{userData:{u:{uV:{value:new T.Vector2()},uA:{value:0}}}}},core:M.core,rig:R,lp:[.05,-.27,.06,-.09]}}
 const ATKC={o:'overhead',t:'thrust',x:'cross',spin:'spin',dash:'dash'};
 function atkClip(m){if(m.style==='h'||m.style==='h2'){const d=(m.style==='h2'?-1:1)*(m.dir||1);return m.hand==='L'?(d>0?'slashL2':'slashL1'):(d>0?'slash1':'slash2')}return ATKC[m.style]||'slash1'}
 // 足どり：止まる・歩く・走るを、速さで混ぜる。足の運びは歩いた距離（walk）に合わせる
@@ -1263,7 +1241,7 @@ function heroRigUpd(H,k,dt){const a=P.act;let L,key=a||'loco';
  else if(a==='roll'||a==='heal'||a==='stag'||a==='crit'){L=[[a,k,1]];if(a==='roll'||a==='heal')key=a+P.swing}
  else if(a==='death')L=[['death',clamp(P.actT/(LOCO().death||1.3),0,1),1]];
  else{const sp=Math.hypot(P.vx,P.vz);H.gph=(H.gph||0)+dt*sp/locoLen(sp);L=rigLoco(sp,H.gph);key='loco'}
- rigPose(H.rig,L,['guard',.5,P.shk||0,H.rig.guard],key,dt);rigCloak(H.rig,dt)}
+ rigPose(H.rig,L,null,key,dt);rigCloak(H.rig,dt)}
 function swapHero(){const old=hero.g,h=mkHeroRig();h.g.position.copy(old.position);h.g.rotation.copy(old.rotation);scene.remove(old);
  for(const k in hero)delete hero[k];Object.assign(hero,h);try{equip(SV.weapon)}catch(e){}}
 // models/hero.glb を読む。.glb を置けない公開先のために、同じ中身を base64 で包んだ models/hero.glb.json も試す
@@ -1775,8 +1753,9 @@ function ruinPillar(p){const dm=new T.Object3D();dm.position.set(p.x,0,p.z);dm.r
 
 /* ================= 主人公 ================= */
 const hero=mkPlayer();
-const P={x:0,z:0,face:0,vx:0,vz:0,hp:100,st:90,flask:3,act:null,actT:0,dur:0,buf:null,bufT:0,combo:0,sinceAtk:9,swing:0,stDelay:0,iframe:false,lock:null,dead:false,kx:0,kz:0,healed:false,rx:0,rz:0,walk:0,mx:0,mz:0,guardT:9,guardHeld:false,guarding:false,lockLos:0,lampDown:false,lampK:0};
-const cam={yaw:0,pitch:.42,dist:6.4,tx:0,ty:1.6,tz:0,shake:0};
+const P={x:0,z:0,face:0,vx:0,vz:0,hp:100,st:90,flask:3,act:null,actT:0,dur:0,buf:null,bufT:0,combo:0,sinceAtk:9,swing:0,stDelay:0,iframe:false,lock:null,dead:false,kx:0,kz:0,healed:false,rx:0,rz:0,walk:0,mx:0,mz:0,lockLos:0,lampDown:false,lampK:0};
+// 自キャラの近くから（距離 3.8m）。見る点は回る中心より少し上：主人公は画面の下寄りに、行く手と敵は頭の上に見える
+const cam={yaw:0,pitch:.28,dist:3.8,tx:0,ty:1.5,tz:0,lift:.35,shake:0};
 let state='boot',hitstop=0,lastFlow=0,revealT=0,lightT=0,hurtFx=0;
 
 /* ================= 粒子 ================= */
@@ -1797,7 +1776,7 @@ function initAudio(){if(ac)return;try{ac=new(window.AudioContext||window.webkitA
  const n=ac.createBufferSource();n.buffer=noiseBuf;n.loop=true;const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=220;const ng=ac.createGain();ng.gain.value=.05;n.connect(lp);lp.connect(ng);ng.connect(master);n.start()}catch(e){ac=null}}
 function tone(type,f1,f2,dur,vol,delay=0){if(!ac||muted)return;const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.02)}
 function noise(dur,f1,f2,vol,q=1){if(!ac||muted)return;const t=ac.currentTime,s=ac.createBufferSource(),bp=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;bp.type='bandpass';bp.Q.value=q;bp.frequency.setValueAtTime(f1,t);bp.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(bp);bp.connect(g);g.connect(master);s.start(t);s.stop(t+dur)}
-const SFX={parry:()=>{tone('triangle',1900,1300,.35,.12);noise(.15,5000,2500,.3,2)},block:()=>{tone('square',700,420,.12,.07);noise(.12,3000,1200,.25,1.5)},crit:()=>{tone('sine',110,40,.5,.4);noise(.4,1500,200,.45)},
+const SFX={block:()=>{tone('square',700,420,.12,.07);noise(.12,3000,1200,.25,1.5)},crit:()=>{tone('sine',110,40,.5,.4);noise(.4,1500,200,.45)},
  quick:()=>noise(.1,3600,1400,.18,.9),thrust:()=>noise(.15,2200,800,.24,1.2),swing:()=>noise(.18,2400,500,.25,.8),heavy:()=>noise(.3,1600,200,.35,.8),hit:()=>{tone('sine',140,50,.18,.35);noise(.1,900,300,.3)},roll:()=>noise(.28,500,150,.2),
  hurt:()=>{tone('sawtooth',220,70,.3,.12);noise(.2,700,200,.3)},heal:()=>[523,784].forEach((f,i)=>tone('sine',f,f,.5,.08,i*.15)),pick:()=>[659,988].forEach((f,i)=>tone('triangle',f,f,.6,.07,i*.12)),
  die:()=>tone('sawtooth',160,40,1.6,.12),kill:()=>noise(.5,400,80,.25),roar:()=>{tone('sawtooth',70,40,1.4,.18);noise(1.2,300,90,.35,.5)},rest:()=>noise(1,300,900,.15,.5),
@@ -2115,8 +2094,7 @@ const TABS=[['eq','装備'],['acc','装身具'],['tool','道具'],['keep','遺�
 let invTab='eq',invSel=null,invFrom='play';
 const para=t=>t.split('\n').map(s=>`<p>${s}</p>`).join('');
 function invData(tab){const E=[],H=t=>E.push({h:t});
- if(tab==='eq'){H('武器');SV.weapons.forEach(id=>{const w=WEAPONS[id],on=id===SV.weapon;E.push({key:'w:'+id,name:w.name,kind:'武器',eq:on,x:w.desc,ef:w.hands===2?'両手で扱う。持つあいだ、盾は背に負う。':'片手で扱う。',acts:[[on?'手にしている':'手にする',()=>{equip(id);SFX.pick()},on]]})});
-  if(SV.shields.length){H('盾');SV.shields.forEach(id=>{const s=SHIELDS[id],on=id===SV.shield;E.push({key:'s:'+id,name:s.name,kind:'盾',eq:on,x:s.desc,ef:on&&WEAPONS[SV.weapon].hands===2?'いまは両手の武器を持っているので、背に負っている。':'',acts:[[on?'外す':'構える',()=>{SV.shield=on?null:id;updShield();SFX.pick()}]]})})}}
+ if(tab==='eq'){H('武器');SV.weapons.forEach(id=>{const w=WEAPONS[id],on=id===SV.weapon;E.push({key:'w:'+id,name:w.name,kind:'武器',eq:on,x:w.desc,ef:w.hands===2?'両手で扱う。':'片手で扱う。',acts:[[on?'手にしている':'手にする',()=>{equip(id);SFX.pick()},on]]})});}
  if(tab==='acc')RELICS.filter(r=>SV.relics.includes(r.id)).forEach(r=>{const i=r.desc.indexOf('。');E.push({key:'r:'+r.id,name:r.name,kind:'装身具',x:r.desc.slice(i+1),ef:r.desc.slice(0,i+1)+'　身につけているだけで効く。'})});
  if(tab==='tool'){E.push({key:'t:flask',name:`回復の瓶　${P.flask} / ${maxFlask()}`,kind:'道具',x:'灯持ちが腰に提げる瓶。中身は、残り火の熱を溶かした湯だという。',ef:'飲むと体力が戻る。残り火で休むと満ちる。'});
   for(const id in SV.items){const n=SV.items[id];if(!n||!ITEMS[id])continue;const I=ITEMS[id];E.push({key:'i:'+id,name:I.name+(n>1?`　×${n}`:''),kind:'道具',x:I.x,ef:I.ef,acts:I.use?[[I.use,()=>useItem(id),invFrom==='rest'||P.hp>=maxHp()]]:null,note:I.use&&P.hp>=maxHp()?'いまは傷を負っていない。':''})}}
@@ -2186,12 +2164,12 @@ const KM={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',ArrowLeft:'l',Key
 addEventListener('keydown',e=>{if(e.code==='Space'||e.code.startsWith('Arrow')||e.code==='Tab')e.preventDefault();if(e.repeat)return;
  if(state==='talk'){if(['Space','Enter','KeyE','KeyJ','Escape'].includes(e.code))advance();const d=/^Digit([1-4])$/.exec(e.code);if(d)choose(+d[1]-1);return}
  if(KM[e.code])keys[KM[e.code]]=true;
- if(state==='play'){if(e.code==='KeyI')openInv(null,null,'play');if(e.code==='KeyX')cycleWeapon();if(e.code==='KeyF')toggleLamp();if(e.code==='Space')rollDown();if(e.code==='ShiftLeft'||e.code==='ShiftRight'||e.code==='KeyL')guardDown();if(e.code==='Tab')switchTarget(1);const a={KeyJ:'atk',KeyK:'heavy',KeyR:'heal',KeyQ:'lock',KeyE:'use',KeyM:'map'}[e.code];if(a)press(a);if(e.code==='Escape'&&!document.pointerLockElement||e.code==='KeyP')openPause()}
+ if(state==='play'){if(e.code==='KeyI')openInv(null,null,'play');if(e.code==='KeyX')cycleWeapon();if(e.code==='KeyF')toggleLamp();if(e.code==='Space')rollDown();if(e.code==='Tab')switchTarget(1);const a={KeyJ:'atk',KeyK:'heavy',KeyR:'heal',KeyQ:'lock',KeyE:'use',KeyM:'map'}[e.code];if(a)press(a);if(e.code==='Escape'&&!document.pointerLockElement||e.code==='KeyP')openPause()}
  else if(e.code==='Escape'||(e.code==='KeyM'&&$('#mapov').classList.contains('show'))||(e.code==='KeyI'&&$('#inv').classList.contains('show')))closeMenus()});
-addEventListener('keyup',e=>{if(KM[e.code])keys[KM[e.code]]=false;if(e.code==='Space')rollUp();if(e.code==='ShiftLeft'||e.code==='ShiftRight'||e.code==='KeyL')guardUp()});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false;guardUp();if(state==='play')openPause()});
+addEventListener('keyup',e=>{if(KM[e.code])keys[KM[e.code]]=false;if(e.code==='Space')rollUp()});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;if(state==='play')openPause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')openPause()});
-addEventListener('wheel',e=>{cam.dist=clamp(cam.dist+e.deltaY*.006,3.5,10)},{passive:true});
+addEventListener('wheel',e=>{cam.dist=clamp(cam.dist+e.deltaY*.006,2.8,8)},{passive:true});
 addEventListener('contextmenu',e=>e.preventDefault());
 let locked=false,drag=null,lastTouch=0;
 function lockMouse(){if(isTouch)return;try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
@@ -2208,8 +2186,8 @@ addEventListener('pointermove',e=>{if(e.pointerId===stick.id){let dx=e.clientX-s
  else if(e.pointerId===look.id){lastLook=wt;if(!P.lock)cam.yaw-=(e.clientX-look.x)*.008;else flick((e.clientX-look.x)*1.6);cam.pitch=clamp(cam.pitch+(e.clientY-look.y)*.005,.05,1.05);look.x=e.clientX;look.y=e.clientY}});
 function endTouch(e){if(e.pointerId===stick.id){stick.id=null;stick.ix=stick.iy=0;stickEl.style.display='none'}if(e.pointerId===look.id)look.id=null}
 addEventListener('pointerup',endTouch);addEventListener('pointercancel',endTouch);
-[['#bAtk','atk'],['#bHeavy','heavy'],['#bRoll','roll'],['#bGuard','guard'],['#bHeal','heal'],['#bLock','lock'],['#bUse','use']].forEach(([id,a])=>{const b=$(id);
- b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();b.classList.add('on');if(a==='roll')rollDown();else if(a==='guard')guardDown();else press(a)});const off=()=>{if(b.classList.contains('on')){if(a==='roll')rollUp();if(a==='guard')guardUp()}b.classList.remove('on')};b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)});
+[['#bAtk','atk'],['#bHeavy','heavy'],['#bRoll','roll'],['#bHeal','heal'],['#bLock','lock'],['#bUse','use']].forEach(([id,a])=>{const b=$(id);
+ b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();b.classList.add('on');if(a==='roll')rollDown();else press(a)});const off=()=>{if(b.classList.contains('on')){if(a==='roll')rollUp()}b.classList.remove('on')};b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)});
 $('#bLamp').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();toggleLamp()});
 $('#bPause').onclick=()=>openPause();$('#bMap').onclick=()=>press('map');
 
@@ -2218,13 +2196,11 @@ let lastLook=-9,flickAcc=0,flickCd=0;
 function flick(dx){if(flickCd>0)return;flickAcc+=dx;if(Math.abs(flickAcc)>110){switchTarget(flickAcc>0?1:-1);flickAcc=0;flickCd=.35}}
 function rollDown(){press('roll')}
 function rollUp(){}
-function guardDown(){P.guardHeld=true;P.guardT=0}
-function guardUp(){P.guardHeld=false}
 function press(a){if(state!=='play'||P.dead)return;
  if(a==='lock')return toggleLock();if(a==='use')return interact();if(a==='map')return openMap();
  P.buf=a;P.bufT=.35;tryStart()}
 function tryStart(){if(!P.buf||P.dead)return;
- if(P.act){const k=P.actT/P.dur;if(P.act==='stag'||P.act==='heal'||P.act==='crit')return;if(P.act==='block'&&P.actT<.15)return;if(P.act==='block'){startAct(P.buf);return}if(!((P.act==='atk'&&k>.6)||(P.act==='heavy'&&k>.75&&P.buf==='roll')||(P.act==='atk'&&P.buf==='roll'&&k>.45)))return}
+ if(P.act){const k=P.actT/P.dur;if(P.act==='stag'||P.act==='heal'||P.act==='crit')return;if(!((P.act==='atk'&&k>.6)||(P.act==='heavy'&&k>.75&&P.buf==='roll')||(P.act==='atk'&&P.buf==='roll'&&k>.45)))return}
  startAct(P.buf)}
 function startAct(a){
  if(a==='heal'){if(P.flask<=0){P.buf=null;return}}else if(P.st<=0){return}
@@ -2275,17 +2251,9 @@ function killEnemy(e){e.dead=true;e.deadT=0;SFX.kill();burst(e.x,1,e.z,0x8a8070,
  if(!e.summoned){SV.echoes+=e.echo}
  if(e.boss)bossDown(e);if(e.beast)beastDown(e)}
 function hurtPlayer(dmg,sx,sz,kb=7,src=null,kind='melee'){if(P.dead||P.iframe||state!=='play')return false;
- const front=Math.abs(adiff(Math.atan2(sx-P.x,sz-P.z),P.face))<1.7,G=SHIELDS[SV.shield]||{red:0,parry:0};
- if(P.guarding&&front&&kind!=='grab'){
-  const fx2=P.x+Math.sin(P.face)*.6,fz2=P.z+Math.cos(P.face)*.6;
-  if((kind==='melee'||kind==='bash')&&P.guardT<G.parry){SFX.parry();hitstop=.2;cam.shake=.2;burst(fx2,1.3,fz2,0xffe6a0,16,6,3,6);
-   if(src&&!src.dead){if(src.boss){src.poiseD+=60;src.poiseT=3;if(src.poiseD>=src.d.poise){src.poiseD=0;stun(src)}else{src.st='stag';src.t=0;src.vx=src.vz=0}}else stun(src);src.showT=7}
-   P.act='block';P.actT=0;P.dur=.2;return false}
-  P.st-=dmg*(kind==='bash'?3:1.1);SFX.block();burst(fx2,1.2,fz2,0xffd8a0,8,4,2,6);const dx=P.x-sx,dz=P.z-sz,d=Math.hypot(dx,dz)||1;
-  if(P.st>=0){P.hp-=dmg*(1-G.red)*(1-fx('def'));P.kx=dx/d*kb*.35;P.kz=dz/d*kb*.35;P.act='block';P.actT=0;P.dur=.3;P.stDelay=.6;cam.shake=.12;if(P.hp<=0)die();return true}
-  P.st=0;P.guardHeld=false;dmg*=.6}
+ const front=Math.abs(adiff(Math.atan2(sx-P.x,sz-P.z),P.face))<1.7;
  P.hp-=dmg*(1-fx('def'));hurtFx=1;cam.shake=.35;hitstop=.08;SFX.hurt();burst(P.x,1.2,P.z,0x7a0c0c,10,4,3);
- const dx=P.x-sx,dz=P.z-sz,d=Math.hypot(dx,dz)||1;if(P.armor){P.kx=dx/d*kb*.15;P.kz=dz/d*kb*.15}else{P.kx=dx/d*kb;P.kz=dz/d*kb;P.act='stag';P.actT=0;P.dur=P.guarding?.9:.4;P.buf=null}
+ const dx=P.x-sx,dz=P.z-sz,d=Math.hypot(dx,dz)||1;if(P.armor){P.kx=dx/d*kb*.15;P.kz=dz/d*kb*.15}else{P.kx=dx/d*kb;P.kz=dz/d*kb;P.act='stag';P.actT=0;P.dur=.4;P.buf=null}
  if(kind==='grab'){P.act='stag';P.actT=0;P.dur=1.1;P.buf=null;SFX.crit();burst(P.x,1.2,P.z,0x8a1010,18,4,4)}
  if(P.hp<=0)die();return true}
 function die(){P.dead=true;P.hp=0;P.act='death';P.actT=0;P.dur=99;P.lock=null;SV.deaths++;SFX.die();
@@ -2310,7 +2278,6 @@ function interact(){const it=nearIt;if(!it)return;
  if(it.type==='ret')return takeRet(it);
  if(it.type==='shut'){SFX.rattle();cam.shake=.12;toast('','開かない','向こう側から閂が掛けられている');return}
  if(it.type==='lore'){SV.taken.push(it.id);SV.lore.push(it.idx);L.grp.remove(it.g);L.inter.splice(L.inter.indexOf(it),1);L.circles=L.circles.filter(c=>!(c.x===it.x&&c.z===it.z));SFX.pick();toast('記録',LORE[it.idx].t,'',['rec','l:'+it.idx]);save();return}
- if(it.type==='weapon'&&SHIELDS[it.wid]){SV.shields.push(it.wid);if(!SV.shield)SV.shield=it.wid;updShield();L.grp.remove(it.g);L.inter.splice(L.inter.indexOf(it),1);L.circles=L.circles.filter(c=>!(c.x===it.x&&c.z===it.z));SFX.pick();toast('装備',SHIELDS[it.wid].name,'',['eq','s:'+it.wid]);save();return}
  if(it.type==='weapon'){SV.weapons.push(it.wid);L.grp.remove(it.g);L.inter.splice(L.inter.indexOf(it),1);L.circles=L.circles.filter(c=>!(c.x===it.x&&c.z===it.z));SFX.pick();toast('装備',WEAPONS[it.wid].name,'',['eq','w:'+it.wid]);save();return}
  if(it.type==='chest'){it.off=true;SV.taken.push(it.id);it.anim=0;SFX.pick();
   const s=L.f>>1,pool=RELICS.filter(r=>r.tier<=s&&!SV.relics.includes(r.id)).sort((a,b)=>b.tier-a.tier);
@@ -2343,8 +2310,7 @@ function updPlayer(dt){
  P.mx=-sy*iz+cy*ix;P.mz=-cy*iz-sy*ix;const mag=Math.hypot(P.mx,P.mz);
  P.sinceAtk+=dt;P.stDelay-=dt;P.bufT-=dt;if(P.bufT<=0)P.buf=null;
  if(P.lock&&(P.lock.dead||Math.hypot(P.lock.x-P.x,P.lock.z-P.z)>24))P.lock=null;
- let tvx=0,tvz=0,face=true;P.iframe=false;P.armor=false;P.guardT+=dt;flickCd-=dt;flickAcc*=Math.exp(-dt*6);
- P.guarding=P.guardHeld&&canGuard()&&(!P.act||P.act==='block');
+ let tvx=0,tvz=0,face=true;P.iframe=false;P.armor=false;flickCd-=dt;flickAcc*=Math.exp(-dt*6);
  if(P.lock){if(!los(P.x,P.z,P.lock.x,P.lock.z))P.lockLos=(P.lockLos||0)+dt;else P.lockLos=0;if(P.lockLos>2.5)P.lock=null}
  if(P.act){P.actT+=dt;const k=P.actT;const fwx=Math.sin(P.face),fwz=Math.cos(P.face);face=false;
   if(P.act==='atk'||P.act==='heavy'){const m=P.mv,a0=m.wind,a1=a0+m.act;
@@ -2358,18 +2324,16 @@ function updPlayer(dt){
    if(!P.critDone&&k>=.5&&e){P.critDone=true;const W=WEAPONS[SV.weapon],mul=P.critKind==='back'?2.6:2.2,dmg=W.heavy.dmg*atkMul()*mul*(1+fx('heavy')*.5);
     e.st='stag';damageEnemy(e,dmg,0,Math.sin(P.face),Math.cos(P.face));hitstop=.2;cam.shake=.4;SFX.crit();burst(e.x,1.2*Math.min(e.sc,1.5),e.z,0x8a1010,22,5,5);
     if(!e.dead){e.st='stag';e.t=-.7;e.kx=Math.sin(P.face)*5;e.kz=Math.cos(P.face)*5}}}
-  else if(P.act==='block'){tvx=0;tvz=0}
   else if(P.act==='roll'){const sp=WEAPONS[SV.weapon].roll.spd*(1-k/P.dur*.6);tvx=P.rx*sp;tvz=P.rz*sp;P.iframe=k>.03&&k<.38}
   else if(P.act==='heal'){tvx=P.mx*1.6;tvz=P.mz*1.6;if(!P.healed&&k>.55){P.healed=true;P.hp=Math.min(maxHp(),P.hp+maxHp()*(.45+fx('heal')));SFX.heal();burst(P.x,1,P.z,0xf0c766,12,1.5,3,-1)}}
   if(P.act!=='death'&&P.actT>=P.dur){if(P.act==='atk')P.sinceAtk=0;P.act=null}}
- if(!P.act){const sp=WEAPONS[SV.weapon].spd*(P.guarding?SHIELDS[SV.shield].slow:1);tvx=P.mx*sp;tvz=P.mz*sp;face=true;tryStart()}
+ if(!P.act){const sp=WEAPONS[SV.weapon].spd;tvx=P.mx*sp;tvz=P.mz*sp;face=true;tryStart()}
  if(P.act==='atk'||P.act==='heavy'){/* 方向は振り始めに決めたまま */}
  const kk=1-Math.exp(-dt*(P.act==='roll'?30:14));P.vx+=(tvx-P.vx)*kk;P.vz+=(tvz-P.vz)*kk;
- if(P.act==='block'&&P.lock&&!P.lock.dead)face=true;
  if(face&&!P.dead){if(P.lock){const tf=Math.atan2(P.lock.x-P.x,P.lock.z-P.z);P.face+=adiff(tf,P.face)*Math.min(1,dt*12)}else if(mag>.1){P.face+=adiff(Math.atan2(P.mx,P.mz),P.face)*Math.min(1,dt*14)}}
  P.x+=(P.vx+P.kx)*dt;P.z+=(P.vz+P.kz)*dt;const kd=Math.exp(-dt*8);P.kx*=kd;P.kz*=kd;
  collide(P,.4);
- if(!P.act||P.act==='heal'){if(P.stDelay<=0)P.st=Math.min(maxSt(),P.st+(P.act==='heal'?20:P.guarding?20:50)*dt)}
+ if(!P.act||P.act==='heal'){if(P.stDelay<=0)P.st=Math.min(maxSt(),P.st+(P.act==='heal'?20:50)*dt)}
  if(P.st<=0&&P.stEmpty!==true){P.stEmpty=true;const sb=$('#stb');sb.classList.remove('empty');void sb.offsetWidth;sb.classList.add('empty')}else if(P.st>0)P.stEmpty=false;
  P.walk+=dt*Math.hypot(P.vx,P.vz)*2.2;
  // 残滓を拾う
@@ -2503,7 +2467,7 @@ function unlockMouse(){if(document.pointerLockElement)document.exitPointerLock()
 function setPlaying(on){document.body.classList.toggle('playing',on)}
 function openPause(){if(state!=='play')return;state='menu';show('#pause',true);markNew();resetInput();unlockMouse()}
 function openMap(){if(state!=='play')return;state='menu';show('#mapov',true);drawMap($('#bigmap'),560,true);resetInput();unlockMouse()}
-function resetInput(){for(const k in keys)keys[k]=false;P.guardHeld=false;stick.id=null;stick.ix=stick.iy=0;stickEl.style.display='none';look.id=null}
+function resetInput(){for(const k in keys)keys[k]=false;stick.id=null;stick.ix=stick.iy=0;stickEl.style.display='none';look.id=null}
 function closeMenus(){if(state!=='menu')return;if($('#inv').classList.contains('show')){closeInv();return}if($('#warp').classList.contains('show')){show('#warp',false);document.body.classList.remove('warp-open');return}
  ['#pause','#rest','#mapov'].forEach(i=>show(i,false));state='play';canvas.focus();lockMouse()}
 $('#pResume').onclick=closeMenus;$('#rLeave').onclick=closeMenus;$('#mClose').onclick=closeMenus;
@@ -2559,9 +2523,6 @@ function update(rdt){
   else if(m.style==='dash'){H.arm.rotation.set(.3,-1.3,0);H.arm2.rotation.set(.3,1.3,0);lean=st===2?.45:st===1?.2:0}
   else if(m.style==='x'){swingPose(H.arm,'h',st,kk,-1);swingPose(H.arm2,'h',st,kk,1)}
   else swingPose(m.hand==='L'?H.arm2:H.arm,m.style,st,kk,(m.dir||1))}
- const gp=P.guarding&&!P.act||P.act==='block';if(gp){H.arm2.rotation.set(-.2,.5,0)}
- P.shk=(P.shk||0)+((gp?1:0)-(P.shk||0))*Math.min(1,dt*18);const q=P.shk;
- if(!H.rig){H.sh.position.set(lerp(-.5,-.08,q),lerp(1.05,1.18,q),lerp(0,.5,q));H.sh.rotation.set(0,lerp(-Math.PI/2,0,q),0)}
  if(P.act==='crit'){const t=P.actT;H.arm.rotation.set(.04,0,0);H.arm.position.z=t<.4?lerp(0,-.5,t/.4):t<.55?lerp(-.5,.6,(t-.4)/.15):lerp(.6,0,clamp((t-.55)/.5,0,1))}
  H.b.rotation.y=spinY;
  if(H.rig){const sp=!(LOCO().rollSpin===false);H.b.rotation.x=lean+(P.act==='roll'&&sp?k*Math.PI*2:0);H.b.position.y=P.act==='roll'&&sp?.55:.85}
@@ -2601,7 +2562,7 @@ function update(rdt){
   if(P.lock){const e=P.lock,a=Math.atan2(e.x-P.x,e.z-P.z)+Math.PI;cam.yaw+=adiff(a,cam.yaw)*Math.min(1,rdt*7);cam.pitch+=((e.boss||e.beast?.26:.32)-cam.pitch)*Math.min(1,rdt*3);gx=lerp(P.x,e.x,.25);gz=lerp(P.z,e.z,.25);if(e.boss)wantD=cam.dist+1.6;if(e.beast)wantD=cam.dist+2.4}
   else if(cam.recenter>0){cam.recenter-=rdt;cam.yaw+=adiff(P.face+Math.PI,cam.yaw)*Math.min(1,rdt*14)}
   else if(state==='play'&&wt-lastLook>.9&&moving&&P.act!=='roll'){const t=P.face+Math.PI,df=adiff(t,cam.yaw);if(Math.abs(df)<2.3)cam.yaw+=df*Math.min(1,rdt*1.3)}
-  if(state==='play'&&wt-lastLook>2&&!P.lock)cam.pitch+=(.42-cam.pitch)*Math.min(1,rdt*.8);
+  if(state==='play'&&wt-lastLook>2&&!P.lock)cam.pitch+=(.28-cam.pitch)*Math.min(1,rdt*.8);
   if(P.act==='crit')wantD=Math.min(wantD,4.2);
   cam.cd=cam.cd||cam.dist;cam.cd+=(wantD-cam.cd)*Math.min(1,rdt*3);
   const kk=1-Math.exp(-rdt*12);cam.tx+=(gx-cam.tx)*kk;cam.tz+=(gz-cam.tz)*kk;
@@ -2609,7 +2570,7 @@ function update(rdt){
   for(let s=.3;s<=cam.cd;s+=.25){if(opaque(Math.floor((cam.tx+dx*s)/C),Math.floor((cam.tz+dz*s)/C))&&cam.ty+dy*s<7.2){dist=Math.max(1.2,s-.35);break}}
   cam.shake=Math.max(0,cam.shake-rdt);const sh=cam.shake*.35;
   camera.position.set(cam.tx+dx*dist+(Math.random()-.5)*sh,cam.ty+dy*dist+(Math.random()-.5)*sh,cam.tz+dz*dist+(Math.random()-.5)*sh);
-  camera.lookAt(cam.tx,cam.ty,cam.tz)}
+  camera.lookAt(cam.tx,cam.ty+cam.lift,cam.tz)}
  if(window.__camO){const o=window.__camO;camera.position.set(o[0],o[1],o[2]);camera.lookAt(o[3],o[4],o[5])}
  // HUD
  if(state!=='title'&&L){hud();mapT-=rdt;if(mapT<=0){mapT=.15;drawMap($('#mini'),264,false)}}
@@ -2636,7 +2597,7 @@ addEventListener('resize',resize);applyGfx();
 loadRig();loadGear();
 state='title';$('#load').remove();requestAnimationFrame(loop);
 window.__ri=()=>{renderer.info.autoReset=false;renderer.info.reset();renderer.render(scene,camera);const i=renderer.info.render;const o={calls:i.calls,tris:i.triangles,progs:renderer.info.programs.length,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures};renderer.info.autoReset=true;return o};
-window.__dbg={P,RIG,GEAR,stick,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,guardDown,guardUp,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
+window.__dbg={P,RIG,GEAR,stick,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
 })();
 </script>
 </body>

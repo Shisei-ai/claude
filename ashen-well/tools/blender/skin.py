@@ -35,15 +35,6 @@ def bones(J):
         f = hand_frame(J, s)
         B[f'grip.{L}'] = (f['grip'], f['grip'] + f['axis'] * .1, f'hand.{L}', False)
         rolls[f'grip.{L}'] = f['n']
-    # 盾：左の前腕の外側（手の甲の側）
-    f = hand_frame(J, 'l')
-    e, w = Vector(J['l-elbow']), Vector(J['l-hand'])
-    fd = (w - e).normalized()
-    out = -f['n']
-    out = (out - fd * out.dot(fd)).normalized()
-    c = e.lerp(w, .55) + out * .055
-    B['shield.L'] = (c, c + fd * .1, 'forearm.L', False)
-    rolls['shield.L'] = out
     # 灯：吊り帯の端（左の腰の前）
     lp = Vector(J['l-upper-leg']) + Vector((.1, -.1, 0))
     B['lamp'] = (lp, lp + Vector((0, 0, .1)), 'hips', False)
@@ -55,7 +46,7 @@ def sockets_extra(B, rolls):
     glTF は Blender の (x, y, z) を (x, z, -y) にする"""
     g = lambda v: [v.x, v.z, -v.y]
     ex = {}
-    for k in ('grip.L', 'grip.R', 'shield.L'):
+    for k in ('grip.L', 'grip.R'):
         h, t, _, _ = B[k]
         ex[k] = {'fwd': g((t - h).normalized()), 'up': g(rolls[k].normalized())}
     return ex
