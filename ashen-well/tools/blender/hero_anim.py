@@ -248,7 +248,8 @@ def mirror(P):
 
 
 # ---------------------------------------------------------------- 素材の動き（リターゲット）
-LOCO = {}
+LOCO = {'rollSpin': False}
+ROLL_END = 32   # 前転の素材の、起き上がりかけたところ（毎秒 30 コマで数えて）。そこから立ち姿へ溶かす
 TILT = 50   # 剣を持つ手首を小指の側へ折る角度（素材の人は素手なので、そのままだと刃が水平に突き出る）
 def blade(P, L, ang):
     """剣の向きを、手のひらの向きの軸のまわりに ang 度まわす（手首を小指の側へ折ると、刃先が下がる）"""
@@ -278,6 +279,100 @@ def asset_once(RT, clip, hold=('R',), tilt=0.0, a=0, b=None):
             blade(P, 'R', tilt)
         out.append((len(out) / 30, P))
     return out
+
+
+def plerp(a, b, s):
+    """二つの姿勢の辞書を s（0〜1）で混ぜる。片方にしかない値は、ある方を使う"""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return {k: (plerp(a[k], b[k], s) if k in a and k in b else (a[k] if k in a else b[k])) for k in set(a) | set(b)}
+    if isinstance(a, bool) or isinstance(b, bool):
+        return a if s < .5 else b
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a + (b - a) * s
+    if isinstance(a, tuple) and isinstance(b, tuple) and len(a) == len(b):
+        return tuple(x + (y - x) * s for x, y in zip(a, b))
+    return a if s < .5 else b
+
+
+def smooth01(x):
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def asset_attack(B, clip, frames=60, pose=None, win=None, head=.06, tail=.82, reach=()):
+    """素材の技を、ゲームの技の時間の決まり（0〜0.3 溜め／0.3〜0.45 振る／0.45〜1 戻る）に合わせて伸び縮みさせる。
+    pose(P, t)：一コマずつ手を加える（左右を入れ替える・両手で持つ など）。
+    始まりと終わりは立ち姿へ溶かす（技どうし・立つ動きとの継ぎ目が跳ねないように）"""
+    RT = B.RT
+    ts, te, tn = win or RT.strike(clip)
+    out = []
+    for f in range(frames + 1):
+        u = f / frames
+        if u < .3:
+            t = ts * u / .3
+        elif u < .45:
+            t = ts + (te - ts) * (u - .3) / .15
+        else:
+            t = te + (tn - te) * (u - .45) / .55
+        P = RT.pose(clip, t, reach=reach)
+        if pose:
+            P = pose(P, t)
+        floor_guard(P, 'R')
+        if P.get('fist.L', 0) >= .95 and 'arm.L' in P and clip == 'Sword_Attack':
+            floor_guard(P, 'L', .6)
+        st = stance(B)
+        if u < head:
+            P = plerp(st, P, smooth01(u / head))
+        if u > tail:
+            P = plerp(P, st, smooth01((u - tail) / (1 - tail)))
+        out.append((f / 30, P))
+    return out
+
+
+def floor_guard(P, L='R', blade=1.3, low=.08):
+    """剣先が床に刺さらないように、手首を返して刃先を上げる（素材の人は素手なので、低い振り抜きで刃が床へ届く）"""
+    am = P.get(f'arm.{L}')
+    if not am:
+        return P
+    g, f, n = Vector(am['grip']), Vector(am['fwd']).normalized(), Vector(am['up']).normalized()
+    if g.z + f.z * blade >= low:
+        return P
+    best = None
+    for sgn in (1, -1):
+        for a in range(2, 91, 2):
+            f2 = Quaternion(n, math.radians(a * sgn)) @ f
+            if g.z + f2.z * blade >= low:
+                if best is None or a < best[0]:
+                    best = (a, f2)
+                break
+    if best is None:        # 手首だけでは足りない：刃を水平より上へ
+        f2 = Vector((f.x, f.y, 0)).normalized()
+        best = (0, f2)
+    am['fwd'] = tuple(best[1])
+    am['up'] = tuple((n - best[1] * n.dot(best[1])).normalized())
+    return P
+
+
+def two_hand(P, off=.1):
+    """左手を右手の下（柄の後ろ）に添える：刃の向きは同じ、手のひらは向かい合う"""
+    R = P['arm.R']
+    f, up = Vector(R['fwd']), Vector(R['up'])
+    P['arm.L'] = {'grip': tuple(Vector(R['grip']) - f * off), 'fwd': tuple(f), 'up': tuple(-up)}
+    P['fist.L'] = .95
+    P.pop('shoulder.L', None)
+    return P
+
+
+def backhand(P):
+    """左右を映した体で、右手に「映した右手の軌跡」を持たせる（逆手の切り返し）"""
+    M = mirror(P)
+    R = dict(M['arm.L'])
+    R['up'] = tuple(-Vector(R['up']))
+    M['arm.L'], M['arm.R'] = P['arm.L'], R
+    M['fist.R'], M['fist.L'] = 1, P.get('fist.L', .6)
+    M.pop('shoulder.L', None)   # 鎖骨は腕の高さから自動で（手が上がれば肩もすくむ）
+    M.pop('shoulder.R', None)
+    return M
 
 
 def clips(B):
@@ -440,11 +535,73 @@ def clips(B):
     C['run'] = ('raw', asset_loop(RT, 'Jog_Fwd_Loop', tilt=tilt), 0)
     C['stag'] = ('raw', asset_once(RT, 'Hit_Chest', tilt=tilt), 0)
     C['death'] = ('raw', asset_once(RT, 'Death01', tilt=tilt), 0)
+    # ---- 技も素材から（大きく溜めて、体ごと振り抜く。何をしたかが一目でわかる）----
+    SA = 'Sword_Attack'
+    C['slash2'] = ('raw', asset_attack(B, SA), 0)                                   # 右上から左下へ、踏み込んで斬り下ろす
+    C['slash1'] = ('raw', asset_attack(B, SA, pose=lambda P, t: backhand(P)), 0)     # その鏡写し：左上から右下への切り返し
+
+    def chop(P, t):
+        # 振り下ろし：手の通り道を体の正面へ寄せ（斜めを縦に）、両手で持つ
+        R = P['arm.R']
+        g = Vector(R['grip'])
+        g.x = -.06 + (g.x + .06) * .25
+        R['grip'] = tuple(g)
+        return two_hand(P)
+    C['overhead'] = ('raw', asset_attack(B, SA, pose=chop), 0)
+    C['spin'] = ('raw', asset_attack(B, SA, pose=lambda P, t: two_hand(P, .11)), 0)  # 体の回転はゲームが行う
+    PC = 'Punch_Cross'
+    def free_left(P, t):
+        # 素材は拳で殴る動きなので、左手は顔の前の構えになっている。剣士らしく、左手は体の脇で釣り合いをとる
+        st = stance(B)
+        P['arm.L'] = st['arm.L']
+        P['arm.L']['grip'] = tuple(Vector(st['arm.L']['grip']) + Vector((.06, .12, .06)))
+        P['fist.L'] = .6
+        P.pop('shoulder.L', None)
+        return P
+    C['thrust'] = ('raw', asset_attack(B, PC, pose=free_left, reach=('R',)), 0)    # 後ろの手の突き（腰をひねって伸ばす）
+
+    def deep(P, t):
+        P['hips']['p'] = tuple(Vector(P['hips']['p']) + Vector((0, -.06, -.12)) * smooth01(t / 8))
+        return two_hand(P, .12)
+    C['crit'] = ('raw', asset_attack(B, PC, pose=deep, reach=('R',)), 0)            # とどめ：両手で深く突き入れる
+
+    def xcut(P, t):
+        # 双短剣の交差：右手は素材のまま、左手はその鏡写し。胴は左右の平均（ひねらない）
+        M = mirror(P)
+        Q = plerp(P, M, .5)
+        Q['arm.R'], Q['arm.L'] = P['arm.R'], M['arm.L']
+        for k in ('leg.L', 'leg.R'):
+            Q[k] = P[k]
+        Q['fist.R'] = Q['fist.L'] = 1
+        Q.pop('shoulder.L', None)
+        Q.pop('shoulder.R', None)
+        return Q
+    C['cross'] = ('raw', asset_attack(B, SA, pose=xcut), 0)
+    for a, b in (('slashL1', 'slash1'), ('slashL2', 'slash2')):                       # 左手の短剣：右の技を鏡に映す
+        C[a] = ('raw', [(t, mirror(P)) for t, P in C[b][1]], 0)
+    # 駆け抜け：全力で走る一周を縮め、両手の短剣を後ろへ流す
+    n = RT.n('Sprint_Loop') - 1
+    dash = []
+    for f in range(41):
+        P = RT.pose('Sprint_Loop', (RT.contact_start('Sprint_Loop') + f / 40 * n) % n)
+        P['arm.R'] = {'grip': (-.3, .25, .9), 'fwd': (-.1, .6, -.6), 'up': (1, 0, 0), 'elbow': (-.3, .3, .8)}
+        P['arm.L'] = {'grip': (.3, .25, .9), 'fwd': (.1, .6, -.6), 'up': (-1, 0, 0), 'elbow': (.3, .3, .8)}
+        P.pop('shoulder.L'); P.pop('shoulder.R')
+        P['fist.L'] = 1
+        dash.append((f / 30, P))
+    C['dash'] = ('raw', dash, 0)
+    # ---- 転がる：素材の飛び込み前転（体の回転も動きに入っているので、ゲームは体を回さない）----
+    rl = asset_once(RT, 'Roll', tilt=0, b=ROLL_END)
+    st = stance(B)
+    for i in range(6):
+        rl.append((len(rl) / 30, plerp(rl[-1][1], st, (i + 1) / 6)))
+    C['roll'] = ('raw', rl, 0)
+
     # ゲームへ渡す寸法：一周（二歩）で進む距離（足が床で滑らない速さ ＝ 距離 ÷ 時間）と、立つ動きの一周の時間
     LOCO.update(walk=RT.foot_speed('Walk_Loop') * (RT.n('Walk_Loop') - 1) / 30,
                 run=RT.foot_speed('Jog_Fwd_Loop') * (RT.n('Jog_Fwd_Loop') - 1) / 30,
                 idle=(RT.n('Idle_Loop') - 1) / 30, death=(RT.n('Death01') - 1) / 30)
-    print('足どりの寸法', {k: round(v, 3) for k, v in LOCO.items()})
+    print('足どりの寸法', LOCO)
     return C
 
 

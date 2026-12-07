@@ -2564,7 +2564,7 @@ function update(rdt){
  if(!H.rig){H.sh.position.set(lerp(-.5,-.08,q),lerp(1.05,1.18,q),lerp(0,.5,q));H.sh.rotation.set(0,lerp(-Math.PI/2,0,q),0)}
  if(P.act==='crit'){const t=P.actT;H.arm.rotation.set(.04,0,0);H.arm.position.z=t<.4?lerp(0,-.5,t/.4):t<.55?lerp(-.5,.6,(t-.4)/.15):lerp(.6,0,clamp((t-.55)/.5,0,1))}
  H.b.rotation.y=spinY;
- if(H.rig){H.b.rotation.x=lean+(P.act==='roll'?k*Math.PI*2:0);H.b.position.y=P.act==='roll'?.55:.85}
+ if(H.rig){const sp=!(LOCO().rollSpin===false);H.b.rotation.x=lean+(P.act==='roll'&&sp?k*Math.PI*2:0);H.b.position.y=P.act==='roll'&&sp?.55:.85}
  else{H.b.rotation.x=lean+(P.act==='roll'?k*Math.PI*2:P.act==='stag'?-.3:P.act==='death'?Math.min(1.5,P.actT*2):0);
  H.b.position.y=P.act==='roll'?.55:P.act==='death'?.85-Math.min(.6,P.actT):.85+(P.act?0:Math.abs(Math.sin(P.walk))*.04)}
  if(P.act==='death')P.actT+=rdt;

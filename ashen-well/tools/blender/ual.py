@@ -37,9 +37,19 @@ class Source:
         self.clips = {k[5:]: z[k] for k in z.files if k.startswith('clip:')}
 
     def frame(self, clip, i):
-        fr = self.clips[clip][i]
-        pos = {n: Vector(fr[j, :3]) for n, j in self.ix.items()}
-        rot = {n: Quaternion(fr[j, 3:]) for n, j in self.ix.items()}
+        """i コマ目（小数も可：前後のコマを、位置は直線で、向きは球面で混ぜる）"""
+        C = self.clips[clip]
+        i = min(max(float(i), 0.0), len(C) - 1.0)
+        i0 = int(math.floor(i))
+        i1, a = min(i0 + 1, len(C) - 1), i - i0
+        f0, f1 = C[i0], C[i1]
+        pos, rot = {}, {}
+        for n, j in self.ix.items():
+            pos[n] = Vector(f0[j, :3]).lerp(Vector(f1[j, :3]), a)
+            q0, q1 = Quaternion(f0[j, 3:]), Quaternion(f1[j, 3:])
+            if q0.dot(q1) < 0:
+                q1 = -q1
+            rot[n] = q0.slerp(q1, a) if a > 1e-6 else q0
         # 休みの姿勢からの、世界での回転の差
         dl = {n: rot[n] @ self.rq[n].inverted() for n in self.names}
         return pos, rot, dl
@@ -75,7 +85,7 @@ class Retarget:
         print('リターゲット：脚の比 %.3f、腕の比 %.3f' % (self.kl, self.ka))
 
     # ------------------------------------------------------------
-    def pose(self, clip, i, hold=('R',), arms=True):
+    def pose(self, clip, i, hold=('R',), arms=True, reach=()):
         """素材 clip の i コマ目を、主人公の姿勢の辞書にする。hold：剣を握っている手（こぶしを閉じる）"""
         S, U = self.S, self.U
         h = S.h
@@ -133,7 +143,12 @@ class Retarget:
             ax = (wr_s - ua_s).normalized()
             ev = el_s - ua_s
             ev = ev - ax * ev.dot(ax)
-            am = {'grip': tuple(grip), 'fwd': tuple(back(G['f'])), 'up': tuple(back(G['n'])), 'elbow_local': False}
+            fwd, up = back(G['f']), back(G['n'])
+            if L in reach:
+                # 突き：素材の人はこぶしで殴っているので、刃を「肩から手へ」の向き（腕の延長）に向け直す
+                fwd = (grip - p_ua).normalized()
+                up = (up - fwd * up.dot(fwd)).normalized()
+            am = {'grip': tuple(grip), 'fwd': tuple(fwd), 'up': tuple(up), 'elbow_local': False}
             if ev.length > 1e-4:
                 am['elbow'] = tuple(ev.normalized())
             P[f'arm.{L}'] = am
@@ -149,6 +164,22 @@ class Retarget:
                     tot += math.degrees(hd.angle(d1)) + math.degrees(d1.angle(d2))
                 P[f'fist.{L}'] = max(.2, min(1, tot / len(FING) / 150))
         return P
+
+    def strike(self, clip, L='R'):
+        """振りの区間（コマ）：手がいちばん速いコマの前後で、速さが最大の 4 割を超えているあいだ"""
+        fr = self.U.clips[clip]
+        j = self.U.ix[f'DEF-hand.{L}']
+        p = fr[:, j, :3]
+        v = np.linalg.norm(np.diff(p, axis=0), axis=1)
+        v = np.convolve(v, np.ones(3) / 3, mode='same')
+        k = int(np.argmax(v))
+        a = k
+        while a > 0 and v[a - 1] > v[k] * .4:
+            a -= 1
+        b = k
+        while b < len(v) - 1 and v[b + 1] > v[k] * .4:
+            b += 1
+        return float(a), float(b + 1), len(fr) - 1.0
 
     def frames(self, clip, **k):
         return [self.pose(clip, i, **k) for i in range(len(self.U.clips[clip]))]

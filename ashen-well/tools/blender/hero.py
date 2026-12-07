@@ -499,7 +499,7 @@ skin.bind([hero], arm)
 scn.render.fps = 30
 SOL = PZ.Solver(arm)
 acts = hero_anim.build(arm, SOL)
-arm['loco'] = __import__('json').dumps({k: round(v, 3) for k, v in hero_anim.LOCO.items()})
+arm['loco'] = __import__('json').dumps({k: (round(v, 3) if isinstance(v, float) else v) for k, v in hero_anim.LOCO.items()})
 arm.animation_data.action = acts['idle']
 log('動き', len(acts))
 
