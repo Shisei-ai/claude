@@ -379,6 +379,12 @@ def hood_w(co, ws):
 
 
 skin.copy(wsrc, hm, allow={'head', 'neck', 'chest', 'shoulder.L', 'shoulder.R', 'upper_arm.L', 'upper_arm.R'}, smooth=6, scale=hood_w)
+# 肩掛けの揺れ：肩の高さから裾まで、ぐるりと 9 本の鎖の骨。腕の上の鎖は鎖骨につける（腕との当たりはゲームが押し出して解く）
+MANTLE = skin.mantle_chains(arm, hm, J['spine-1'].y + .02,
+                            [(40, 'chest'), (80, 'shoulder.L'), (112, 'shoulder.L'), (145, 'chest'), (180, 'chest'),
+                             (215, 'chest'), (248, 'shoulder.R'), (280, 'shoulder.R'), (320, 'chest')],
+                            J['l-shoulder'].z - .01, neckz - .3)
+log('肩掛けの鎖', len(MANTLE))
 # 裾の前の方：腿についてくる（歩くと脚が布を突き抜けないように）。後ろは鎖の骨だけ（ゲームの中でばねで揺れる）
 skin.blend_copy(wsrc, sk, lambda co: .7 * up((yc0 - .02 - co.y) / .1) * up((topz - .08 - co.z) / .2),
                 {'hips', 'thigh.L', 'thigh.R'})

@@ -1218,7 +1218,7 @@ function mkHeroRig(){const g=new T.Group(),b=new T.Group();b.position.y=.85;g.ad
  // 外套の鎖の骨：ばねで揺らす（走ると後ろへなびき、向きを変えると振られる）
  const cl=[];R.bones.forEach((bo,i)=>{const m=/^cloak_(\d+)_(\d+)$/.exec(bo.name);if(!m)return;const wq=bo.getWorldQuaternion(new T.Quaternion()).invert();
   cl.push({i,c:+m[1],k:+m[2],ax:new T.Vector3(1,0,0).applyQuaternion(wq),az:new T.Vector3(0,0,1).applyQuaternion(wq),x:0,vx:0,z:0,vz:0})});R.cloak=cl;R.cf=P.face;
- blob(g,.45);scene.add(g);const dm=()=>new T.Group();
+ R.mantle=mantleInit(R,g);blob(g,.45);scene.add(g);const dm=()=>new T.Group();
  return{g,b,n,arm:dm(),arm2:dm(),legL:dm(),legR:dm(),w1,w2,lamp,cloak:{material:{userData:{u:{uV:{value:new T.Vector2()},uA:{value:0}}}}},core:M.core,rig:R,lp:[.05,-.27,.06,-.09]}}
 const ATKC={o:'overhead',t:'thrust',x:'cross',spin:'spin',dash:'dash'};
 function atkClip(m){if(m.style==='h'||m.style==='h2'){const d=(m.style==='h2'?-1:1)*(m.dir||1);return m.hand==='L'?(d>0?'slashL2':'slashL1'):(d>0?'slash1':'slash2')}return ATKC[m.style]||'slash1'}
@@ -1235,13 +1235,53 @@ function rigCloak(R,dt){if(!R.cloak||!R.cloak.length)return;const c=Math.cos(P.f
    tx=clamp(Math.max(0,vf)*.075*side,0,.75)+(roll?.5:0)+Math.sin(wt*1.3+b.c)*.02,tz=clamp(vl*.05+dw*.06,-.45,.45);
   b.vx+=((tx-b.x)*ks-b.vx*7.5)*h;b.x+=b.vx*h;b.vz+=((tz-b.z)*ks-b.vz*7.5)*h;b.z+=b.vz*h;
   const k=[.55,.35,.3][b.k]||.3;q.setFromAxisAngle(b.ax,b.x*k);q2.setFromAxisAngle(b.az,b.z*k);R.bones[b.i].quaternion.multiply(q).multiply(q2)}}
+// 肩掛けの揺れ：肩から裾まで 9 本の鎖（骨入りの形が持つ mantle_鎖_段）。一本の鎖は、肩の点・中ほど・裾の 3 点。
+// 毎こま、動きが決めた位置を「狙い」に、点を少し遅れて追わせる（慣性）。狙いは、動きの向きと真下の向きの間（布は重さで垂れる）。
+// 走れば後ろへ流れ、向きを変えれば振られる。点は胴と腕（休みの姿勢で離れていた距離）より内へ入らないよう押し出す（腕を上げると布が腕に乗る）。
+// 計算は主人公の足もと（H.g）から見た座標で行う：歩いて進むだけで布が置いていかれることはない
+const MV=()=>new T.Vector3(),MQ=()=>new T.Quaternion();
+function segDist(p,a,b,out){const ab=out.subVectors(b,a),t=clamp(p.clone().sub(a).dot(ab)/Math.max(ab.lengthSq(),1e-6),0,1);return out.copy(a).addScaledVector(ab,t)}
+function mantleInit(R,g){const ch=[];R.bones.forEach(b=>{const m=/^mantle_(\d+)_(\d+)$/.exec(b.name);if(m)(ch[+m[1]]=ch[+m[1]]||[])[+m[2]]=b});
+ if(!ch.length||ch.some(c=>!c||c.length<3))return null;g.updateMatrixWorld(true);
+ const B=n=>R.bones[R.by[n]];const caps=[['spine','neck',0],['upper_arm_L','forearm_L',1],['upper_arm_R','forearm_R',1]].filter(c=>B(c[0])&&B(c[1])).map(([a,b,r])=>({a:B(a),b:B(b),r}));
+ const loc=o=>g.worldToLocal(o.getWorldPosition(MV())),tmp=MV();
+ return{caps,ca:caps.map(()=>[MV(),MV()]),t:0,ch:ch.map(bs=>{const p=bs.map(loc);
+  const dl=[0,1].map(k=>{const wq=bs[k].getWorldQuaternion(MQ()).invert();return bs[k+1].getWorldPosition(MV()).sub(bs[k].getWorldPosition(MV())).applyQuaternion(wq).normalize()});
+  // 休みの姿勢での、胴・腕までの距離。これより内へは入らない（胴は休みのまま、腕は太さの分だけ）
+  const md=[1,2].map(k=>caps.map(c=>{const d=p[k].distanceTo(segDist(p[k],loc(c.a),loc(c.b),tmp));return c.r?(d<.12?Math.max(.04,d*.92):0):d*.92}));   // 腕から遠い点は腕と当てない（速く振った腕が布を弾き飛ばさないように）
+  return{bs,dl,L:[p[0].distanceTo(p[1]),p[1].distanceTo(p[2])],x:p.map(v=>v.clone()),o:p.map(v=>v.clone()),md,ok:false}})}}
+function rigMantle(R,g,dt){const M=R.mantle;if(!M)return;g.updateMatrixWorld(true);
+ const gq=g.getWorldQuaternion(MQ()),loc=o=>g.worldToLocal(o.getWorldPosition(MV()));
+ M.caps.forEach((c,i)=>{M.ca[i][0].copy(loc(c.a));M.ca[i][1].copy(loc(c.b))});
+ // 体の速さ（足もとから見て）：布はその逆へ流れる。向きの変わり方で横へ振られる
+ const c=Math.cos(P.face),s=Math.sin(P.face),vf=P.vx*s+P.vz*c,vl=P.vx*c-P.vz*s;let dw=adiff(P.face,M.f??P.face)/Math.max(dt,1e-3);M.f=P.face;dw=clamp(dw,-8,8);
+ const wind=new T.Vector3(clamp(-vl*.012+dw*.012,-.08,.08),0,clamp(-Math.max(0,vf)*.016,-.1,0)),down=new T.Vector3(0,-1,0);
+ const h=Math.min(Math.max(dt,0),1/30),tmp=MV(),d=MV();
+ for(const C of M.ch){const T0=loc(C.bs[0]),T1=loc(C.bs[1]),T2=loc(C.bs[2]),Tp=[T0,T1,T2];
+  if(!C.ok||C.x[0].distanceTo(T0)>.4){for(let k=0;k<3;k++){C.x[k].copy(Tp[k]);C.o[k].set(0,0,0)}C.ok=true}
+  C.x[0].copy(T0);
+  for(let k=1;k<3;k++){const x=C.x[k],ve=C.o[k];
+   // 狙い：一つ上の点から、動きの向きと真下の間へ、骨の長さだけ
+   const ad=tmp.subVectors(Tp[k],Tp[k-1]).normalize(),hang=ad.clone().lerp(down,.45).add(wind).normalize();
+   const tg=C.x[k-1].clone().addScaledVector(hang,C.L[k-1]);
+   // 遅れ e（前のこまの点 − 今の狙い）を、ばねで 0 へ戻す。遅れは 7cm まで（こま落ちしても布が飛ばない）
+   const e=d.subVectors(x,tg);if(h>0){ve.addScaledVector(e,-70*h).multiplyScalar(Math.exp(-h*5.5));e.addScaledVector(ve,h)}else e.set(0,0,0);
+   const el=e.length();if(el>.07){e.multiplyScalar(.07/el);ve.multiplyScalar(.5)}x.copy(tg).add(e)}
+  for(let it=0;it<2;it++)for(let k=1;k<3;k++){const x=C.x[k];
+   d.subVectors(x,C.x[k-1]);x.copy(C.x[k-1]).addScaledVector(d.normalize(),C.L[k-1]);
+   M.caps.forEach((cp,i)=>{const q=segDist(x,M.ca[i][0],M.ca[i][1],tmp),dd=x.distanceTo(q),m=C.md[k-1][i];if(dd<m){if(dd<1e-5||!m)return;x.sub(q).multiplyScalar(m/dd).add(q)}})}
+  // 骨を、点から次の点へ向ける
+  for(let k=0;k<2;k++){const b=C.bs[k];b.parent.updateWorldMatrix(true,false);const bw=b.getWorldQuaternion(MQ());
+   const cur=C.dl[k].clone().applyQuaternion(bw),want=d.subVectors(C.x[k+1],C.x[k]).applyQuaternion(gq).normalize();
+   const an=cur.angleTo(want),dq=MQ().setFromUnitVectors(cur,want);if(an>.8)dq.slerp(MQ(),1-.8/an);   // 動きの向きから 45 度より大きくは曲げない
+   const nq=dq.multiply(bw);b.quaternion.copy(b.parent.getWorldQuaternion(MQ()).invert().multiply(nq));b.updateMatrixWorld(true)}}}
 function heroRigUpd(H,k,dt){const a=P.act;let L,key=a||'loco';
  if((a==='atk'||a==='heavy')&&P.mv){const m=P.mv,t=P.actT,a0=m.wind,a1=a0+m.act;
   const u=t<a0?.3*t/a0:t<a1?.3+.15*(t-a0)/m.act:.45+.55*clamp((t-a1)/Math.max(.01,P.dur-a1),0,1);L=[[atkClip(m),u,1]];key=a+P.swing}
  else if(a==='roll'||a==='heal'||a==='stag'||a==='crit'){L=[[a,k,1]];if(a==='roll'||a==='heal')key=a+P.swing}
  else if(a==='death')L=[['death',clamp(P.actT/(LOCO().death||1.3),0,1),1]];
  else{const sp=Math.hypot(P.vx,P.vz);H.gph=(H.gph||0)+dt*sp/locoLen(sp);L=rigLoco(sp,H.gph);key='loco'}
- rigPose(H.rig,L,null,key,dt);rigCloak(H.rig,dt)}
+ rigPose(H.rig,L,null,key,dt);rigCloak(H.rig,dt);rigMantle(H.rig,H.g,dt)}
 function swapHero(){const old=hero.g,h=mkHeroRig();h.g.position.copy(old.position);h.g.rotation.copy(old.rotation);scene.remove(old);
  for(const k in hero)delete hero[k];Object.assign(hero,h);try{equip(SV.weapon)}catch(e){}}
 // models/hero.glb を読む。.glb を置けない公開先のために、同じ中身を base64 で包んだ models/hero.glb.json も試す

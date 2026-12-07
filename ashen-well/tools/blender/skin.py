@@ -228,3 +228,76 @@ def blend_copy(src, dst, f, allow, scale=None):
         for b, w in new.items():
             vg = dst.vertex_groups.get(b) or dst.vertex_groups.new(name=b)
             vg.add([v.index], w, 'REPLACE')
+
+
+def mantle_chains(arm, ob, cy, chains, z_root, z_hem):
+    """肩掛けに、ぐるりと鎖の骨を足す（ゲームの中で、遅れて揺れ、重さで垂れ、体や腕に当たると押し出される）。
+    chains：[(角度（度、正面が 0、左腕の側が 90）, 親の骨), …]。角度は正面の合わせ目をはさむので、輪にはつながない。
+    一本の鎖は、肩の高さ z_root から裾 z_hem まで、二本の骨と、裾の位置を示す短い先端の骨（重みなし）。
+    重み：肩より上は今の重みのまま。下へ行くほど鎖の骨へ移し、裾では鎖だけにする"""
+    co = [ob.matrix_world @ v.co for v in ob.data.vertices]
+    ang = lambda p: math.atan2(p.x, -(p.y - cy)) % math.tau
+
+    def point(a, z):
+        """角度 a・高さ z の、布の面の上の点（近くの頂点の、中心からの距離の中央値）"""
+        near = []
+        for p in co:
+            if abs(p.z - z) < .02:
+                da = abs((ang(p) - a + math.pi) % math.tau - math.pi)
+                if da < math.radians(14):
+                    near.append(math.hypot(p.x, p.y - cy))
+        near.sort()
+        r = near[len(near) // 2] if near else .2
+        return Vector((math.sin(a) * r, cy - math.cos(a) * r, z))
+
+    zm = (z_root + z_hem) / 2
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode='EDIT')
+    eb = arm.data.edit_bones
+    names = []
+    for c, (deg_, parent) in enumerate(chains):
+        a = math.radians(deg_)
+        ps = [point(a, z) for z in (z_root, zm, z_hem)]
+        prev = eb[parent]
+        chain = []
+        for k in range(3):
+            b = eb.new(f'mantle.{c}.{k}')
+            b.head = ps[k]
+            b.tail = ps[k + 1] if k < 2 else ps[2] + Vector((0, 0, -.03))
+            b.parent = prev
+            b.use_deform = k < 2
+            b.align_roll(Vector((0, -1, 0)))
+            prev = b
+            chain.append(b.name)
+        names.append(chain)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    for pb in arm.pose.bones:
+        pb.rotation_mode = 'QUATERNION'
+    A = [math.radians(d) for d, _ in chains]
+    gname = {g.index: g.name for g in ob.vertex_groups}
+    vg = lambda n: ob.vertex_groups.get(n) or ob.vertex_groups.new(name=n)
+    for v, p in zip(ob.data.vertices, co):
+        s = (z_root - p.z) / (z_root - z_hem) * 2      # 鎖に沿った位置（骨 k の中ほどが k+0.5）
+        if s <= -.5:
+            continue
+        s = min(s, 1.5)
+        keep = max(0.0, 1 - abs(s + .5))
+        rw = {k: max(0.0, 1 - abs(s - (k + .5))) for k in (0, 1)}
+        a = ang(p)
+        if a <= A[0]:
+            cw = {0: 1.0}
+        elif a >= A[-1]:
+            cw = {len(A) - 1: 1.0}
+        else:
+            j = max(i for i in range(len(A)) if A[i] <= a)
+            f = (a - A[j]) / (A[j + 1] - A[j])
+            cw = {j: 1 - f, j + 1: f}
+        old = {gname[g.group]: g.weight for g in v.groups}
+        tot = sum(old.values()) or 1
+        for n, w in old.items():
+            vg(n).add([v.index], w / tot * keep, 'REPLACE')
+        for k, w1 in rw.items():
+            for c, w2 in cw.items():
+                if w1 * w2 > 1e-4:
+                    vg(names[c][k]).add([v.index], w1 * w2, 'ADD')
+    return names
