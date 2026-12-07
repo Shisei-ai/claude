@@ -52,8 +52,8 @@ def aim(cam, ang, dist=4.4, h=1.2, tgt=.95, lens=55):
     cam.rotation_euler = (Vector((0, 0, tgt)) - Vector((x, y, h))).to_track_quat('-Z', 'Y').to_euler()
 
 
-def shoot(path, ang, **k):
-    sc, cam = stage()
+def shoot(path, ang, res=(480, 640), **k):
+    sc, cam = stage(res=res)
     aim(cam, ang, **k)
     sc.render.filepath = path
     bpy.ops.render.render(write_still=True)

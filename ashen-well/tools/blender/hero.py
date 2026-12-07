@@ -108,8 +108,25 @@ def cut_open(ob):
 
 
 cut_open(coat)
-G.noise_push(coat, .004, 11, 4)   # 厚い布のゆるいたるみ
-G.solidify(coat, .013)
+
+
+def edge_pts(ob, step=.003):
+    """布の縁（穴の縁も）に沿って点を並べる。質感を描くとき「縁からの距離」を測るのに使う（縁の擦れ・縁の縫い目）"""
+    out = []
+    mw = ob.matrix_world
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    for e in bm.edges:
+        if e.is_boundary:
+            a, b = mw @ e.verts[0].co, mw @ e.verts[1].co
+            n = max(1, int((b - a).length / step))
+            out += [tuple(a.lerp(b, i / n)) for i in range(n)]
+    bm.free()
+    return out
+
+
+EDGES = {'coat': edge_pts(coat)}
+G.solidify(coat, .013)   # 革は硬いので、表面にでこぼこは足さない（粘土の塊のように見える）
 G.setmat(coat, M['coat'])
 coat_bot = min(v.co.z for v in coat.data.vertices if abs(v.co.x) < .2)
 log('外套（胴）', round(coat_bot, 3))
@@ -260,6 +277,7 @@ bpy.data.objects.remove(legcol)
 scn = bpy.context.scene
 CHAINS = skin.cloak_chains(arm, sk, NR, NS, rows=(.06, .38, .68, 1.0), parent='hips')
 G.decimate(sk, .45)
+EDGES['coat'] += edge_pts(sk)
 G.solidify(sk, .014)
 G.setmat(sk, M['coat'])
 log('外套（裾）')
@@ -296,10 +314,20 @@ log('帯')
 headtop = max(v.co.z for v in body.data.vertices)
 # 長く深く、ぼろぼろに：肩掛けは上腕の半ばまで。縁は前へ大きくせり出して額へ垂れ、裾は長さの違う帯に裂け、虫食いの穴がある
 hm = G.hood_mantle('hood', J, [body, mk, sc, coat, vest, sp], headtop + .045, neckz - .3, NZ=56, NA=72,
-                   open_top=eye.z + .05, open_bot=J['jaw'].z - .045, open_half=44, mantle_gap=12, off_head=.055, off_back=.045,
-                   brim=.075, brim_droop=.05, off_low=.026, tatter=.13, tatter_zone=.12, slits=16, holes=9, seed=13)
-G.noise_push(hm, .008, 12, 3)
+                   open_top=eye.z + .05, open_bot=J['jaw'].z - .045, open_half=44, mantle_gap=12, off_head=.04, off_back=.035,
+                   brim=.04, brim_droop=.035, brim_pow=.3, brim_fall=.13, brim_side=.3, folds=.016, off_low=.026, tatter=.13, tatter_zone=.12, slits=16, holes=9, seed=13,
+                   ridge=.065, ridge_w=.11, ridge_from=eye.z + .02, peak=.06)
 G.decimate(hm, .4)
+# 稜線（頭頂の縫い目）の辺を「角」にする：なめらかな陰で丸く見えないように
+_bm = bmesh.new()
+_bm.from_mesh(hm.data)
+for e in _bm.edges:
+    if (not e.is_boundary and all(abs(v.co.x) < .006 for v in e.verts) and min(v.co.z for v in e.verts) > eye.z + .04
+            and e.calc_face_angle(0) > math.radians(14)):
+        e.smooth = False
+_bm.to_mesh(hm.data)
+_bm.free()
+EDGES['hood'] = edge_pts(hm)
 G.solidify(hm, .007)          # 厚手の布：縁に厚みが見え、内側は別の面になる（顔のまわりの内側を黒く塗れる）
 G.setmat(hm, M['hood'])
 log('頭巾')
@@ -389,7 +417,7 @@ R = X.bake_maps(hero, TEX)
 R['cov'] = R['M'] >= 0
 names = [s.material.name for s in hero.material_slots]
 import fetch_tex
-col_, hgt, rough, metal = hero_paint.paint(R, names, {k: list(v) for k, v in J.items()}, tex=fetch_tex.fetch())
+col_, hgt, rough, metal = hero_paint.paint(R, names, {**{k: list(v) for k, v in J.items()}, 'coat-bot': [0, 0, coat_bot], 'skirt-c': [0, yc0, topz]}, tex=fetch_tex.fetch(), edges=EDGES)
 log('描く')
 import tempfile
 TD = os.environ.get('TEXDIR') or tempfile.mkdtemp(prefix='hero_tex_')   # 絵は GLB に埋め込むので、ここは作業用
@@ -477,5 +505,8 @@ if RENDER:
     arm.animation_data.action = acts['idle']
     scn.frame_set(0)
     fs.append(studio.shoot(os.path.join(RENDER, 'fin_face.png'), 15, dist=1.0, h=1.66, tgt=1.64, lens=70))
+    # 質感を見る寄りの絵（大きめ）：背中の斜め後ろ、胸から腰、頭巾の横顔
+    for nm_, ang, d_, h_, t_ in (('detail_back', 150, 1.7, 1.2, 1.0), ('detail_front', 25, 1.5, 1.25, 1.1), ('detail_hood', 80, 1.1, 1.7, 1.62)):
+        studio.shoot(os.path.join(RENDER, f'fin_{nm_}.png'), ang, dist=d_, h=h_, tgt=t_, lens=55, res=(900, 1200))
     studio.sheet(fs, 4, os.path.join(RENDER, 'final.png'))
     log('絵')

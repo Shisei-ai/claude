@@ -222,12 +222,16 @@ def tube(name, pts, radii, seg=8, cap=True):
 
 def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=None, open_half=50, mantle_gap=26, seed=7,
                 off_head=.028, off_back=.03, off_low=.012, brim=0.0, brim_droop=0.0, cap=True, center=None, drape=.99,
-                tatter=0.0, tatter_zone=.1, slits=0, holes=0):
+                tatter=0.0, tatter_zone=.1, slits=0, holes=0, ridge=0.0, ridge_w=.1, ridge_from=None, peak=0.0, brim_pow=.8, folds=0.0, brim_fall=.05, brim_side=.7):
     """頭巾と肩掛けを一枚の布で作る。上から下へ輪を重ね、各角度で内側の物（頭・服）に当たるまでの距離＋ゆとりに置く。
     下へ行くほど狭くならない（布は顎の下へ回り込まず、まっすぐ落ちる）。
     顔の開きと胸元の合わせ目は、輪の角度の範囲そのものを開けて作る（縁がなめらかになる）。
     brim：顔の開きのまわりを前へせり出させる長さ（目深な頭巾。顔が奥の陰に沈む）。brim_droop：額の上の縁を下へ垂らす長さ。
-    tatter：裾をぼろぼろに裂く（列ごとに長さの違う布の帯になり、slits 本の裂け目で分かれる）。holes：肩掛けの虫食い穴の数"""
+    tatter：裾をぼろぼろに裂く（列ごとに長さの違う布の帯になり、slits 本の裂け目で分かれる）。holes：肩掛けの虫食い穴の数
+    ridge：頭頂の縫い目を稜線として持ち上げる高さ（二枚の布を真ん中で縫い合わせた頭巾。正面から見ると尖った弓形）。
+    ridge_w：持ち上げが効く横幅。ridge_from：稜線が始まる高さ。peak：頭頂の後ろを尖らせて後ろへ引く長さ。
+    brim_pow：縁のせり出しを正面に集める度合い（小さいほど開きのまわりで均一。大きいと嘴のように尖る）。
+    folds：首から下（肩掛け）の縦のひだの深さ。下ほど深い。brim_fall：縁のせり出しが上へ消えていく長さ（短いと額に段ができる）"""
     from mathutils.bvhtree import BVHTree
     dg = bpy.context.evaluated_depsgraph_get()
     trees = [BVHTree.FromObject(o, dg) for o in inner]
@@ -285,23 +289,42 @@ def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=
     bm = bmesh.new()
     vs = []
     ph1, ph2 = rnd.uniform(0, 6.3), rnd.uniform(0, 6.3)
+    fph = (rnd.uniform(0, 6.3), rnd.uniform(0, 6.3))
     for k, (c, row) in enumerate(rows):
         ring = []
+        fw = 0.0
+        if folds:
+            fw = folds * max(0.0, min(1.0, (J['neck'].z - .03 - c.z) / .2)) ** 1.2
         for a, r in row:
+            if fw:   # 肩掛けの縦のひだ：数本の大きな波に、細い波を重ねる
+                r += fw * (.6 * math.sin(a * 7 + fph[0]) + .4 * math.sin(a * 13 + fph[1] + 1.3 * math.sin(a * 3)))
             p = Vector((c.x + math.sin(a) * r, c.y - math.cos(a) * r, c.z))
             if k == NZ - 1:   # 裾：ゆるい波と、小さなほつれ（紙の切り口のような鋸歯にしない）
                 p.z -= .012 * (1 + math.sin(a * 5 + ph1)) + .006 * (1 + math.sin(a * 13 + ph2)) + rnd.uniform(0, .005)
             if brim and open_top and open_bot and k < NZ - 1:
-                fr = max(0.0, math.cos(a)) ** .8                      # 正面ほど
+                fr = max(0.0, math.cos(a)) ** brim_pow                # 正面ほど
                 if c.z <= open_top:
-                    zf = max(0.0, min(1.0, (c.z - open_bot) / (open_top - open_bot))) ** .7
+                    zf = max(0.0, min(1.0, (c.z - open_bot) / (open_top - open_bot))) ** brim_side
                 else:
-                    zf = max(0.0, 1 - (c.z - open_top) / .05) ** 1.5
+                    zf = max(0.0, 1 - (c.z - open_top) / brim_fall) ** 1.5
                 p.y -= brim * fr * zf
                 p.z -= brim_droop * fr * zf * max(0.0, min(1.0, (c.z - (open_top - .04)) / .06))
             ring.append(bm.verts.new(p))
         vs.append(ring)
-    # 頂：少し後ろへ尖らせて閉じる
+    tip = None
+    if cap:
+        tip = bm.verts.new(Vector((hc.x, hc.y + .02, ztop + .004)))
+    if ridge or peak:
+        # 縫い目の稜線：真ん中（x=0）ほど高く、横へ直線的に下がる「テント」の形を足す。丸い円蓋に折れ目ができ、尖った弓形になる
+        z0 = ridge_from if ridge_from is not None else hc.z
+        for v in [v for ring in vs for v in ring] + ([tip] if tip else []):
+            s = max(0.0, min(1.0, (v.co.z - z0) / (ztop - z0)))
+            if s <= 0:
+                continue
+            tent = max(0.0, 1 - abs(v.co.x - hc.x) / ridge_w)
+            v.co.z += ridge * s ** 1.3 * tent
+            bk = max(0.0, min(1.0, (v.co.y - hc.y) / .09))   # 後ろ側ほど
+            v.co.y += peak * s ** 2.2 * tent ** 1.5 * bk
     if tatter:
         # 列ごとの垂れの長さ：となりの列と少しずつ違う（数列でひとまとまりの帯）
         ext = []
@@ -337,7 +360,6 @@ def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=
                 for di in range(rnd.choice((1, 2, 2))):
                     skip.add((k0 + dk, i0 + di))
     if cap:
-        tip = bm.verts.new(Vector((hc.x, hc.y + .02, ztop + .004)))
         for i in range(NA):
             bm.faces.new((tip, vs[0][i + 1], vs[0][i]))
     for k in range(NZ - 1):

@@ -15,7 +15,7 @@ from texture import vnoise, fbm, srgb, lerp, smooth, edge_dist
 A = np.asarray
 
 
-def paint(R, names, J, seed=1, tex=None):
+def paint(R, names, J, seed=1, tex=None, edges=None):
     P, N, M, ao, cov = R['P'], R['N'], R['M'], R['ao'], R['cov']
     H, W = M.shape
     x, y, z = P[..., 0], P[..., 1], P[..., 2]
@@ -103,44 +103,108 @@ def paint(R, names, J, seed=1, tex=None):
         c = lerp(c, ASH * .9, ash * k_ash)
         return c
 
-    # ---------------- 外套：目の粗い厚手の麻布に、毛織のむらを重ねる ----------------
+    # ---------------- 外套：使い込んだ厚い革 ----------------
+    # 革らしさは「色」より「光り方」で決まる：擦れて磨かれたところは艶が出て明るく、しわの溝と縫い目は暗く艶がない。
+    # 縁から少し内側に一本の縫い目（縁かがり）が走り、何枚かの革を縫い合わせた継ぎ目がある
     ck = sel('coat')
-    d1 = detail('coat', ck, .38, .4)
-    d2 = detail('wool', ck, .9, .5)
-    c = mottle(0x3c3f36, 0x433f34) * d1[..., None] * d2[..., None]
-    # 縁（裾・袖口・前の開き）：擦り切れて白っぽく毛羽立ち、そのすぐ内側は手垢で黒ずむ
-    fray = smooth(7, 0, ed) * (.5 + .7 * vnoise(P, 300, seed + 75))
-    c = lerp(c, c * .5, smooth(12, 6, ed) * .35)
-    c = lerp(c, c * 1.3 + .006, np.clip(fray, 0, 1) * .45)
-    # 腰の縫い目（裾の付け根）
-    seam_z = float(np.percentile(z[ck & (np.abs(x) < .05) & (y > 0)], 99)) if ck.any() else 1.05
-    seam = (np.abs(z - (seam_z - .012)) < .002).astype(np.float32)
-    c = lerp(c, c * .45, seam * .8)
-    sst = (np.abs(z - (seam_z - .02)) < .001) * stitch_dash(x + y, .008)
-    c = lerp(c, srgb(0x6f6a58), sst * .5)
-    # 継ぎ当て：背中の左下。少し色の違う布を、粗い糸で縫い付けてある
+    ld = detail('leather', ck, .45, .55)
+    # 革のむら：場所ごとに油の抜け方が違い、まだらに明るい・暗い
+    lm = fbm(P, 11, 3, seed + 88)
+    c = mottle(0x28221e, 0x2f261f) * ld[..., None] * (.8 + .45 * lm[..., None])
+    rgh = .64 + .12 * (ld - 1) + .1 * (.5 - lm)
+    hh = disp('leather', ck, .45) * .0006
+    zb = J['coat-bot'][2]
+    skirt = (z < zb + .01).astype(np.float32)                         # 裾の部分（腰から下）
+    ridged = lambda Q, f, sd: 1 - np.abs(2 * fbm(Q, f, 3, sd) - 1)
+    # しわ：裾は縦に長く、肘は横に、胴は細かく不揃いに
+    cr_sk = ridged(P * A([1, 1, .18]), 16, seed + 81)
+    elb = np.zeros_like(x)
+    for sd in ('l', 'r'):
+        elb = np.maximum(elb, smooth(.12, .03, np.linalg.norm(P - J[f'{sd}-elbow'], axis=-1)))
+    cr_el = ridged(P * A([.3, .3, 1]), 45, seed + 82)
+    cr_to = ridged(P, 24, seed + 83)
+    crease = np.maximum.reduce([smooth(.9, .985, cr_sk) * skirt * .9, smooth(.86, .98, cr_el) * elb,
+                                smooth(.93, .99, cr_to) * (1 - skirt) * .55])
+    ridge_hi = np.maximum.reduce([smooth(.6, .85, cr_sk) * skirt, smooth(.6, .85, cr_el) * elb]) * (1 - crease)
+    # 縁からの距離（実際の布の縁。UV の切れ目ではない）
+    de = np.full(x.shape, 1.0, np.float32)
+    if edges and edges.get('coat'):
+        from scipy.spatial import cKDTree
+        de[ck] = cKDTree(np.asarray(edges['coat'], np.float32)).query(P[ck], k=1, workers=-1)[0]
+    edge_wear = smooth(.006, .0, de) * (.6 + .6 * vnoise(P, 160, seed + 84))
+    edge_st = (np.abs(de - .0085) < .0007) * stitch_dash(x + y + z, .0065, .6)
+    edge_gr = smooth(.0016, .0, np.abs(de - .0085))
+    # 継ぎ目：裾は縦に（前の左右・脇・後ろ）、胴は脇と背中の真ん中。両側に縫い目が並ぶ
+    ang_sk = np.arctan2(x, -(y - J['skirt-c'][1]))
+    rxy = np.hypot(x, y - J['skirt-c'][1])
+    sd_ = np.full(x.shape, 9.0, np.float32)
+    for a0 in np.radians([-115, -62, 62, 115]):
+        sd_ = np.minimum(sd_, np.abs(np.angle(np.exp(1j * (ang_sk - a0)))) * rxy)
+    ang_to = np.arctan2(x, -(y - J['spine-1'][1]))
+    rto = np.hypot(x, y - J['spine-1'][1])
+    st_ = np.full(x.shape, 9.0, np.float32)
+    for a0 in np.radians([-100, 100, 180]):
+        st_ = np.minimum(st_, np.abs(np.angle(np.exp(1j * (ang_to - a0)))) * rto)
+    arm_side = np.zeros_like(x)
+    for sd in ('l', 'r'):
+        arm_side = np.maximum(arm_side, smooth(-.02, .01, np.abs(x) - abs(float(J[f'{sd}-shoulder'][0]))))
+    torso_ok = (1 - skirt) * (1 - arm_side) * (z > zb + .02)
+    sdist = np.where(skirt > 0, sd_, np.where(torso_ok > 0, st_, 9.0))
+    seam_gr = smooth(.0022, .0, sdist)
+    seam_st = (np.abs(sdist - .0055) < .0007) * stitch_dash(z, .0065, .6)
+    # 磨かれたところ：肩の上・肘・腰の前（手が触れる）・縁
+    pol = np.clip(smooth(.4, .85, N[..., 2]) * smooth(1.25, 1.45, z) + elb * .7 * (1 - crease)
+                  + smooth(.16, .05, np.hypot(np.abs(x) - .17, z - J['coat-bot'][2] + .06)) * .6 + edge_wear * .8, 0, 1)
+    scr = smooth(.92, .97, ridged(P * A([1, 1, 3.5]) + 3, 70, seed + 85)) * smooth(.5, .8, fbm(P, 9, 2, seed + 86))  # 引っかき傷
+    LIGHT = srgb(0x6b5a48)
+    c = c * (1 - .55 * crease[..., None])
+    c = lerp(c, c * 1.35 + LIGHT * .04, ridge_hi * .5)
+    c = lerp(c, c * 1.6 + LIGHT * .05, pol * .55)
+    c = lerp(c, LIGHT * .55, scr * .5)
+    c = c * (1 - .5 * np.maximum(seam_gr, edge_gr)[..., None])
+    c = lerp(c, srgb(0x4d4337), np.maximum(seam_st, edge_st).astype(np.float32) * .85)
+    # 継ぎ当て：背中の左下。色の違う革を、太い糸で縫い付けてある
     pc = A([-.1, .2, .78])
     u_ = (x - pc[0]) * .97 + (z - pc[2]) * .24
     v_ = -(x - pc[0]) * .24 + (z - pc[2]) * .97
     back = (y > .08) & (N[..., 1] > .2)
     inp = back & (np.abs(u_) < .075) & (np.abs(v_) < .06)
-    bord = back & (np.abs(np.maximum(np.abs(u_) - .075, np.abs(v_) - .06)) < .002)
-    bstitch = back & (np.abs(np.maximum(np.abs(u_) - .067, np.abs(v_) - .052)) < .0014) & (stitch_dash(u_ + v_, .01) > 0)
-    c = np.where(inp[..., None], mottle(0x5d5545, 0x4f4a3e) * d2[..., None] * (.9 + .2 * n_mid[..., None]), c)
+    bord = back & (np.abs(np.maximum(np.abs(u_) - .075, np.abs(v_) - .06)) < .0015)
+    bstitch = back & (np.abs(np.maximum(np.abs(u_) - .067, np.abs(v_) - .052)) < .0011) & (stitch_dash(u_ + v_, .008) > 0)
+    c = np.where(inp[..., None], mottle(0x231d19, 0x2a221c) * ld[..., None], c)
     c = lerp(c, c * .4, bord.astype(np.float32))
-    c = lerp(c, srgb(0x8a7c64), bstitch.astype(np.float32) * .8)
-    c = dirty(c)
-    c = lerp(c, srgb(0x0c0a08), burn * .85)
-    h = disp('coat', ck, .38) * .0018 + disp('wool', ck, .9) * .0008 + inp * .0008 - bord * .0006 - seam * .0006 + fray * .0003
-    put('coat', c, h, .97 - .05 * mud_band)
+    c = lerp(c, srgb(0x5a4f40), bstitch.astype(np.float32) * .85)
+    # 汚れ：水じみ・垂れ筋・裾の泥。溝と陰には灰と埃がたまって白っぽく、艶が消える
+    cav = smooth(.75, .35, ao) * (1 - pol)
+    c = lerp(c, c * .55 + GRIME * .15, S1 * .7)
+    c = lerp(c, c * .7, drip * .35)
+    c = lerp(c, c * .45 + MUD * .5, mud_band * .85)
+    c = lerp(c, MUD * (.7 + .4 * n_fine[..., None]), splat * .6)
+    dust = np.clip(cav * .6 + crease * .35 + ash * .9, 0, 1) * smooth(.35, .65, fbm(P, 20, 3, seed + 87))
+    c = lerp(c, ASH * .55, dust * .45)
+    rgh = rgh + .2 * crease + .25 * dust + .2 * mud_band + .12 * S1 - .18 * pol - .06 * ridge_hi
+    hh = (hh - crease * .0009 + ridge_hi * .0003 - np.maximum(seam_gr, edge_gr) * .0007
+          + np.maximum(seam_st, edge_st) * .0003 + inp * .0012 - bord * .0006 - scr * .0002)
+    put('coat', c, hh, np.clip(rgh, .4, .95))
 
     # ---------------- 頭巾と肩掛け：細かい麻布。顔のまわりの内側は真っ黒 ----------------
     hk = sel('hood')
     d1 = detail('hood', hk, .45, .6)
-    c = mottle(0x35362f, 0x3c3a32) * d1[..., None] * detail('wool', hk, .9, .45)[..., None]
-    c = lerp(c, c * 1.3 + .006, np.clip(smooth(8, 0, ed) * (.5 + .7 * vnoise(P, 300, seed + 76)), 0, 1) * .6)
-    c = dirty(c, k_mud=.3, k_ash=.75)
-    c = lerp(c, srgb(0x0c0a08), burn * .8)
+    c = mottle(0x2b2b28, 0x302e2a) * d1[..., None] * detail('wool', hk, .9, .45)[..., None]
+    dh = np.full(x.shape, 1.0, np.float32)
+    if edges and edges.get('hood'):
+        from scipy.spatial import cKDTree
+        dh[hk] = cKDTree(np.asarray(edges['hood'], np.float32)).query(P[hk], k=1, workers=-1)[0]
+    fray = np.clip(smooth(.007, 0, dh) * (.5 + .7 * vnoise(P, 300, seed + 76)), 0, 1)
+    c = lerp(c, c * 1.35 + .004, fray * .5)
+    # 頭頂の縫い目（二枚の布を真ん中で縫い合わせた線）
+    E0 = (J['l-eye'] + J['r-eye']) / 2
+    hseam = smooth(.0025, .0, np.abs(x)) * (z > E0[2] + .03)
+    hst = (np.abs(np.abs(x) - .005) < .0008) * (z > E0[2] + .03) * stitch_dash(y + z, .007)
+    c = c * (1 - .45 * hseam[..., None])
+    c = lerp(c, srgb(0x4a463d), hst * .6)
+    c = dirty(c, k_mud=.3, k_grime=.35, k_ash=.15)   # 大きな雲のようなしみは、塊の陰に見えて粘土っぽくなるので控えめに
+    c = lerp(c, srgb(0x0c0a08), burn * .6)
     E = (J['l-eye'] + J['r-eye']) / 2
     hc = A([0, J['head'][1], E[2] - .02])
     to_c = hc - P
@@ -151,7 +215,7 @@ def paint(R, names, J, seed=1, tex=None):
     c = c * (1 - .97 * dark[..., None])
     # 黒い色でも、光沢のない素材は斜めの光を 4% ほど返して灰色の卵のように浮く。
     # 「金属」扱いにすると、返す光の色＝素材の色（黒）になり、光をまったく返さない闇になる
-    put('hood', c, disp('hood', hk, .45) * .0016 + disp('wool', hk, .9) * .0006, .97, smooth(.5, .9, dark))
+    put('hood', c, disp('hood', hk, .45) * .0016 + disp('wool', hk, .9) * .0006 - hseam * .0008 + hst * .0003, .97, smooth(.5, .9, dark))
 
     # ---------------- 覆面：編み地。目のすぐ下は闇に溶ける ----------------
     mk = sel('mask')
@@ -188,7 +252,7 @@ def paint(R, names, J, seed=1, tex=None):
         c = mottle(base, alt) * ld[..., None]
         burnish = smooth(4, 0, ed)
         c = c * (1 - .3 * burnish[..., None])
-        c = lerp(c, c * 1.7 + .025, scuff * .45 * wear)
+        c = lerp(c, c * 1.45 + .012, scuff * .35 * wear)
         return c, lh * .0012 - burnish * .0003, rough0 - .2 * scuff * wear + .1 * (ld - 1)
 
     # 長靴：足首のしわ・靴底・爪先の擦れ・泥
@@ -213,9 +277,9 @@ def paint(R, names, J, seed=1, tex=None):
     c = lerp(c, c * 1.7 + .02, kn * .6)
     c = dirty(c, k_mud=.2, k_ash=.2)
     put('glove', c, h, r)
-    c, h, r = leather(0x3c2c21, 0x46342a, .55)
+    c, h, r = leather(0x2f241c, 0x372a21, .55)
     put('leather', dirty(c, k_mud=.3, k_ash=.3), h, r)
-    c, h, r = leather(0x30231a, 0x3a2a1f, .55)
+    c, h, r = leather(0x251c16, 0x2b211a, .58)
     put('belt', dirty(c, k_mud=.4, k_ash=.3), h, r)
 
     # ---------------- 胴着：古びた革。前に小さな金具のボタン ----------------
