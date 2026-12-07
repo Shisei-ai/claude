@@ -1130,8 +1130,12 @@ function mkPlayer(){const g=new T.Group(),b=new T.Group();b.position.y=.85;g.add
  const lamp=mkLampG(M);lamp.position.set(-.34,.98,.13);n.add(lamp);
  const sh=new T.Group();n.add(sh);blob(g,.45);
  scene.add(g);return{g,b,arm,arm2,n,w1,w2,sh,legL:legs[0],legR:legs[1],lamp,cloak,core:M.core,lp:[.98,.66,.13,-.02]}}
-function mkLampG(M){const lamp=new T.Group(),p=PB();p.add('metal',Gt(.03,.008,4,10),0x6f6a5f,0,.02,0);p.add('metal',Gc(.03,.075,.06,8),0x5a554c,0,-.05,0);
+function mkLampG(M){const lamp=new T.Group();fillLamp(lamp,M);return lamp}
+// 腰の灯：写真から起こした木の角灯（gear.glb）があればそれを。中に灯の芯（色は混ぜた火で変わる）を吊るす
+function fillLamp(lamp,M){if(GEAR.lantern){lamp.add(GEAR.lantern.clone());const c=new T.Mesh(new T.CylinderGeometry(.024,.024,.075,8),M.core);c.position.y=-.165;lamp.add(c);return lamp}
+ const p=PB();p.add('metal',Gt(.03,.008,4,10),0x6f6a5f,0,.02,0);p.add('metal',Gc(.03,.075,.06,8),0x5a554c,0,-.05,0);
  for(const[x,z]of[[-.05,-.05],[.05,-.05],[-.05,.05],[.05,.05]])p.add('metal',Gc(.007,.007,.17,4),0x5a554c,x,-.16,z);p.add('metal',Gc(.075,.06,.04,8),0x5a554c,0,-.26,0);p.add('core',Gc(.04,.04,.13,8),0xffffff,0,-.16,0);addParts(lamp,p.build(),M,false);return lamp}
+function refreshLamp(){const L=hero&&hero.lamp;if(!L||!hero.core)return;while(L.children.length)L.remove(L.children[0]);fillLamp(L,{core:hero.core,metal:WMATS.metal})}
 const LAMPC=new T.Color(0xffc27a);
 function updLampColor(){const c=new T.Color(0xffc27a),l=new T.Color(0xffb066);SV.mix.forEach((id,i)=>{const f=FLAMES[id];if(!f)return;const k=1/(i+2);c.lerp(new T.Color(f.col),k);l.lerp(new T.Color(f.col),k)});LAMPC.copy(c);lantern.color.copy(l)}
 function toggleLamp(){if(state!=='play'||P.dead)return;P.lampDown=!P.lampDown;$('#bLamp').classList.toggle('dim',P.lampDown);if(ac&&!muted){tone('sine',P.lampDown?420:620,P.lampDown?300:820,.18,.05);noise(.12,P.lampDown?600:1400,400,.08,1)}}
@@ -1141,7 +1145,10 @@ function updShield(){const H=hero;while(H.sh.children.length)H.sh.remove(H.sh.ch
  $('#bGuard').classList.toggle('show',canGuard())}
 function equip(id){if(!WEAPONS[id])id='sword';SV.weapon=id;const H=hero;updShield();
  [H.w1,H.w2].forEach(w=>{while(w.children.length)w.remove(w.children[0])});
- addParts(H.w1,weaponGeos(id),WMATS);if(id==='daggers')addParts(H.w2,weaponGeos(id),WMATS);
+ // 長剣と双短剣は、写真から起こした古い剣（gear.glb）があればそれを使う。槍と大剣は手続きの形
+ const gk={sword:'sword',daggers:'dagger'}[id];
+ if(gk&&GEAR[gk]){H.w1.add(GEAR[gk].clone());if(id==='daggers')H.w2.add(GEAR[gk].clone())}
+ else{addParts(H.w1,weaponGeos(id),WMATS);if(id==='daggers')addParts(H.w2,weaponGeos(id),WMATS)}
  $('#weapN').textContent=WEAPONS[id].short}
 
 /* ---- Blender で作った骨入りの形（models/*.glb）を読む。読めなければ、上の手続きの形のまま遊べる ---- */
@@ -1181,8 +1188,9 @@ function rigTemplate(G){const J=G.json,A=G.acc,skin=J.skins[0],joints=skin.joint
  // 素材の絵（色・法線・粗さと金属）。読み込みは loadRig が待つ
  const md=(J.materials||[])[0],tx=k=>{const t=k&&J.textures[k.index],src=t&&(t.source!==undefined?t.source:t.extensions&&t.extensions.EXT_texture_webp&&t.extensions.EXT_texture_webp.source);return src!==undefined&&src!==null?G.img(src):null},pbr=md&&md.pbrMetallicRoughness||{};
  const imgs=md?{map:tx(pbr.baseColorTexture),normalMap:tx(md.normalTexture),orm:tx(pbr.metallicRoughnessTexture)}:{};
- const an=J.nodes.find(n=>n.extras&&n.extras.sockets);let sockets=null;try{sockets=an?JSON.parse(an.extras.sockets):null}catch(e){}
- return{bones,ibm,restQ,restP,prims,clips,imgs,sockets,tex:null}}
+ const an=J.nodes.find(n=>n.extras&&n.extras.sockets);let sockets=null,loco=null;try{sockets=an?JSON.parse(an.extras.sockets):null}catch(e){}
+ try{loco=an&&an.extras.loco?JSON.parse(an.extras.loco):null}catch(e){}
+ return{bones,ibm,restQ,restP,prims,clips,imgs,sockets,loco,tex:null}}
 // 絵を GPU 用の形にする（glTF の絵は上下を返さない）
 async function rigTextures(tpl){const out={};
  for(const k in tpl.imgs){const b=tpl.imgs[k];if(!b)continue;const bm=await createImageBitmap(b);const t=new T.Texture(bm);t.flipY=false;t.wrapS=t.wrapT=T.ClampToEdgeWrapping;
@@ -1238,8 +1246,10 @@ const ATKC={o:'overhead',t:'thrust',x:'cross',spin:'spin',dash:'dash'};
 function atkClip(m){if(m.style==='h'||m.style==='h2'){const d=(m.style==='h2'?-1:1)*(m.dir||1);return m.hand==='L'?(d>0?'slashL2':'slashL1'):(d>0?'slash1':'slash2')}return ATKC[m.style]||'slash1'}
 // 足どり：止まる・歩く・走るを、速さで混ぜる。足の運びは歩いた距離（walk）に合わせる
 // ph は一周（二歩）を 1 とした位相。歩きは一周 1.5m、走りは 3.6m（足が地面に着いているあいだ滑らない）
-const locoLen=sp=>lerp(1.5,3.6,clamp((sp-3.3)/1.8,0,1));
-function rigLoco(sp,ph){ph=(ph%1+1)%1;const wi=clamp(sp/1.4,0,1),wr=clamp((sp-3.3)/1.8,0,1);return[['idle',(wt/4)%1,1-wi],['walk',ph,wi*(1-wr)],['run',ph,wi*wr]]}
+// 骨入りの形は、素材の動きの寸法（loco：歩き・走りの一周の距離、立つ動きの一周の時間）を持っている
+const LOCO=()=>(RIG.tpl&&RIG.tpl.loco)||{walk:1.5,run:3.6,idle:4};
+const locoLen=sp=>{const L=LOCO();return lerp(L.walk,L.run,clamp((sp-3.3)/1.8,0,1))};
+function rigLoco(sp,ph){ph=(ph%1+1)%1;const wi=clamp(sp/1.4,0,1),wr=clamp((sp-3.3)/1.8,0,1);return[['idle',(wt/LOCO().idle)%1,1-wi],['walk',ph,wi*(1-wr)],['run',ph,wi*wr]]}
 // 外套のばね：体の速さ（前後・左右）と向きの変わり方から、なびく角度を決め、鎖の下ほど遅れて大きく揺れる
 function rigCloak(R,dt){if(!R.cloak||!R.cloak.length)return;const c=Math.cos(P.face),s=Math.sin(P.face),vf=P.vx*s+P.vz*c,vl=P.vx*c-P.vz*s;
  let dw=adiff(P.face,R.cf)/Math.max(dt,1e-3);R.cf=P.face;dw=clamp(dw,-8,8);const roll=P.act==='roll',q=new T.Quaternion(),q2=new T.Quaternion(),h=Math.min(dt,.05);
@@ -1251,13 +1261,34 @@ function heroRigUpd(H,k,dt){const a=P.act;let L,key=a||'loco';
  if((a==='atk'||a==='heavy')&&P.mv){const m=P.mv,t=P.actT,a0=m.wind,a1=a0+m.act;
   const u=t<a0?.3*t/a0:t<a1?.3+.15*(t-a0)/m.act:.45+.55*clamp((t-a1)/Math.max(.01,P.dur-a1),0,1);L=[[atkClip(m),u,1]];key=a+P.swing}
  else if(a==='roll'||a==='heal'||a==='stag'||a==='crit'){L=[[a,k,1]];if(a==='roll'||a==='heal')key=a+P.swing}
- else if(a==='death')L=[['death',clamp(P.actT/1.3,0,1),1]];
+ else if(a==='death')L=[['death',clamp(P.actT/(LOCO().death||1.3),0,1),1]];
  else{const sp=Math.hypot(P.vx,P.vz);H.gph=(H.gph||0)+dt*sp/locoLen(sp);L=rigLoco(sp,H.gph);key='loco'}
  rigPose(H.rig,L,['guard',.5,P.shk||0,H.rig.guard],key,dt);rigCloak(H.rig,dt)}
 function swapHero(){const old=hero.g,h=mkHeroRig();h.g.position.copy(old.position);h.g.rotation.copy(old.rotation);scene.remove(old);
  for(const k in hero)delete hero[k];Object.assign(hero,h);try{equip(SV.weapon)}catch(e){}}
 // models/hero.glb を読む。.glb を置けない公開先のために、同じ中身を base64 で包んだ models/hero.glb.json も試す
 function getBin(u){return fetch(u).then(r=>{if(!r.ok)throw Error(u+' HTTP '+r.status);return u.endsWith('.json')?r.json().then(j=>Uint8Array.from(atob(j.glb),c=>c.charCodeAt(0)).buffer):r.arrayBuffer()})}
+/* ---- 写真から起こした古道具（Poly Haven の 3D モデル、CC0）：models/gear.glb。読めなければ手続きの形のまま ---- */
+const GEAR={};
+function gearTemplate(G){const J=G.json,A=G.acc,items={};
+ const tx=k=>{const t=k&&J.textures[k.index],src=t&&(t.source!==undefined?t.source:t.extensions&&t.extensions.EXT_texture_webp&&t.extensions.EXT_texture_webp.source);return src!==undefined&&src!==null?G.img(src):null};
+ const mats=(J.materials||[]).map(md=>{const pbr=md.pbrMetallicRoughness||{};return{blend:md.alphaMode==='BLEND',imgs:{map:tx(pbr.baseColorTexture),normalMap:tx(md.normalTexture),orm:tx(pbr.metallicRoughnessTexture)}}});
+ for(const n of J.nodes){if(n.mesh===undefined)continue;
+  items[n.name]=J.meshes[n.mesh].primitives.map(p=>{const g=new T.BufferGeometry(),at=p.attributes;
+   g.setAttribute('position',new T.BufferAttribute(A(at.POSITION).arr,3));g.setAttribute('normal',new T.BufferAttribute(A(at.NORMAL).arr,3));
+   if(at.TEXCOORD_0!==undefined)g.setAttribute('uv',new T.BufferAttribute(A(at.TEXCOORD_0).arr,2));if(p.indices!==undefined)g.setIndex(new T.BufferAttribute(A(p.indices).arr,1));
+   return{geo:g,mat:p.material}})}
+ return{items,mats}}
+async function gearBuild(t){
+ const tex=async(b,srgb)=>{if(!b)return null;const x=new T.Texture(await createImageBitmap(b));x.flipY=false;x.anisotropy=4;if(srgb)x.colorSpace=T.SRGBColorSpace;x.needsUpdate=true;return x};
+ const M=await Promise.all(t.mats.map(async m=>{const[map,nm,orm]=await Promise.all([tex(m.imgs.map,1),tex(m.imgs.normalMap),tex(m.imgs.orm)]);
+  // 硝子は透かして、中の灯の芯が見えるように
+  return new T.MeshStandardMaterial({map,normalMap:nm,normalScale:new T.Vector2(1,-1),roughnessMap:orm,metalnessMap:orm,aoMap:orm,roughness:1,metalness:1,
+   transparent:m.blend,opacity:m.blend?.35:1,depthWrite:!m.blend,envMapIntensity:.5})}));
+ for(const k in t.items){const g=new T.Group();for(const p of t.items[k]){const m=new T.Mesh(p.geo,M[p.mat]);m.castShadow=!M[p.mat].transparent;g.add(m)}GEAR[k]=g}}
+function loadGear(){if(location.protocol==='file:')return;getBin('models/gear.glb').catch(()=>getBin('models/gear.glb.json'))
+ .then(b=>gearBuild(gearTemplate(parseGLB(b)))).then(()=>{try{equip(SV.weapon)}catch(e){}refreshLamp()})
+ .catch(e=>console.warn('models/gear.glb を読めないため、手続きで作った武器で遊ぶ：',e.message))}
 function loadRig(){if(location.protocol==='file:')return;getBin('models/hero.glb').catch(()=>getBin('models/hero.glb.json'))
  .then(buf=>rigTextures(rigTemplate(parseGLB(buf)))).then(tpl=>{RIG.tpl=tpl;swapHero()}).catch(e=>console.warn('models/hero.glb を読めないため、手続きで作った形で遊ぶ：',e.message))}
 
@@ -2602,10 +2633,10 @@ function loop(now){requestAnimationFrame(loop);const raw=(now-last)/1000,dt=Math
  if(GQ[gq].post&&raw<.5){perf.a+=raw;perf.n++;if(perf.n>=90){const av=perf.a/perf.n;perf.a=perf.n=0;if(av>1/40&&rScale>.6){rScale=Math.max(.6,rScale-.1);sizePost()}else if(av<1/56&&rScale<1){rScale=Math.min(1,rScale+.1);sizePost()}}}}
 addEventListener('resize',resize);applyGfx();
 {const s=loadSave();if(s)SV=s;buildLevel(SV.f);placeAtBonfire(SV.cp);SV=s||newSave();equip(SV.weapon);$('#contBtn').disabled=!s}
-loadRig();
+loadRig();loadGear();
 state='title';$('#load').remove();requestAnimationFrame(loop);
 window.__ri=()=>{renderer.info.autoReset=false;renderer.info.reset();renderer.render(scene,camera);const i=renderer.info.render;const o={calls:i.calls,tris:i.triangles,progs:renderer.info.programs.length,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures};renderer.info.autoReset=true;return o};
-window.__dbg={P,RIG,stick,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,guardDown,guardUp,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
+window.__dbg={P,RIG,GEAR,stick,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,guardDown,guardUp,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
 })();
 </script>
 </body>

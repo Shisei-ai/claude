@@ -7,8 +7,9 @@
 - 止まっていても、呼吸と体重の移し替えで、かすかに動き続ける
 キーの合間は Catmull-Rom（なめらかに速さがつながる曲線）でつなぐ"""
 import math
-from mathutils import Vector
+from mathutils import Vector, Quaternion
 import pose as PZ
+import ual
 
 V = Vector
 
@@ -116,7 +117,10 @@ class Body:
 
 # ---------------------------------------------------------------- 立ち姿（基準）
 def stance(B, breathe=0.0, shift=0.0):
-    """立ち姿。左足に体重を乗せ、右足を少し前へ緩める。breathe：吸う（0〜1）、shift：体重の揺れ"""
+    """立ち姿。左足に体重を乗せ、右足を少し前へ緩める。breathe：吸う（0〜1）、shift：体重の揺れ
+    素材の立ち姿（B.base）があれば、それを基準にする（技の始まりと終わりが、立っている動きと滑らかにつながる）"""
+    if getattr(B, 'base', None):
+        return __import__('copy').deepcopy(B.base)
     return {
         'hips': {'p': (.02 + shift * .01, 0, -.014 + breathe * .002), 'r': (0, -3 - shift, 4)},
         'spine': (1 - breathe * 1.5, 2, -2), 'chest': (-2 - breathe * 2.5, 2, -2), 'neck': (2 + breathe, 0, 0),
@@ -243,8 +247,51 @@ def mirror(P):
     return P
 
 
+# ---------------------------------------------------------------- 素材の動き（リターゲット）
+LOCO = {}
+TILT = 50   # 剣を持つ手首を小指の側へ折る角度（素材の人は素手なので、そのままだと刃が水平に突き出る）
+def blade(P, L, ang):
+    """剣の向きを、手のひらの向きの軸のまわりに ang 度まわす（手首を小指の側へ折ると、刃先が下がる）"""
+    am = P[f'arm.{L}']
+    q = Quaternion(Vector(am['up']).normalized(), math.radians(ang))
+    am['fwd'] = tuple(q @ Vector(am['fwd']))
+
+
+def asset_loop(RT, clip, hold=('R',), tilt=0.0, align=True):
+    """素材の繰り返す動きを、そのまま一コマずつ。align：左足が前に着く瞬間から始める（歩きと走りを混ぜても脚がずれない）"""
+    n = RT.n(clip) - 1            # 最後のコマは最初と同じ
+    s = RT.contact_start(clip) if align else 0
+    out = []
+    for f in range(n + 1):
+        P = RT.pose(clip, (s + f) % n, hold=hold)
+        if tilt:
+            blade(P, 'R', tilt)
+        out.append((f / 30, P))
+    return out
+
+
+def asset_once(RT, clip, hold=('R',), tilt=0.0, a=0, b=None):
+    out = []
+    for i in range(a, b if b is not None else RT.n(clip)):
+        P = RT.pose(clip, i, hold=hold)
+        if tilt:
+            blade(P, 'R', tilt)
+        out.append((len(out) / 30, P))
+    return out
+
+
 def clips(B):
     C = {}
+    RT = B.RT = ual.Retarget(B.S)
+    # 手で書いた技の基準になる立ち姿：素材の立ち姿の最初のコマ。膝・肘の向きは技ごとに決めるので外す
+    base = RT.pose('Idle_Loop', 0)
+    blade(base, 'R', TILT)
+    for k in ('leg.L', 'leg.R'):
+        base[k].pop('knee', None)
+    for k in ('arm.L', 'arm.R'):
+        base[k].pop('elbow', None)
+        base[k].pop('elbow_local', None)
+    B.base = base
     # ---- 立つ：4 秒で一呼吸半。吸うと胸が上がり、ときどき体重を移す ----
     keys = []
     for i in range(9):
@@ -385,6 +432,19 @@ def clips(B):
                     'arm.R': {'grip': (-.5, -.95, .05), 'fwd': (-.5, -.8, 0), 'up': (0, 0, 1)},
                     'arm.L': {'grip': (.38, -.8, .06), 'fwd': (.2, -.9, 0), 'up': (0, 0, 1)}, 'fist.R': .5})
     C['death'] = ('keys', [(0, stance(B)), (.22, k1), (.55, k2), (.8, k3), (1, k3)], 60)
+
+    # ---- 素材の動き（人が演じた動きに近い、重さと間のある動き）で置き換える ----
+    tilt = TILT
+    C['idle'] = ('raw', asset_loop(RT, 'Idle_Loop', tilt=tilt, align=False), 0)
+    C['walk'] = ('raw', asset_loop(RT, 'Walk_Loop', tilt=tilt), 0)
+    C['run'] = ('raw', asset_loop(RT, 'Jog_Fwd_Loop', tilt=tilt), 0)
+    C['stag'] = ('raw', asset_once(RT, 'Hit_Chest', tilt=tilt), 0)
+    C['death'] = ('raw', asset_once(RT, 'Death01', tilt=tilt), 0)
+    # ゲームへ渡す寸法：一周（二歩）で進む距離（足が床で滑らない速さ ＝ 距離 ÷ 時間）と、立つ動きの一周の時間
+    LOCO.update(walk=RT.foot_speed('Walk_Loop') * (RT.n('Walk_Loop') - 1) / 30,
+                run=RT.foot_speed('Jog_Fwd_Loop') * (RT.n('Jog_Fwd_Loop') - 1) / 30,
+                idle=(RT.n('Idle_Loop') - 1) / 30, death=(RT.n('Death01') - 1) / 30)
+    print('足どりの寸法', {k: round(v, 3) for k, v in LOCO.items()})
     return C
 
 
