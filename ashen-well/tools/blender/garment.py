@@ -222,7 +222,8 @@ def tube(name, pts, radii, seg=8, cap=True):
 
 def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=None, open_half=50, mantle_gap=26, seed=7,
                 off_head=.028, off_back=.03, off_low=.012, brim=0.0, brim_droop=0.0, cap=True, center=None, drape=.99,
-                tatter=0.0, tatter_zone=.1, slits=0, holes=0, ridge=0.0, ridge_w=.1, ridge_from=None, peak=0.0, brim_pow=.8, folds=0.0, brim_fall=.05, brim_side=.7):
+                tatter=0.0, tatter_zone=.1, slits=0, holes=0, ridge=0.0, ridge_w=.1, ridge_from=None, peak=0.0, brim_pow=.8, folds=0.0, brim_fall=.05, brim_side=.7,
+                hug=1.0, bridge=0):
     """頭巾と肩掛けを一枚の布で作る。上から下へ輪を重ね、各角度で内側の物（頭・服）に当たるまでの距離＋ゆとりに置く。
     下へ行くほど狭くならない（布は顎の下へ回り込まず、まっすぐ落ちる）。
     顔の開きと胸元の合わせ目は、輪の角度の範囲そのものを開けて作る（縁がなめらかになる）。
@@ -231,7 +232,9 @@ def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=
     ridge：頭頂の縫い目を稜線として持ち上げる高さ（二枚の布を真ん中で縫い合わせた頭巾。正面から見ると尖った弓形）。
     ridge_w：持ち上げが効く横幅。ridge_from：稜線が始まる高さ。peak：頭頂の後ろを尖らせて後ろへ引く長さ。
     brim_pow：縁のせり出しを正面に集める度合い（小さいほど開きのまわりで均一。大きいと嘴のように尖る）。
-    folds：首から下（肩掛け）の縦のひだの深さ。下ほど深い。brim_fall：縁のせり出しが上へ消えていく長さ（短いと額に段ができる）"""
+    folds：首から下（肩掛け）の縦のひだの深さ。下ほど深い。brim_fall：縁のせり出しが上へ消えていく長さ（短いと額に段ができる）
+    hug：肩より下の輪が、上の輪より狭くなってよい割合（1 だと筒のまま落ち、背中や腕から浮く。1 より小さいと体に沿って垂れる）
+    bridge：くぼみ（腕と胸のあいだなど）に布が落ち込まないよう、まわりの高い所から張り渡す回数"""
     from mathutils.bvhtree import BVHTree
     dg = bpy.context.evaluated_depsgraph_get()
     trees = [BVHTree.FromObject(o, dg) for o in inner]
@@ -268,7 +271,8 @@ def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=
         for i in range(NA + 1):
             a = h + (math.tau - 2 * h) * i / NA        # 開きの片側からもう片側まで
             back = max(0, -math.cos(a))
-            off = off_head + off_back * back if u < .5 else off_low + .01 * back
+            # 首の付け根より下は肩掛け：頭のまわりの大きなゆとりをやめ、体に沿うゆとりにする
+            off = off_head + off_back * back if (u < .5 and (hug >= 1 or z > J['neck'].z)) else off_low + .01 * back
             ri = surf(c, a)
             # 頭頂より上（光線が頭に当たらない輪）は、丸い円蓋の形にする（四角い突起を作らない）
             dz = z - hc.z
@@ -280,7 +284,12 @@ def hood_mantle(name, J, inner, ztop, zb, NZ=40, NA=60, open_top=None, open_bot=
             for i in range(NA + 1):   # 上の輪の同じ角度より狭くしない
                 a = row[i][0]
                 j = min(range(NA + 1), key=lambda q: abs(prev[q][0] - a))
-                row[i][1] = max(row[i][1], prev[j][1] * (drape if u < .5 else 1.0))
+                row[i][1] = max(row[i][1], prev[j][1] * (drape if (u < .5 and (hug >= 1 or z > J['neck'].z)) else hug))
+        if u >= .5:
+            for _ in range(bridge):   # 布は張る：両隣の平均より内へは落ち込まない
+                rr = [r for _, r in row]
+                for i in range(2, NA - 1):
+                    row[i][1] = max(rr[i], (rr[i - 2] + rr[i + 2]) / 2)
         rr = [r for _, r in row]
         for i in range(1, NA):
             row[i][1] = (rr[i - 1] + 2 * rr[i] + rr[i + 1]) / 4
