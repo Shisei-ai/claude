@@ -429,24 +429,26 @@ const BEAST={ash:{id:'ash',name:'灰喰らい',f:0,hp:1100,dmg:27,poise:120,r:1.
 const WTYPE={sword:'slash',daggers:'slash',spear:'pierce',great:'blunt'};
 const TAU=Math.PI*2;
 const WEAPONS={
- sword:{name:'灯持ちの長剣',short:'長剣',desc:'灯持ちに代々受け継がれてきた剣。癖がなく、どんな相手にも応じられる。',spd:5.6,roll:{spd:9,st:20},rest:.6,
-  combo:[{style:'h',dir:1,wind:.14,act:.13,dur:.46,dmg:24,range:2.8,arc:2.3,poise:10,st:15,lunge:2.6,sfx:'swing'},
-         {style:'h',dir:-1,wind:.14,act:.13,dur:.46,dmg:24,range:2.8,arc:2.3,poise:10,st:15,lunge:2.6,sfx:'swing'},
-         {style:'o',wind:.22,act:.13,dur:.62,dmg:34,range:2.8,arc:1.6,poise:18,st:15,lunge:2.6,sfx:'swing'}],
-  heavy:{style:'o',wind:.44,act:.16,dur:.95,dmg:58,range:3.2,arc:2.8,poise:36,st:32,lunge:4,sfx:'heavy',heavy:true}},
- daggers:{hands:2,name:'番いの短剣',short:'双短剣',desc:'墓所に葬られた双子の刺客のもの。軽く、速い。深く踏み込む一閃は、相手の懐をすり抜ける。',spd:6.3,roll:{spd:10.5,st:15},rest:.6,
-  combo:[1,-1,1,-1].map((d,i)=>({style:'h',dir:d,hand:i%2?'L':'R',wind:.06,act:.09,dur:.27,dmg:11,range:2.1,arc:2,poise:4,st:8,lunge:3.2,sfx:'quick'}))
-   .concat([{style:'x',wind:.12,act:.12,dur:.45,dmg:20,range:2.3,arc:2.4,poise:10,st:12,lunge:4,sfx:'swing'}]),
-  heavy:{style:'dash',wind:.12,act:.22,dur:.62,dmg:32,range:1.8,arc:TAU,poise:14,st:24,dash:15,sfx:'quick',heavy:true}},
- spear:{name:'聖堂騎士の槍',short:'槍',desc:'沈んだ聖堂の騎士が携えた長槍。遠い間合いから突く。駆けながらの一突きは、重い鎧をも貫く。',spd:5.6,roll:{spd:9,st:20},rest:.15,
-  combo:[{style:'t',wind:.16,act:.1,dur:.48,dmg:22,range:4.3,arc:.8,poise:9,st:14,lunge:2.4,sfx:'thrust'},
-         {style:'t',wind:.14,act:.1,dur:.46,dmg:22,range:4.3,arc:.8,poise:9,st:14,lunge:2.4,sfx:'thrust'},
-         {style:'h',dir:1,wind:.22,act:.15,dur:.64,dmg:28,range:4,arc:2.5,poise:15,st:18,lunge:1.5,sfx:'swing'}],
-  heavy:{style:'t',wind:.45,act:.13,dur:.95,dmg:62,range:4.6,arc:.85,poise:40,st:30,charge:8.5,sfx:'heavy',heavy:true}},
- great:{hands:2,name:'書庫番の大剣',short:'大剣',desc:'骨を断つために鍛えられた鉄塊。遅く重いが、振るう間は多少の傷では怯まない。',spd:4.9,roll:{spd:8,st:25},armor:true,rest:.5,
-  combo:[{style:'h',dir:1,wind:.38,act:.2,dur:1,dmg:55,range:3.7,arc:3.4,poise:30,st:26,lunge:1.5,sfx:'heavy'},
-         {style:'o',wind:.42,act:.16,dur:1.1,dmg:66,range:3.6,arc:1.7,poise:40,st:28,lunge:2.2,sfx:'heavy',quake:true}],
-  heavy:{style:'spin',wind:.3,act:.5,dur:1.15,dmg:72,range:3.9,arc:TAU,poise:50,st:40,lunge:2,sfx:'heavy',heavy:true}},
+ // 武器の重み：wind 構え／act 振る／dur 一振りの長さ（秒）。chain：次の一振りへ移れるのは dur のこの割合から。cancel：攻撃を転がりで切れるのは dur のこの割合から
+ // 連打で押し切れないよう、一振りの終わりまでは身動きが取れない。重い武器ほど、振り始めたら最後まで振り切るしかない
+ sword:{name:'灯持ちの長剣',short:'長剣',desc:'灯持ちに代々受け継がれてきた剣。癖がなく、どんな相手にも応じられる。鉄の重みを、振るたびに腕が覚えている。',spd:5.6,roll:{spd:9,st:20},rest:.6,chain:.68,cancel:.6,
+  combo:[{style:'h',dir:1,wind:.24,act:.14,dur:.78,dmg:30,range:2.8,arc:2.3,poise:12,st:17,lunge:2.4,sfx:'swing'},
+         {style:'h',dir:-1,wind:.22,act:.14,dur:.78,dmg:30,range:2.8,arc:2.3,poise:12,st:17,lunge:2.4,sfx:'swing'},
+         {style:'o',wind:.34,act:.15,dur:1,dmg:44,range:2.9,arc:1.6,poise:22,st:20,lunge:2.6,sfx:'swing'}],
+  heavy:{style:'o',wind:.62,act:.17,dur:1.3,dmg:80,range:3.2,arc:2.8,poise:42,st:34,lunge:4,sfx:'heavy',heavy:true}},
+ daggers:{hands:2,name:'番いの短剣',short:'双短剣',desc:'墓所に葬られた双子の刺客のもの。軽く、速い。一太刀は浅く、刻み続けるには息が要る。深く踏み込む一閃は、相手の懐をすり抜ける。',spd:6.3,roll:{spd:10.5,st:15},rest:.6,chain:.62,cancel:.45,
+  combo:[1,-1,1,-1].map((d,i)=>({style:'h',dir:d,hand:i%2?'L':'R',wind:.1,act:.09,dur:.42,dmg:13,range:2.1,arc:2,poise:4,st:10,lunge:3,sfx:'quick'}))
+   .concat([{style:'x',wind:.18,act:.12,dur:.62,dmg:24,range:2.3,arc:2.4,poise:10,st:14,lunge:4,sfx:'swing'}]),
+  heavy:{style:'dash',wind:.16,act:.22,dur:.75,dmg:34,range:1.8,arc:TAU,poise:14,st:24,dash:15,sfx:'quick',heavy:true}},
+ spear:{name:'聖堂騎士の槍',short:'槍',desc:'沈んだ聖堂の騎士が携えた長槍。遠い間合いから突く。駆けながらの一突きは、重い鎧をも貫く。',spd:5.6,roll:{spd:9,st:20},rest:.15,chain:.68,cancel:.6,
+  combo:[{style:'t',wind:.22,act:.1,dur:.68,dmg:26,range:4.3,arc:.8,poise:10,st:16,lunge:2.2,sfx:'thrust'},
+         {style:'t',wind:.2,act:.1,dur:.68,dmg:26,range:4.3,arc:.8,poise:10,st:16,lunge:2.2,sfx:'thrust'},
+         {style:'h',dir:1,wind:.3,act:.15,dur:.9,dmg:34,range:4,arc:2.5,poise:16,st:20,lunge:1.5,sfx:'swing'}],
+  heavy:{style:'t',wind:.6,act:.13,dur:1.25,dmg:82,range:4.6,arc:.85,poise:42,st:32,charge:8.5,sfx:'heavy',heavy:true}},
+ great:{hands:2,name:'書庫番の大剣',short:'大剣',desc:'骨を断つために鍛えられた鉄塊。遅く重いが、振るう間は多少の傷では怯まない。振り始めたら、もう止まらない。',spd:4.9,roll:{spd:8,st:25},armor:true,rest:.5,chain:.75,cancel:.72,
+  combo:[{style:'h',dir:1,wind:.55,act:.2,dur:1.35,dmg:70,range:3.7,arc:3.4,poise:34,st:28,lunge:1.5,sfx:'heavy'},
+         {style:'o',wind:.6,act:.18,dur:1.5,dmg:84,range:3.6,arc:1.7,poise:44,st:32,lunge:2.2,sfx:'heavy',quake:true}],
+  heavy:{style:'spin',wind:.5,act:.5,dur:1.7,dmg:100,range:3.9,arc:TAU,poise:50,st:40,lunge:2,sfx:'heavy',heavy:true}},
 };
 const WEAPON_AT={0:'daggers',2:'spear',4:'great'};
 const LORE=[
@@ -2400,7 +2402,7 @@ function press(a){if(state!=='play'||P.dead)return;
  if(a==='lock')return toggleLock();if(a==='use')return interact();if(a==='map')return openMap();
  P.buf=a;P.bufT=.35;tryStart()}
 function tryStart(){if(!P.buf||P.dead)return;
- if(P.act){const k=P.actT/P.dur;if(P.act==='stag'||P.act==='heal'||P.act==='crit')return;if(!((P.act==='atk'&&k>.6)||(P.act==='heavy'&&k>.75&&P.buf==='roll')||(P.act==='atk'&&P.buf==='roll'&&k>.45)))return}
+ if(P.act){const k=P.actT/P.dur;if(P.act==='stag'||P.act==='heal'||P.act==='crit')return;const W=WEAPONS[SV.weapon];if(!((P.act==='atk'&&k>(W.chain||.68))||(P.act==='heavy'&&k>Math.max(.75,W.cancel||0)&&P.buf==='roll')||(P.act==='atk'&&P.buf==='roll'&&k>(W.cancel||.6))))return}
  startAct(P.buf)}
 function startAct(a){
  if(a==='heal'){if(P.flask<=0){P.buf=null;return}}else if(P.st<=0){return}
@@ -2441,7 +2443,8 @@ function swingHit(range,arc,dmg,poise){let any=false;
 function damageEnemy(e,dmg,poise,nx,nz){
  if(e.beast)return damageBeast(e,dmg,poise,nx,nz);
  if(e.st==='roar'){e.flash=.08;SFX.block();burst(e.x,1.4*Math.min(e.sc,1.5),e.z,0xffd8a0,6,5,2);return}
- e.hp-=dmg;e.showT=7;e.dmgAcc=(e.dmgT>0?e.dmgAcc:0)+dmg;e.dmgT=1.8;e.flash=.12;e.alert=true;e.poiseD+=poise;e.poiseT=2.5;hitstop=.07;cam.shake=Math.max(cam.shake,.15);SFX.hit();
+ e.hp-=dmg;e.showT=7;e.dmgAcc=(e.dmgT>0?e.dmgAcc:0)+dmg;e.dmgT=1.8;e.flash=.12;e.alert=true;e.poiseD+=poise*(!e.boss&&(e.st==='strike'||e.st==='wind'&&e.t>((ATK[e.a]||e.d).wind||.8)*.4)?.35:1);e.poiseT=2.5;hitstop=.07;   // 雑兵も、振り始めたら軽い一撃では止まらない（連打で押し切れない）
+ cam.shake=Math.max(cam.shake,.15);SFX.hit();
  burst(e.x,1.2*Math.min(e.sc,1.5),e.z,0x8a1010,8,4,3);burst(e.x,1.2*Math.min(e.sc,1.5),e.z,0xffd8a0,3,6,2);
  const lc=fx('leech');if(lc)P.hp=Math.min(maxHp(),P.hp+lc);
  if(e.poiseD>=e.d.poise&&e.st!=='held'&&e.st!=='stun'){e.poiseD=0;e.t=0;ring.material.opacity=0;e.vx=e.vz=0;if(e.boss||e.type==='knight'){stun(e)}else{e.st='stag';e.kx=nx*6;e.kz=nz*6}}
@@ -2521,7 +2524,7 @@ function updPlayer(dt){
    if(k>=a0&&k<a1){if(!P.hs){P.hs=1;SFX[m.sfx]();trySecret();if(m.quake){cam.shake=.25;burst(P.x+fwx*2.6,.2,P.z+fwz*2.6,0x8a8070,12,4,3)}}swingHit(m.range,m.arc,m.dmg*atkMul()*(m.heavy?1+fx('heavy'):1),m.poise)}
    P.armor=!!WEAPONS[SV.weapon].armor&&k<a1}
   else if(P.act==='crit'){const e=P.critE;P.iframe=true;if(e&&!e.dead)P.face=Math.atan2(e.x-P.x,e.z-P.z);
-   if(!P.critDone&&k>=.5&&e){P.critDone=true;const W=WEAPONS[SV.weapon],mul=P.critKind==='back'?2.6:2.2,dmg=W.heavy.dmg*atkMul()*mul*(1+fx('heavy')*.5);
+   if(!P.critDone&&k>=.5&&e){P.critDone=true;const W=WEAPONS[SV.weapon],mul=P.critKind==='back'?2.1:1.8,dmg=W.heavy.dmg*atkMul()*mul*(1+fx('heavy')*.5);
     e.st='stag';damageEnemy(e,dmg,0,Math.sin(P.face),Math.cos(P.face));hitstop=.2;cam.shake=.4;SFX.crit();burst(e.x,1.2*Math.min(e.sc,1.5),e.z,0x8a1010,22,5,5);
     if(!e.dead){e.st='stag';e.t=-.7;e.kx=Math.sin(P.face)*5;e.kz=Math.cos(P.face)*5}}}
   else if(P.act==='roll'){const sp=WEAPONS[SV.weapon].roll.spd*(1-k/P.dur*.6);tvx=P.rx*sp;tvz=P.rz*sp;P.iframe=k>.03&&k<.38}
