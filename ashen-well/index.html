@@ -51,15 +51,14 @@ body.touch #bossbar{bottom:auto;top:calc(60px + var(--st));width:min(44vw,420px)
 #prompt.on{display:block}
 #prompt kbd{font:700 13px "Zen Kaku Gothic New";border:1px solid var(--dim);padding:0 6px;margin-right:8px;border-radius:3px}
 body.touch #prompt{display:none}
-#area{left:0;right:0;top:34%;text-align:center;opacity:0;transition:opacity 1.2s}
+#area{left:0;right:0;bottom:calc(30% + var(--sb));text-align:center;opacity:0;transition:opacity 1.2s}
 #area.on{opacity:1}
-#area h2{font-weight:800;font-size:clamp(30px,5vw,48px);letter-spacing:.3em;margin:0;text-shadow:0 2px 12px #000}
-#area p{margin:6px 0 0;color:var(--dim);letter-spacing:.15em;text-shadow:0 1px 6px #000}
-#area hr{width:min(60vw,420px);border:0;border-top:1px solid rgba(230,223,207,.4);margin:10px auto}
-/* 取得のしらせ：画面上部の中央に小さく */
-#toasts{position:fixed;z-index:7;left:50%;transform:translateX(-50%);top:calc(58px + var(--st));width:min(64vw,360px);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none}
-body.touch.bossOn #toasts{top:calc(100px + var(--st))}
-.toast{display:block;width:100%;text-align:center;background:var(--panel);border:1px solid var(--line);padding:4px 14px 5px;opacity:0;transform:translateY(-6px);transition:opacity .35s,transform .35s;font-size:13px;line-height:1.45;pointer-events:none;color:var(--bone)}
+#area h2{font-weight:800;font-size:clamp(22px,3vw,36px);letter-spacing:.3em;margin:0;text-shadow:0 2px 12px #000}
+#area p{margin:4px 0 0;font-size:14px;color:var(--dim);letter-spacing:.15em;text-shadow:0 1px 6px #000}
+#area hr{width:min(50vw,360px);border:0;border-top:1px solid rgba(230,223,207,.4);margin:8px auto}
+/* 取得のしらせ：画面下部の中央に小さく（調べる・休むの案内より上） */
+#toasts{position:fixed;z-index:7;left:50%;transform:translateX(-50%);bottom:calc(132px + var(--sb));width:min(56vw,340px);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none}
+.toast{display:block;width:100%;text-align:center;background:var(--panel);border:1px solid var(--line);padding:4px 14px 5px;opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s;font-size:13px;line-height:1.45;pointer-events:none;color:var(--bone)}
 .toast.ref{pointer-events:auto;cursor:pointer}
 .toast.on{opacity:1;transform:none}
 .toast small{display:block;font-size:11px;letter-spacing:.25em;color:#d8c79a}
@@ -171,6 +170,36 @@ body.touch .pc,body:not(.touch) .mob{display:none}
 #rot{z-index:30;background:var(--bg);text-align:center}
 #load{position:fixed;z-index:20;inset:auto 0 24px;text-align:center;color:var(--dim)}
 @media (max-height:460px){.invc{height:calc(100vh - 28px - var(--st) - var(--sb));padding:10px 14px}.tab{padding:3px 9px;font-size:14px;min-height:34px}.invh h2{font-size:17px}#invDet h3{font-size:18px}#invDet .tx p{font-size:14.5px;line-height:1.75}.it{font-size:14px;min-height:32px;padding-top:4px;padding-bottom:4px}#tkText{font-size:16px;line-height:1.7;min-height:3.4em}.tk{padding:9px 18px 10px}#rest h2,#pause h2{font-size:20px;margin-bottom:6px}#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.stat{grid-template-columns:1fr;gap:4px;margin:0;border:1px solid var(--line);padding:6px 10px}.stat>span:empty{display:none}.stat .btn{width:100%;min-height:34px}#restInfo{margin:0}.card{padding:16px 20px}#mini{width:100px;height:100px}h1{font-size:40px}.sub{margin-bottom:12px}.lore p,.prose p{font-size:15px;line-height:1.8}}
+/* スマホの横持ち（高さ 520px 以下）：パソコンで見たときの画面に対する大きさに近づける。文字は小さく、知らせは画面の下に */
+@media (max-height:520px){
+ #bars{top:calc(8px + var(--st));left:calc(10px + var(--sl));gap:4px}.bar{height:7px;max-width:30vw}#stb{height:5px}
+ #flask{font-size:12px;gap:4px;margin-top:1px}#flask svg{width:12px;height:15px}#weapN{margin-left:10px!important}
+ #tr{top:calc(8px + var(--st));right:calc(10px + var(--sr));gap:3px}#mini{width:74px;height:74px}
+ #echo{font-size:13px}#echo small{font-size:10px}
+ .topb{top:calc(6px + var(--st));height:28px;padding:0 10px;font-size:12px}#bPause{width:30px}#bMap{left:calc(50% + 20px)}
+ #area{bottom:calc(64px + var(--sb))}#area h2{font-size:19px;letter-spacing:.28em}#area p{font-size:10.5px;margin-top:2px}#area hr{width:min(40vw,260px);margin:5px auto}
+ #toasts{bottom:calc(10px + var(--sb));width:min(44vw,280px);gap:3px}
+ .toast{padding:2px 10px 3px;font-size:11px;line-height:1.35}.toast small{font-size:9px}.toast b{font-size:12.5px}.toast span{font-size:10px}
+ body.touch #bossbar{top:calc(40px + var(--st));width:min(40vw,320px)}#bossbar span#bossName{font-size:12.5px;margin-bottom:1px}#bossbar .bar{height:6px}#bossDmg{font-size:11px}
+ .ehp{width:54px;margin-left:-27px;height:5px}.ehp em{font-size:11px;top:-6px}
+ #died h2{font-size:34px}
+ #stick{width:100px;height:100px;margin:-50px 0 0 -50px}#knob{width:40px;height:40px;margin:-20px}
+ .tb{font-size:10.5px;padding:0;white-space:nowrap}#bHeavy{font-size:9.5px!important}
+ #bAtk{width:56px;height:56px;right:calc(16px + var(--sr));bottom:calc(14px + var(--sb));font-size:12px}
+ #bHeavy{width:44px;height:44px;right:calc(80px + var(--sr));bottom:calc(10px + var(--sb))}
+ #bRoll{width:46px;height:46px;right:calc(21px + var(--sr));bottom:calc(80px + var(--sb))}
+ #bLock{width:38px;height:38px;right:calc(79px + var(--sr));bottom:calc(64px + var(--sb))}
+ #bHeal{width:38px;height:38px;right:calc(131px + var(--sr));bottom:calc(11px + var(--sb))}
+ #bUse{height:32px;padding:0 12px;right:calc(21px + var(--sr));bottom:calc(132px + var(--sb))}
+ #bLamp{width:40px;height:40px;left:calc(18px + var(--sl));bottom:calc(150px + var(--sb))}
+ .tk{width:min(64vw,540px);padding:7px 16px 8px}#tkWho{font-size:11.5px}#tkText{font-size:13.5px;line-height:1.65;min-height:3.3em}#tkText.nar{font-size:12.5px}
+ #tkAsk .btn{min-height:34px;font-size:13px;padding:4px 10px}#tkMore{font-size:10px;bottom:4px}
+ #title{padding-left:calc(5vw + var(--sl))}#title .card{max-width:340px}h1{font-size:30px}.sub{font-size:12px;margin:4px 0 12px}
+ #title .btn{min-height:34px;padding:5px 12px;font-size:14px;margin-top:6px}.keys{margin-top:12px;font-size:10.5px;gap:0 10px}
+ #prologue .card,#ending .card{max-width:520px;padding:10px 16px}.lore p,.prose p{font-size:13px;line-height:1.8;margin:0 0 8px}
+ #prologue .btn,#ending .btn{min-height:34px;font-size:14px;padding:5px 20px!important}
+ .card{padding:14px 18px}h2{font-size:19px;margin-bottom:8px}.btn{min-height:38px;font-size:15px;padding:7px 14px}
+}
 @media (prefers-reduced-motion:reduce){#area,.toast,#died,#fade{transition:none}#tkMore.on{animation:none}}
 </style>
 </head>
@@ -1315,7 +1344,7 @@ function loadRig(){if(location.protocol==='file:')return;getBin('models/hero.glb
  .then(buf=>rigTextures(rigTemplate(parseGLB(buf)))).then(tpl=>{RIG.tpl=tpl;swapHero()}).catch(e=>console.warn('models/hero.glb を読めないため、手続きで作った形で遊ぶ：',e.message))}
 
 /* ---- 亡者（骨入り）：models/hollow.glb。体・残り火・持ち物（山刀と古い角灯）が一つの形に入っている。読めなければ手続きの形のまま ---- */
-const HOL={tpl:null};
+const HOL={tpl:null},HOL_SCALE=1.18;   // 形のままだと主人公より頭一つ低い。見た目だけ大きくする（当たりの大きさは変えない）
 function loadHollow(){if(location.protocol==='file:')return;getBin('models/hollow.glb').catch(()=>getBin('models/hollow.glb.json'))
  .then(buf=>rigTextures(rigTemplate(parseGLB(buf)))).then(tpl=>{HOL.tpl=tpl;swapHollows()}).catch(e=>console.warn('models/hollow.glb を読めないため、手続きで作った亡者で遊ぶ：',e.message))}
 // 一体ごとに素材を作る（打たれて白く光る・溜めで赤く灯るのは一体ずつ違うため）。絵は全員で共有する
@@ -1324,8 +1353,8 @@ function mkHollowRig(d){const t=HOL.tpl,g=new T.Group(),b=new T.Group();g.add(b)
   const m=new T.MeshStandardMaterial({map:X&&X.map||null,normalMap:X&&X.normalMap||null,normalScale:new T.Vector2(1,-1),roughnessMap:X&&X.orm||null,metalnessMap:X&&X.orm||null,
    roughness:n===t.m0?1:q.rough,metalness:n===t.m0?1:q.metal,color:n===t.m0?0xffffff:new T.Color(q.col[0],q.col[1],q.col[2]),side:n===t.m0?T.DoubleSide:T.FrontSide,envMapIntensity:.45});
   by[n]=m;mats.push(m);return m};
- const R=mkRig(t,matFor);g.add(R.root);R.ph=Math.random();R.it=Math.random()*9;
- const sh=blob(g,.4);g.scale.setScalar(d.s||1);const lc=t.loco||{};
+ const R=mkRig(t,matFor),sz=new T.Group();sz.scale.setScalar(HOL_SCALE);sz.add(R.root);g.add(sz);R.ph=Math.random();R.it=Math.random()*9;
+ const sh=blob(g,.45);g.scale.setScalar(d.s||1);const lc=t.loco||{};
  return{g,b,arm:new T.Group(),mats,em,style:'h',blob:sh,rig:R,deathLen:(lc.death||2.4)+.6,anim:animHollowRig}}
 // 技の名前から動きへ：一の太刀は右上から、続く太刀は逆から。振り下ろしは片手、突きは体ごと
 const HCLIP={melee:'slash',h_combo:'slash_b',h_combo2:'chop',h_thrust:'thrust'};
@@ -1825,8 +1854,8 @@ function ruinPillar(p){const dm=new T.Object3D();dm.position.set(p.x,0,p.z);dm.r
 /* ================= 主人公 ================= */
 const hero=mkPlayer();
 const P={x:0,z:0,face:0,vx:0,vz:0,hp:100,st:90,flask:3,act:null,actT:0,dur:0,buf:null,bufT:0,combo:0,sinceAtk:9,swing:0,stDelay:0,iframe:false,lock:null,dead:false,kx:0,kz:0,healed:false,rx:0,rz:0,walk:0,mx:0,mz:0,lockLos:0,lampDown:false,lampK:0};
-// 自キャラの近くから（距離 3.8m）。見る点は回る中心より少し上：主人公は画面の下寄りに、行く手と敵は頭の上に見える
-const cam={yaw:0,pitch:.28,dist:3.8,tx:0,ty:1.5,tz:0,lift:.35,shake:0};
+// 自キャラの近くから（距離 3.1m）。見る点は回る中心より少し上：主人公は画面の下寄りに、行く手と敵は頭の上に見える
+const cam={yaw:0,pitch:.28,dist:3.1,tx:0,ty:1.5,tz:0,lift:.35,shake:0};
 let state='boot',hitstop=0,lastFlow=0,revealT=0,lightT=0,hurtFx=0;
 
 /* ================= 粒子 ================= */
@@ -2240,7 +2269,7 @@ addEventListener('keydown',e=>{if(e.code==='Space'||e.code.startsWith('Arrow')||
 addEventListener('keyup',e=>{if(KM[e.code])keys[KM[e.code]]=false;if(e.code==='Space')rollUp()});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;if(state==='play')openPause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')openPause()});
-addEventListener('wheel',e=>{cam.dist=clamp(cam.dist+e.deltaY*.006,2.8,8)},{passive:true});
+addEventListener('wheel',e=>{cam.dist=clamp(cam.dist+e.deltaY*.006,2.4,8)},{passive:true});
 addEventListener('contextmenu',e=>e.preventDefault());
 let locked=false,drag=null,lastTouch=0;
 function lockMouse(){if(isTouch)return;try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(e){}}
