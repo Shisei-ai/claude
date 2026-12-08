@@ -64,8 +64,46 @@ def thin_limbs():
 
 thin_limbs()
 
+
+def elongate_arms(EXT=.11, FS=.75):
+    """人ならざる者の腕：前腕を EXT だけ伸ばし、指を（付け根から先を）1+FS 倍に。素体の全部の頂点（関節の目印も）を動かし、
+    関節の位置を取り直す（骨も服も、伸びた腕に合う）"""
+    V = H['V']
+    for s_, sg in (('l', 1), ('r', -1)):
+        el, wr = Vector(J[f'{s_}-elbow']), Vector(J[f'{s_}-hand'])
+        d = (wr - el).normalized()
+        Lf = (wr - el).length
+        k1 = Vector(J[f'{s_}-finger-3-1'])
+        dh = (Vector(J[f'{s_}-finger-3-4']) - wr).normalized()
+        a_k = (k1 - wr).dot(dh)
+        for i in range(len(V)):
+            p = Vector(V[i])
+            if p.x * sg < .12:          # 体の幹・反対の腕は動かさない
+                continue
+            k, t = G.classify(S, p)
+            if not k.startswith(('farm', 'hand')) or k[-1] != ('L' if sg > 0 else 'R'):
+                continue
+            al = (p - el).dot(d)
+            off = d * EXT * up(al / Lf)
+            a2 = (p - wr).dot(dh)
+            if k.startswith('hand') and a2 > a_k:
+                off += dh * (a2 - a_k) * FS
+            V[i] = tuple(p + off)
+    Jn = {}
+    for (vs, _), gg in zip(H['F'], H['G']):
+        if gg and gg.startswith('joint-'):
+            Jn.setdefault(gg[6:], set()).update(vs)
+    H['J'] = {k: Vector(V[list(s)].mean(0)) for k, s in Jn.items()}
+
+
+elongate_arms()
+J = H['J']
+S = G.skeleton(J)
+log('腕と指を伸ばす')
+
 C = {'skin': 0x6a645c, 'alb': 0x8a8478, 'chas': 0x4a1f1c, 'veil': 0x6b665e, 'mitre': 0xb8ae98, 'gold': 0x8a6a36,
-     'stole': 0x3a1a18, 'bead': 0x2a2520, 'wood': 0x3a2c20, 'iron': 0x45403a}
+     'stole': 0x3a1a18, 'bead': 0x2a2520, 'wood': 0x3a2c20, 'iron': 0x45403a,
+     'bone': 0xa89c84, 'claw': 0x15120f, 'paper': 0x9c8f72, 'wax': 0x5a1410, 'candle': 0xb3a88c, 'teeth': 0x8a7a5a}
 M = {k: G.mat(k, lin(v), .9) for k, v in C.items()}
 for k in ('gold', 'iron'):
     M[k].node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = .85
@@ -147,8 +185,13 @@ def carve(f):
     body.data.update()
 
 
-def f_eye(p, n):   # 深く落ちくぼんだ眼窩
+def f_eye(p, n):   # 深く落ちくぼんだ眼窩（外側にもう一つずつ）
     k = 0
+    for s, sg in (('l', 1), ('r', -1)):
+        c = E[s] + Vector((sg * .024, .01, -.006))
+        d = ((p.x - c.x) / 1.0) ** 2 + ((p.z - c.z) / .9) ** 2
+        if p.y < c.y + .02:
+            k = max(k, .009 * sstep(.018 ** 2, .006 ** 2, d))
     for s in ('l', 'r'):
         c = E[s] + Vector((0, .004, .002))
         d = ((p.x - c.x) / 1.15) ** 2 + ((p.z - c.z) / .9) ** 2
@@ -179,6 +222,19 @@ for s in ('l', 'r'):
 eyes.name = 'eyes'
 G.setmat(eyes, G.mat('eyew', lin(0x0a0908), .4))
 embers = []
+# 目の外側に、もう一対の小さな目（四つの目が闇に灯る）
+for s, sg in (('l', 1), ('r', -1)):
+    c2 = E[s] + Vector((sg * .024, .012, -.006))
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=.0036)
+    me = bpy.data.meshes.new('ember2' + s)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new('ember2' + s, me)
+    bpy.context.scene.collection.objects.link(o)
+    o.data.transform(Matrix.Translation(c2))
+    G.setmat(o, EMB)
+    embers.append(o)
 for s in ('l', 'r'):
     bm = bmesh.new()
     bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=.0052)
@@ -352,10 +408,21 @@ log('上衣')
 # ---------- 垂れ布：頭から胸まで包む。目の高さだけ細く裂けている ----------
 headtop = max(v.co.z for v in body.data.vertices)
 veil = G.hood_mantle('veil', J, [body, chas, alb], headtop + .012, neckz - .16, NZ=44, NA=64, cap=True,
-                     open_top=eye.z + .028, open_bot=eye.z - .017, open_half=40, mantle_gap=0,
+                     open_top=eye.z + .028, open_bot=eye.z - .019, open_half=54, mantle_gap=0,
                      off_head=.01, off_back=.016, off_low=.012, drape=.985, folds=.016, bridge=3, hug=.9,
                      tatter=.07, tatter_zone=.09, slits=7, holes=0, seed=13)
 G.smooth(veil, 1, .3)
+# 布の下の長い顎：垂れ布の口から下を前へ押し出す（布の下に、人より長い何かの顔がある）
+hy_ = J['head'].y
+for v in veil.data.vertices:
+    c = v.co
+    if c.y > hy_ - .02 or c.z > eye.z - .025 or c.z < neckz - .1:
+        continue
+    fr = sstep(.1, .0, abs(c.x)) ** 1.5 * sstep(hy_ - .02, hy_ - .08, c.y)
+    zk = sstep(eye.z - .025, eye.z - .06, c.z) * sstep(neckz - .1, neckz - .02, c.z)
+    c.y -= .06 * fr * zk
+    c.z -= .025 * fr * zk * sstep(eye.z - .06, neckz, c.z)
+G.smooth(veil, 3, .4)
 EDGES['veil'] = edge_pts(veil)
 G.noise_push(veil, .003, 20, 4)
 G.solidify(veil, .004)
@@ -693,6 +760,270 @@ for o in (staff, censer, coal):
 CENSER_PIVOT = Mw @ tip
 log('杖と香炉')
 
+
+# ================= 人ならざる者のしるし・飾り =================
+dg = bpy.context.evaluated_depsgraph_get()
+vtree2 = BVHTree.FromObject(veil, dg)
+ctrees = [BVHTree.FromObject(o, dg) for o in (veil, chas, alb, sk)]
+CRE = []          # (物, 付ける骨)
+GLOW_X = []       # 光る物（蝋燭の火）
+
+
+def sphere(name, c, r, sx=1, sy=1, sz=1, seg=(10, 7)):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=seg[0], v_segments=seg[1], radius=1)
+    for v in bm.verts:
+        v.co = c + Vector((v.co.x * r * sx, v.co.y * r * sy, v.co.z * r * sz))
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
+
+# ---- 1) 骨の棘：背骨から突き破って、頭の後ろへ扇のように広がる（壊れた光輪）----
+bones_ = []
+for i, (ang, L) in enumerate(((-58, .58), (-24, .78), (8, .9), (34, .7), (64, .52))):
+    a = math.radians(ang)
+    p0, nr = on_surface(ctrees, Vector((.1 * math.sin(a), yc, neckz - .12 - .06 * abs(math.sin(a)))), Vector((0, -1, 0)), -.015)
+    dirn = Vector((math.sin(a) * .75, .85, .55)).normalized()      # まず後ろ・外へ突き出し
+    pts, rr = [], []
+    for j in range(18):
+        t = j / 17
+        # それから上へ反り、先は前（頭の上）へ鉤のように曲がる
+        q = p0 + dirn * L * t + Vector((-math.sin(a) * .1 * L * t ** 2.5, -.75 * L * t ** 2.3, .55 * L * t ** 1.6))
+        pts.append(q)
+        rr.append((.04 * (1 - t) ** .9 + .0015) * (1 + .22 * math.sin(t * 23 + i * 1.7)))
+    bones_.append(G.tube(f'spine{i}', pts, rr, seg=7))
+    for t in (.1, .26, .45):     # 節のこぶ
+        bones_.append(sphere(f'knob{i}', pts[int(t * 17)], .04 * (1 - t) + .006, 1, 1, .8, (8, 6)))
+for j in range(5):          # 首の付け根から背の中ほどへ、衣を突き上げる背骨の節
+    z = neckz - .06 - .07 * j
+    p, nr = on_surface(ctrees, Vector((0, yc, z)), Vector((0, -1, 0)), -.004)
+    bones_.append(sphere(f'vert{j}', p, .028 - .003 * j, 1.3, 1, .8, (8, 6)))
+bn = G.join(bones_, 'bones')
+G.setmat(bn, M['bone'])
+CRE.append((bn, 'chest'))
+
+# ---- 2) 長い爪：伸びた指の先から、黒く鉤のように曲がる ----
+claws = []
+for s_ in ('l', 'r'):
+    nrm = (J[f'{s_}-finger-3-1'] - J[f'{s_}-hand']).cross(J[f'{s_}-finger-2-1'] - J[f'{s_}-finger-5-1']).normalized()
+    for f in range(1, 6):
+        a3, a4 = J[f'{s_}-finger-{f}-3'], J[f'{s_}-finger-{f}-4']
+        d = (a4 - a3).normalized()
+        base = a4 + d * .006
+        L = .055 if f > 1 else .04
+        pts = [base + d * L * t + (-nrm if s_ == 'l' else nrm) * .018 * t * t for t in (i / 6 for i in range(7))]
+        claws.append(G.tube(f'claw{s_}{f}', pts, [.0055 * (1 - t) + .0006 for t in (i / 6 for i in range(7))], seg=6))
+cl = G.join(claws, 'claws')
+G.setmat(cl, M['claw'])
+
+# ---- 3) 胸から生えた、ひからびた小さな二本の腕。胸の前で祈りの形に手を合わせる ----
+dg = bpy.context.evaluated_depsgraph_get()
+ftr = [BVHTree.FromObject(o, dg) for o in (chas,)]
+parts = []
+for sg in (1, -1):
+    root, _ = on_surface(ftr, Vector((sg * .075, yc, chestz - .04)), Vector((0, 1, 0)), -.01)
+    elbow = root + Vector((sg * .085, -.08, -.11))
+    wrist = Vector((sg * .016, root.y - .19, chestz - .05))
+    parts.append(G.tube('cua', [root, root.lerp(elbow, .5), elbow], [.02, .014, .016], seg=7))
+    parts.append(sphere('celb', elbow, .019, 1, 1, 1, (8, 6)))
+    parts.append(G.tube('cfa', [elbow, elbow.lerp(wrist, .5), wrist], [.016, .011, .012], seg=7))
+    palm_top = wrist + Vector((-sg * .004, -.012, .055))
+    parts.append(G.tube('cpalm', [wrist, wrist.lerp(palm_top, .5), palm_top], [(.012, .02), (.008, .022), (.006, .018)], seg=7))
+    for k in range(4):           # 指：合わせた手から上へ、細く長い（先は爪）
+        b0 = palm_top + Vector((0, .012 - .008 * k, -.006 * k))
+        pts = [b0 + Vector((-sg * .002 * t, -.004 * t * t, (.075 - .012 * abs(k - 1.2)) * t)) for t in (i / 5 for i in range(6))]
+        parts.append(G.tube('cfin', pts, [.005 * (1 - .5 * t) for t in (i / 5 for i in range(6))], seg=5))
+car = G.join(parts, 'charms_arms')
+G.setmat(car, M['skin'])
+CRE.append((car, 'chest'))
+
+# ---- 4) 蝋燭：両肩（首寄り）に立てた燃えさしの蝋燭。蝋が垂れ布に流れて固まる ----
+cands, flames = [], []
+CANDLE = ((.13, -.02, .12, .022), (.17, .03, .08, .019), (.2, -.0, .05, .017), (-.14, .0, .1, .021), (-.185, .04, .065, .018), (.0, .12, .09, .02))
+for i, (cx, cy, h, r) in enumerate(CANDLE):
+    top = Vector((cx, yc + cy, neckz + .3))
+    hit = vtree2.ray_cast(top, Vector((0, 0, -1)), 1.0)
+    if hit[0] is None:
+        continue
+    b = hit[0] - Vector((0, 0, .01))
+    tilt = Vector((rnd.uniform(-.15, .15), rnd.uniform(-.1, .1), 1)).normalized()
+    t1 = b + tilt * h
+    cands.append(G.tube(f'cand{i}', [b, b.lerp(t1, .5), t1], [r * 1.05, r, r * .95], seg=10))
+    cands.append(sphere(f'pool{i}', b + Vector((0, 0, .004)), r * 2.0, 1, 1, .22, (12, 5)))
+    for k in range(3):           # 垂れた蝋：蝋燭の側面を下り、布の上を流れる
+        ang = rnd.uniform(0, math.tau)
+        side = Vector((math.cos(ang), math.sin(ang), 0))
+        pts = [t1 - tilt * .01 + side * r * 1.02 - tilt * h * .8 * u for u in (0, .5, 1)]
+        dirh = Vector((pts[-1].x, pts[-1].y - yc, 0)).normalized()
+        zc = pts[-1].z
+        for j in range(rnd.randint(3, 8)):
+            zc -= .012
+            q, _ = on_surface([vtree2], Vector((0, yc, zc)) + dirh * .0, -dirh, .002)
+            pts.append(q + side * .01 * j * .3)
+        cands.append(G.tube(f'drip{i}{k}', pts, [.0045 + .002 * math.sin(j) for j in range(len(pts))], seg=5))
+    cands.append(G.tube(f'wick{i}', [t1, t1 + tilt * .012], [.0015, .001], seg=4))
+    fl = sphere(f'flame{i}', t1 + tilt * .026, .009, 1, 1, 2.2, (8, 6))
+    G.setmat(fl, EMB)
+    flames.append(fl)
+cnd = G.join(cands, 'candles')
+G.setmat(cnd, M['candle'])
+CRE.append((cnd, 'chest'))
+for fl in flames:
+    GLOW_X.append((fl, 'chest'))
+
+# ---- 5) 冠帽の飾り：角の先から鎖で吊った小さな鈴。鉢巻の前に金の鋲と赤い石 ----
+orn = []
+mv = [mit.matrix_world @ v.co for v in mit.data.vertices]
+for sg in (1, -1):
+    tip = max((v for v in mv if v.x * sg > .02 and v.y < hc.y), key=lambda v: v.z)
+    pts = [tip + Vector((0, 0, -.012 * i)) for i in range(9)]
+    for i in range(8):
+        c = tip + Vector((0, 0, -.006 - .012 * (i + .5)))
+        lp = [c + (Vector((math.cos(a) * .004, 0, math.sin(a) * .007)) if i % 2 else Vector((0, math.cos(a) * .004, math.sin(a) * .007)))
+              for a in (j / 10 * math.tau for j in range(11))]
+        orn.append(G.tube('mlink', lp, .0016, seg=4, cap=False))
+    bc = tip + Vector((0, 0, -.11))
+    orn.append(G.tube('bell', [bc + Vector((0, 0, .02)), bc + Vector((0, 0, .008)), bc - Vector((0, 0, .018))], [.006, .014, .02], seg=10))
+    orn.append(sphere('clap', bc - Vector((0, 0, .02)), .005))
+for k in range(7):
+    a = math.radians(-60 + 20 * k)
+    r0 = head_r((band_lo + band_hi) / 2, a) + .016
+    c = Vector((hc.x + math.sin(a) * r0, hc.y - math.cos(a) * r0, (band_lo + band_hi) / 2))
+    orn.append(sphere('stud', c, .009 if k != 3 else .016, 1, .6, 1, (8, 6)))
+gem = orn.pop()   # （最後のは鋲のまま）
+orn.append(gem)
+mo = G.join(orn, 'mitre_orn')
+G.setmat(mo, M['gold'])
+r0 = head_r((band_lo + band_hi) / 2, 0) + .026
+jewel = sphere('jewel', Vector((hc.x, hc.y - r0, (band_lo + band_hi) / 2)), .014, 1, .7, 1.3, (10, 7))
+G.setmat(jewel, M['wax'])
+CRE += [(mo, 'head'), (jewel, 'head')]
+
+# ---- 6) 胸の留め金：垂れ布の合わせの上に、金の大きな円盤 ----
+p, nr = on_surface([vtree2], Vector((0, yc, neckz - .145)), Vector((0, 1, 0)), .004)
+ax2 = Vector((1, 0, 0))
+ring = [p + (ax2 * math.cos(a) + Vector((0, 0, 1)) * math.sin(a)) * .042 for a in (j / 24 * math.tau for j in range(25))]
+brs = [G.tube('morse_ring', ring, .007, seg=6, cap=False), sphere('morse', p + Vector((0, -.002, 0)), .036, 1, .3, 1, (16, 8))]
+brs.append(G.tube('morse_bar', [p + Vector((0, -.012, .03)), p + Vector((0, -.014, -.03))], [.006, .006], seg=6))
+br = G.join(brs, 'morse')
+G.setmat(br, M['gold'])
+CRE.append((br, 'chest'))
+
+# ---- 7) 腰の鎖：上衣と祭服の上から腰に巻く鉄の鎖。小さな檻・封蝋の祈り札・鍵を吊るす ----
+dg = bpy.context.evaluated_depsgraph_get()
+wtr = [BVHTree.FromObject(o, dg) for o in (chas, sk)]      # 袖（腕）は入れない
+
+
+def around(z, tilt, lift, n=80):
+    nrm = Vector((tilt, .04, 1)).normalized()
+    a1 = Vector((1, 0, 0))
+    a1 = (a1 - nrm * a1.dot(nrm)).normalized()
+    a2 = nrm.cross(a1).normalized()
+    c = Vector((0, yc0, z))
+    out = []
+    for i in range(n):
+        t = i / n * math.tau
+        d = a1 * math.cos(t) + a2 * math.sin(t)
+        hs = [h for h in (tr.ray_cast(c + d * .7, -d, .7) for tr in wtr) if h[0] is not None]
+        if hs:
+            h = min(hs, key=lambda h: h[3])
+            out.append(h[0] + d * lift)
+    return out
+
+
+path = around(waist - .03, .1, .012)
+path.append(path[0])
+links, step, acc = [], .028, 0.0
+seg_pts = []
+for i in range(len(path) - 1):          # 道のりに沿って、一定の間隔で輪を置く
+    a, b = path[i], path[i + 1]
+    L = (b - a).length
+    while acc <= L:
+        seg_pts.append((a.lerp(b, acc / L), (b - a).normalized()))
+        acc += step
+    acc -= L
+for k, (c, tg) in enumerate(seg_pts):
+    side = tg.cross(Vector((0, 0, 1))).normalized() if k % 2 else Vector((0, 0, 1))
+    lp = [c + tg * math.cos(a) * .017 + side * math.sin(a) * .009 for a in (j / 12 * math.tau for j in range(13))]
+    links.append(G.tube(f'wl{k}', lp, .0035, seg=4, cap=False))
+hang = []
+paper = []
+seals = []
+
+
+def hang_strip(top, L, w, name):
+    pts, nrs, ws = [], [], []
+    dirh = Vector((top.x, top.y - yc0, 0)).normalized()
+    for j in range(12):
+        t = j / 11
+        z = top.z - L * t
+        q, nr = on_surface(wtr, Vector((top.x * .2, yc0 + (top.y - yc0) * .2, z)), -dirh, .008 + .004 * t)
+        pts.append(q)
+        nrs.append(nr)
+        ws.append(w * (1 - .15 * t))
+    o = strip(name, pts, nrs, ws)
+    paper.append(o)
+    seals.append(sphere('seal', top + nrs[0] * .004, .016, 1, 1, 1, (10, 6)))
+    seals[-1].scale = (1, 1, 1)
+    return o
+
+
+def pick(ang):
+    """腰の鎖の上で、角度 ang（0＝正面、+＝体の左）にいちばん近い点"""
+    return min(path, key=lambda p: abs(((math.atan2(p.x, -(p.y - yc0)) - math.radians(ang)) + math.pi) % math.tau - math.pi))
+
+
+for ang, L in ((-38, .28), (-28, .2), (150, .3), (205, .24)):
+    hang_strip(pick(ang) + Vector((0, 0, -.01)), L, .048, f'paper{ang}')
+# 小さな檻（香炉のひな形）：左の腰の前
+c0 = pick(42) + Vector((0, 0, -.02))
+dirh = Vector((c0.x, c0.y - yc0, 0)).normalized()
+cc2 = c0 + dirh * .045 + Vector((0, 0, -.09))
+hang.append(G.tube('cage_ch', [c0, c0.lerp(cc2, .5) + dirh * .01, cc2 + Vector((0, 0, .045))], .003, seg=4))
+for k_ in range(6):
+    a = k_ / 6 * math.tau
+    pts = [cc2 + Vector((math.cos(a) * .03 * math.sin(math.pi * t) + math.cos(a) * .006, math.sin(a) * .03 * math.sin(math.pi * t) + math.sin(a) * .006,
+                         .045 - .09 * t)) for t in (i / 6 for i in range(7))]
+    hang.append(G.tube('cage', pts, .003, seg=4))
+# 鍵：右の腰の後ろ
+k0 = pick(-120) + Vector((0, 0, -.015))
+dirh = Vector((k0.x, k0.y - yc0, 0)).normalized()
+kp = [k0 + dirh * .01 + Vector((0, 0, -.11 * t)) for t in (0, .5, 1)]
+hang.append(G.tube('key', kp, .0045, seg=6))
+hang.append(G.tube('keybow', [kp[0] + Vector((math.cos(a) * .018, 0, math.sin(a) * .018 - .005)) for a in (j / 12 * math.tau for j in range(13))], .004, seg=5, cap=False))
+hang.append(G.box('keybit', kp[-1] + Vector((.012, 0, .01)), Vector((1, 0, 0)), dirh, Vector((0, 0, 1)), .012, .003, .008))
+ironx = G.join(links + hang, 'waist_chain')
+G.setmat(ironx, M['iron'])
+CRE.append((ironx, 'hips'))
+# 上衣に縫い留めた祈り札（前に二枚、背に二枚）
+dg = bpy.context.evaluated_depsgraph_get()
+ctr2 = [BVHTree.FromObject(o, dg) for o in (chas,)]
+for sx, front, z0, L in ((.13, True, waist - .1, .22), (-.12, True, waist - .2, .17), (.1, False, chestz - .12, .26), (-.06, False, waist - .05, .2)):
+    d = Vector((0, 1, 0)) if front else Vector((0, -1, 0))
+    pts, nrs, ws = [], [], []
+    for j in range(10):
+        t = j / 9
+        q, nr = on_surface(ctr2, Vector((sx + .01 * math.sin(t * 3), yc, z0 - L * t)), d, .006)
+        pts.append(q)
+        nrs.append(nr)
+        ws.append(.05)
+    paper.append(strip(f'pin{sx}', pts, nrs, ws))
+    seals.append(sphere('seal', pts[0] + nrs[0] * .004, .017, 1, 1, 1, (10, 6)))
+pp = G.join(paper, 'papers')
+EDGES['paper'] = edge_pts(pp)
+G.solidify(pp, .002)
+G.setmat(pp, M['paper'])
+sl = G.join(seals, 'seals')
+for v in sl.data.vertices:      # 封蝋：平たく潰れた円盤
+    pass
+G.setmat(sl, M['wax'])
+
+log('人ならざる者のしるし・飾り')
+
 # ---------- 見えない体の面を消す（服の下で動いて突き抜けないように、面の数も減らす）----------
 def keep_body(c):
     k, t = G.classify(S, c)
@@ -702,7 +1033,7 @@ def keep_body(c):
 G.delete_faces(body, lambda c: not keep_body(c))
 G.decimate(sk, .55)
 G.decimate(chas, .6)
-G.decimate(veil, .7)
+# 垂れ布は減らさない（顎を押し出した所で細い三角が裏返り、黒い穴に見えた）
 G.decimate(alb, .7)
 G.decimate(mit, .5)
 G.decimate(body, .55)
@@ -735,9 +1066,15 @@ skin.copy(wsrc, sk, allow={'hips', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'}, sm
           scale=lambda co, ws: {b: w * (.35 if b.startswith('shin') else .6 if b.startswith('thigh') else 1) for b, w in ws.items()})
 for o in embers + [eyes]:
     skin.rigid(o, 'head')
+for o, b_ in CRE + GLOW_X:
+    skin.rigid(o, b_)
+skin.copy(wsrc, cl)
+# 上衣に縫い留めた札・封蝋は、上衣と同じく腰より下は腰、上は胸につく
+for o in (pp, sl):
+    skin.copy(wsrc, o, allow={'chest', 'spine', 'hips'}, smooth=1, scale=below_hips)
 for o in (staff, censer, coal):
     skin.rigid(o, 'hand.R')
-MESHES = [body, eyes, alb, sk, chas, veil, mit, mband, lap, sto] + beads + embers + [staff, censer, coal]
+MESHES = [body, eyes, alb, sk, chas, veil, mit, mband, lap, sto, cl, pp, sl] + [o for o, _ in CRE] + beads + embers + [o for o, _ in GLOW_X] + [staff, censer, coal]
 for o in MESHES:
     skin.finish(o)
 bpy.data.objects.remove(wsrc)
@@ -804,7 +1141,7 @@ if STAGE == 'geo':
 import numpy as np
 import texture as X, priest_paint, fetch_tex
 TEX = int(os.environ.get('TEX', 2048))
-GLOW = embers + [coal]
+GLOW = embers + [coal] + [o for o, _ in GLOW_X]
 CLOTH = [o for o in MESHES if o not in GLOW]
 DENS = {'body': 1.4, 'eyes': .8, 'mitre': 1.3, 'mband': 1.2, 'veil': 1.2, 'censer': 1.1}
 for o in CLOTH:

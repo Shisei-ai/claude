@@ -181,7 +181,7 @@ def paint(R, names, J, seed=11, tex=None, edges=None):
             q = J[f'{s}-eye']
             wob = .006 * np.sin(z / .02 + (1 if s == 'l' else 2))
             tear = smooth(.012, .003, np.abs(x - q[0] - wob)) * smooth(q[2] - .02, q[2] - .03, z) * smooth(q[2] - .2, q[2] - .07, z) * (y < q[1] + .03)
-            tears = np.maximum(tears, tear * (.6 + .5 * fbm(P * A([1, 1, .1]), 40, 2, seed + 91)))
+            tears = np.maximum(tears, tear * (.6 + .5 * fbm(P, 14, 2, seed + 91)))
         slit = smooth(.03, .0, np.abs(z - E[2] - .006)) * smooth(.09, .05, np.abs(x)) * (y < E[1] + .02)
         c = lerp(c, SOOT, np.clip(tears * .9 + slit * .7, 0, 1)[..., None])
         c = dirty(c, .7, 0)
@@ -293,6 +293,56 @@ def paint(R, names, J, seed=11, tex=None, edges=None):
         c = ashen(c, .4, .2)
         put('skin', c, disp('oldleather', k, .22) * .0008 - crack * .0005, .9)
     put('eyew', SOOT * .15, 0, 1.0, 0.0)
+
+    # ---------------- 骨の棘：灰にまみれた古い骨。根もとは煤と乾いた血で黒い ----------------
+    k = sel('bone')
+    if k.any():
+        d1 = detail('oldleather', k, .4, .7)
+        c = mottle(0x8f846e, 0x7a6e58) * d1[..., None]
+        rings = smooth(.6, .95, .5 + .5 * np.sin(np.linalg.norm(P - A([0, P[..., 1][k].mean() if k.any() else 0, neckz]), axis=-1) / .012))
+        c = c * (1 - .25 * rings[..., None])
+        root = smooth(neckz + .05, neckz - .12, z)
+        c = lerp(c, srgb(0x2a1410) * (.7 + .5 * n_mid[..., None]), root * .8)
+        cracks = smooth(.965, .995, ridged(P, 80, seed + 101))
+        c = c * (1 - .6 * cracks[..., None])
+        c = lerp(c, c * .55, smooth(.7, .3, ao) * .6)
+        c = ashen(c, .8, .6)
+        put('bone', c, disp('oldleather', k, .4) * .001 - cracks * .0006, .75 - .1 * (1 - root))
+
+    # ---------------- 爪：黒く、先ほど艶がある ----------------
+    k = sel('claw')
+    if k.any():
+        c = mottle(0x15120f, 0x1d1712) * (.8 + .4 * vnoise(P, 400, seed + 102)[..., None])
+        put('claw', c, 0, .35)
+
+    # ---------------- 祈り札：黄ばんだ紙に、煤けた文字の列。縁は焦げる ----------------
+    k = sel('paper')
+    if k.any():
+        c = mottle(0x9c8f72, 0x8a7c5e) * detail('oldleather', k, .3, .4)[..., None]
+        de = dist_to('paper', k)
+        row = smooth(.35, .15, np.abs(((z / .011) % 1) - .5))
+        word = smooth(.55, .45, vnoise(P * A([1, 1, .2]), 160, seed + 103))
+        text = row * word * (de > .008)
+        c = lerp(c, srgb(0x1a1410), text * .8)
+        c = dirty(c, .8, .4)
+        c, ch = scorch(c, de, .012, 1.0)
+        burn[k] = (ch * .8)[k]
+        put('paper', c, -text * .0002, .9)
+
+    # ---------------- 封蝋・冠帽の赤い石：暗い赤。石は艶 ----------------
+    k = sel('wax')
+    if k.any():
+        c = mottle(0x5a1410, 0x4a100c) * (.8 + .4 * vnoise(P, 300, seed + 104)[..., None])
+        c = lerp(c, c * .5, smooth(.7, .3, ao) * .6)
+        put('wax', c, 0, .35)
+
+    # ---------------- 蝋燭：黄ばんだ蝋。垂れた先と根もとは灰と煤 ----------------
+    k = sel('candle')
+    if k.any():
+        c = mottle(0xb3a88c, 0xa09474) * (.85 + .3 * vnoise(P, 250, seed + 105)[..., None])
+        c = lerp(c, c * .6 + SOOT * .2, smooth(.75, .3, ao) * .7)
+        c = ashen(c, .4, .2)
+        put('candle', c, 0, .45)
 
     # 陰を色に焼き込む
     out = col * (.16 + .84 * ao[..., None]) ** 1.25
