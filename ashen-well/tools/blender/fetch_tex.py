@@ -18,6 +18,7 @@ SETS = {
     'leather': ('brown_leather', ('Diffuse', 'Displacement', 'Rough')),     # 長靴・手袋・帯：しわのある革
     'oldleather': ('fabric_leather_02', ('Diffuse', 'Displacement')),        # 胴着：古びた革
     'rust': ('rust_coarse_01', ('Diffuse', 'Displacement', 'Rough')),       # 金具：錆
+    'wood': ('fine_grained_wood', ('Diffuse', 'Rough')),             # 宿敵の杖：古い木
     'stain1': ('brushed_concrete_2', ('Diffuse',)),                          # しみの型
     'stain2': ('blue_plaster_weathered', ('Diffuse',)),                      # しみ・色あせの型
 }
