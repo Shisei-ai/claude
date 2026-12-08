@@ -1370,6 +1370,89 @@ function swapHollows(){enemies.forEach(e=>{if(e.dead||e.beast||e.boss||e.m.rig||
  e.m=mkHollowRig(e.d);e.m.g.position.copy(o.g.position);e.m.g.rotation.y=e.face;entGroup.add(e.m.g)})}
 const isHollow=d=>d&&d.kind==='hum'&&humVariant(d)==='hollow';
 
+/* ---- 宿敵「灰被りの司祭」（骨入り）：models/priest.glb。読めなければ手続きの形のまま ----
+   体・衣・杖・香炉が一つの形に入っている。光る物（目・香炉の火・胸の蝋燭）は素材「glow」で、技の溜めに合わせて強まる。
+   香炉は鎖で吊った振り子：骨「censer」を、毎コマ手の動きから解いた振り子の向きへ回す（振ると遅れて弧を描き、火の粉が尾を引く）。
+   後半：絵の ORM の R（燃える所の目印）を使い、祭服の裾と背の上衣が内から燃える。倒れると灰になって崩れる */
+const PRI={tpl:null},PRI_H=3.85;   // ゲームでの背丈（主人公の約 2.2 倍）。形の背丈は 2.21
+const isPriest=d=>d&&d.name==='灰被りの司祭';
+function loadPriest(){if(location.protocol==='file:')return;getBin('models/priest.glb').catch(()=>getBin('models/priest.glb.json'))
+ .then(buf=>rigTextures(rigTemplate(parseGLB(buf)))).then(tpl=>{PRI.tpl=tpl;priestPrep(tpl);swapPriest()}).catch(e=>console.warn('models/priest.glb を読めないため、手続きで作った司祭で戦う：',e.message))}
+// 香炉の骨の「鎖の向き」（骨の座標）。休みの姿勢の骨は、杖に沿って握りの方へ鎖が伸びる
+function priestPrep(t){const i=t.bones.findIndex(b=>b.name==='censer');t.ci=i;if(i<0)return;
+ const m=t.ibm[i].clone().invert(),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3();m.decompose(p,q,s);
+ const lc=t.loco||{},dir=new T.Vector3(lc.cdx??0,lc.cdy??-.45,lc.cdz??-.89).normalize();t.cdir=dir.applyQuaternion(q.invert())}
+// 燃える所：ORM の R を光らせる（uBurn 0〜1）。ゆらぎは模様の位置と時間で
+function burnMat(m,U){m.onBeforeCompile=s=>{s.uniforms.uBurn=U.burn;s.uniforms.uTime=U.time;
+ s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uBurn;uniform float uTime;')
+  .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+#ifdef USE_ROUGHNESSMAP
+ {float bm=texture2D(roughnessMap,vRoughnessMapUv).r;vec2 w=vRoughnessMapUv*vec2(23.,61.);
+  float fl=.55+.3*sin(uTime*6.3+w.y+sin(w.x+uTime*2.1)*2.)+.15*sin(uTime*13.+w.x*1.7);
+  totalEmissiveRadiance+=vec3(1.,.34,.07)*smoothstep(.15,.7,bm)*uBurn*fl*2.4;}
+#endif`)};m.customProgramCacheKey=()=>'priestBurn';return m}
+function mkPriestRig(d){const t=PRI.tpl,g=new T.Group(),b=new T.Group();g.add(b);const em=hdr(d.eye,3.2),glowM=hdr(d.eye,3.2),mats=[],U={burn:{value:0},time:{value:0}};   // glowM：体の光る所（目・香炉・蝋燭）。em は火の玉など飛ぶ物
+ const matFor=n=>{if(n==='glow')return glowM;const X=n===t.m0?t.tex:t.mtex[n];
+  const m=new T.MeshStandardMaterial({map:X&&X.map||null,normalMap:X&&X.normalMap||null,normalScale:new T.Vector2(1,-1),roughnessMap:X&&X.orm||null,metalnessMap:X&&X.orm||null,
+   roughness:1,metalness:1,side:T.DoubleSide,envMapIntensity:.45});burnMat(m,U);mats.push(m);return m};
+ const R=mkRig(t,matFor),ws=PRI_H/2.21,sz=new T.Group();sz.scale.setScalar(ws/(d.s||1));sz.add(R.root);g.add(sz);R.ph=0;R.it=0;
+ const sh=blob(g,.6);g.scale.setScalar(d.s||1);const lc=t.loco||{};
+ return{g,b,arm:new T.Group(),mats,em,glowM,style:'h',blob:sh,rig:R,ws,U,faceP:true,tint:true,cm:null,cmp:null,tr:0,ash:0,deathLen:(lc.death||3.5)+.6,anim:animPriestRig,fx:priestFx}}
+const PCLIP={sweep:'sweep',sweep_b:'sweep_b',slam:'slam',delay:'delay',orbs:'orbs',nova:'nova',wave:'wave'};
+const _pv=new T.Vector3(),_pq=new T.Quaternion(),_pq2=new T.Quaternion(),_pd=new T.Vector3(),_pw=new T.Vector3();
+// 火の粉を一つ（速さと重さを決めて）
+function spark(x,y,z,col,vx,vy,vz,life,g){const p=parts[pk++%parts.length];p.m.visible=true;p.m.position.set(x,y,z);p.m.material.color.set(col);{const c=p.m.material.color;if(c.r+c.g+c.b>1.6)c.multiplyScalar(2.6)}
+ p.life=p.max=life;p.vx=vx;p.vy=vy;p.vz=vz;p.g=g}
+function animPriestRig(M,e,dt,vx,vz,mv,stage,k){if(!M.g.visible)return;const R=M.rig,lc=R.tpl.loco||{},st=e.st,D=e.d;let L,key=st;
+ M.U.time.value+=dt;
+ if(e.dead){L=[['death',clamp(e.deadT/(lc.death||3.5),0,1),1]];key='dead'}
+ else if(st==='roar')L=[['roar',clamp(e.t/(lc.roar||1.9),0,1),1]];
+ else if(stage){let u=stage===1?.3*k:stage===2?.3+.15*k:.45+.55*k;if(stage===3&&e.nextA)u=.45+.1*k;   // 続けて出る技は、振り切りの形に留めて次へつなぐ
+  L=[[PCLIP[e.a]||'sweep',u,1]];key='a'+e.a+(e.chainN||0)}
+ else if(st==='stag')L=[['stag',clamp(e.t/.9,0,1),1]];
+ else if(st==='stun'||st==='held')L=[['stun',clamp(e.t/(st==='held'?2:e.stunDur||2.6),0,1),1]];
+ else{const f=e.face,fw=vx*Math.sin(f)+vz*Math.cos(f),sd=vx*Math.cos(f)-vz*Math.sin(f),sp=Math.hypot(fw,sd)||1;   // 体の向きから見た、進む向き（前・後ろ・左・右）
+  const wf=Math.max(0,fw)/sp,wb=Math.max(0,-fw)/sp,wl=Math.max(0,sd)/sp,wr=Math.max(0,-sd)/sp,n=wf+wb+wl+wr||1,w=clamp(mv/.8,0,1);
+  const dist=((wf*(lc.walk||1.5)+wb*(lc.back||.9)+(wl+wr)*(lc.strafe||.42))/n)*M.ws;R.it+=dt;if(dist>1e-3)R.ph=(R.ph+dt*mv/dist)%1;   // 止まっているときは歩幅 0：0÷0 で壊さない
+  L=[['idle',(R.it/(lc.idle||5))%1,1-w],['walk',R.ph,w*wf/n],['back',R.ph,w*wb/n],['strafeL',R.ph,w*wl/n],['strafeR',R.ph,w*wr/n]];key='loco'}
+ const ch=key!==R.key;rigPose(R,L,null,key,dt);if(ch&&R.fadeT<.2)R.fade=R.fadeT=.2;
+ // 光：目・香炉の火・蝋燭。溜めで強まり（溜め叩きは止まっているあいだに大きく）、後半は常に強い。倒れると消えていく
+ const A=ATK[e.a];let gl=e.phase>1?1.45:1;if(stage===1)gl*=1+(A&&A.delay?1.6*k*k:.6*k);if(st==='roar')gl*=1+Math.min(1,e.t*2);
+ if(e.dead)gl*=Math.max(0,1-e.deadT/(lc.death||3.5));M.glowM.color.set(D.eye).multiplyScalar(3.2*gl);
+ // 後半：衣が燃える（咆哮の爆ぜる瞬間に燃え上がる）。倒れると燃え尽きる
+ const bt=e.dead?Math.max(0,1-e.deadT/2):e.phase>1?(st==='roar'?clamp((e.t-.5)/.5,0,1):1):0;M.U.burn.value+=(bt-M.U.burn.value)*Math.min(1,dt*6);
+ censerSim(M,e,dt);
+ const S=M.ws,x=e.x,z=e.z;
+ if(M.U.burn.value>.3&&!e.dead){M.tr+=dt*14*M.U.burn.value;while(M.tr>1){M.tr--;const a=Math.random()*6.28,r=(.35+Math.random()*.25)*S*.5,h=Math.random()<.6?Math.random()*.5:.8+Math.random()*.9;   // 裾と背から火の粉が昇る
+   spark(x+Math.cos(a)*r,h*S*.6+.1,z+Math.sin(a)*r,Math.random()<.7?0xff7a2a:0xffc070,(Math.random()-.5)*.6,1.2+Math.random()*1.6,(Math.random()-.5)*.6,.6+Math.random()*.6,-1.2)}}
+ if(e.dead){const u=e.deadT/(lc.death||3.5);   // 灰になる：祈りの形になったころから、体が白く褪せ、灰が舞い上がる
+  const ak=clamp((u-.45)/.55,0,1);M.mats.forEach(m=>m.emissive.setRGB(.3*ak,.29*ak,.27*ak));
+  if(u>.4&&M.g.visible){M.ash+=dt*(10+30*ak);while(M.ash>1){M.ash--;const a=Math.random()*6.28,r=Math.random()*.5*S*.5;
+   spark(x+Math.cos(a)*r,(.2+Math.random()*1.1)*S*.5,z+Math.sin(a)*r,Math.random()<.85?0x9a948a:0xff8a3d,(Math.random()-.5)*.8,.6+Math.random()*1.4,(Math.random()-.5)*.8,.9+Math.random()*.8,-.4)}}}}
+// 香炉の振り子。吊り元は鉤の先（骨の頭）、重心は鎖の先 0.42（形の寸法）
+function censerSim(M,e,dt){const R=M.rig,t=R.tpl;if(!(t.ci>=0))return;const bn=R.bones[t.ci];
+ bn.quaternion.fromArray(t.restQ,t.ci*4);bn.updateWorldMatrix(true,false);bn.getWorldPosition(_pv);bn.getWorldQuaternion(_pq);
+ const Lc=.42*M.ws;if(!M.cm){M.cm=_pv.clone();M.cm.y-=Lc;M.cmp=M.cm.clone()}
+ const n=Math.max(1,Math.ceil(dt/(1/60))),h=Math.min(dt,.05)/n;
+ for(let i=0;i<n;i++){_pd.subVectors(M.cm,M.cmp).multiplyScalar(.985);M.cmp.copy(M.cm);M.cm.add(_pd);M.cm.y-=9.8*h*h;
+  _pd.subVectors(M.cm,_pv);const l=_pd.length()||1;M.cm.copy(_pv).addScaledVector(_pd,Lc/l);if(M.cm.y<.15)M.cm.y=.15}   // 床より下へは行かない
+ _pw.copy(t.cdir).applyQuaternion(_pq);_pd.subVectors(M.cm,_pv).normalize();_pq2.setFromUnitVectors(_pw,_pd).multiply(_pq);
+ bn.parent.getWorldQuaternion(_pq);bn.quaternion.copy(_pq.invert().multiply(_pq2));
+ // 速く振られると、火の粉と灰が尾を引く。床を擦ると火花
+ const sp=M.cmp.distanceTo(M.cm)/Math.max(h,1e-4);if(e.dead)return;
+ M.ctr=(M.ctr||0)+dt*clamp((sp-2.5)*5,0,40)+dt*1.2;while(M.ctr>1){M.ctr--;const c=M.cm;
+  spark(c.x+(Math.random()-.5)*.2,c.y+(Math.random()-.5)*.2,c.z+(Math.random()-.5)*.2,Math.random()<.7?0xff8a3d:0x8a8478,(Math.random()-.5)*.8,.3+Math.random()*.8,(Math.random()-.5)*.8,.35+Math.random()*.45,Math.random()<.7?2:-.6)}
+ if(M.cm.y<.35&&sp>2&&Math.random()<dt*25)burst(M.cm.x,.2,M.cm.z,0xffb060,3,3,2)}
+// 技の始まり（振りの瞬間）の、司祭ならではの効果
+function priestFx(e,h){const M=e.m,c=M.cm||new T.Vector3(e.x,1.5,e.z);
+ if(h==='aoe'){burst(e.sx,.4,e.sz,0x9a948a,22,7,5,6);burst(e.sx,.4,e.sz,0xff8a3d,12,6,7);burst(c.x,c.y,c.z,0xffc070,8,5,4)}   // 香炉が地を打ち、灰が爆ぜる
+ else if(h==='orbs'){burst(c.x,c.y,c.z,0xff8a3d,14,5,3)}
+ else if(h==='nova'){for(let i=0;i<10;i++){const a=i/10*6.28;burst(e.x+Math.sin(a)*1.6,.3,e.z+Math.cos(a)*1.6,0x9a948a,3,6,3,4)}burst(e.x,.5,e.z,0xff8a3d,14,6,8)}
+ else if(h==='wave'){burst(c.x,.3,c.z,0xffb060,12,5,4)}
+ else if(h==='arc'){burst(c.x,c.y,c.z,0xff8a3d,6,4,2)}}
+function swapPriest(){enemies.forEach(e=>{if(e.dead||!e.boss||e.m.rig||!isPriest(e.d))return;const o=e.m;entGroup.remove(o.g);o.mats.forEach(m=>m.dispose());o.em.dispose();
+ e.m=mkPriestRig(e.d);e.m.g.position.copy(o.g.position);e.m.g.rotation.y=e.face;entGroup.add(e.m.g)})}
+
 /* ---- 敵の形：種類ごとに一度だけ組み立て、使い回す ---- */
 const TPL={};
 const DN2=()=>({normalMap:detailNormal(),normalScale:new T.Vector2(.55,.55)});
@@ -1478,10 +1561,10 @@ function swingPose(arm,style,stage,k,dir=1){
 
 /* ================= 敵 ================= */
 let enemies=[];
-function clearEnemies(){enemies.forEach(e=>{entGroup.remove(e.m.g);e.m.mats.forEach(m=>m.dispose());e.m.em.dispose()});enemies=[]}
+function clearEnemies(){enemies.forEach(e=>{entGroup.remove(e.m.g);e.m.mats.forEach(m=>m.dispose());e.m.em.dispose();if(e.m.glowM)e.m.glowM.dispose()});enemies=[]}
 function addEnemy(type,x,z,boss,summoned){
  const d=boss?Object.assign({kind:'hum',s:2.1,bulk:1.3,r:.6,poise:140,sight:40},BOSSES[L.f>>1]):ED[type];
- const m=boss?1:1+.18*L.f,model=d.kind==='hound'?mkHound(d):d.kind==='wraith'?mkWraith(d):!boss&&HOL.tpl&&isHollow(d)?mkHollowRig(d):mkHum(d);entGroup.add(model.g);
+ const m=boss?1:1+.18*L.f,model=d.kind==='hound'?mkHound(d):d.kind==='wraith'?mkWraith(d):!boss&&HOL.tpl&&isHollow(d)?mkHollowRig(d):boss&&PRI.tpl&&isPriest(d)?mkPriestRig(d):mkHum(d);entGroup.add(model.g);
  const e={d,type,boss,summoned,x,z,hx:x,hz:z,face:Math.random()*6.28,hp:d.hp*m,max:d.hp*m,dmg:d.dmg*(boss?1:m),echo:Math.round(d.echo*(boss?1:1+.3*L.f)),
   st:'idle',t:0,cd:1,alert:false,m:model,poiseD:0,poiseT:0,hitId:-1,flash:0,dead:false,deadT:0,phase:1,a:null,done:false,wx:x,wz:z,wt:0,r:d.r*(d.s||1),sc:d.s||1,walk:0,vx:0,vz:0,kx:0,kz:0,lastX:x,lastZ:z,hover:Math.random()*6,showT:0,dmgAcc:0,dmgT:0,stunDur:2};
  enemies.push(e);return e}
@@ -1491,8 +1574,9 @@ function spawnEnemies(){clearEnemies();for(const s of L.spawns)addEnemy(s.type,s
  if(L.hunt&&!addBeast()&&!L.carcass){placeCarcass();L.carcass=true}}
 const projs=[];
 function clearProj(){projs.forEach(p=>scene.remove(p.m));projs.length=0}
-function fireOrb(e,ang,dmg,spd=8,o={}){const m=mesh(geo('orb',()=>new T.SphereGeometry(.22,8,6)),e.m.em,e.x,1.4*Math.min(e.sc,1.4),e.z,scene);if(o.big)m.scale.setScalar(1.6);
- projs.push(Object.assign({m,x:e.x,z:e.z,y:m.position.y,vx:Math.sin(ang)*spd,vz:Math.cos(ang)*spd,spd,life:3.5,dmg,r:.6,kind:'orb'},o))}
+function fireOrb(e,ang,dmg,spd=8,o={}){const c=e.m.cm&&Math.hypot(e.m.cm.x-e.x,e.m.cm.z-e.z)<4?e.m.cm:null,ox=c?c.x:e.x,oz=c?c.z:e.z,oy=c?clamp(c.y,.6,3):1.4*Math.min(e.sc,1.4);   // 司祭の火の玉は香炉から
+ const m=mesh(geo('orb',()=>new T.SphereGeometry(.22,8,6)),e.m.em,ox,oy,oz,scene);if(o.big)m.scale.setScalar(1.6);
+ projs.push(Object.assign({m,x:ox,z:oz,y:oy,vx:Math.sin(ang)*spd,vz:Math.cos(ang)*spd,spd,life:3.5,dmg,r:.6,kind:'orb'},o))}
 function fireWave(e,ang,dmg){const m=mesh(geo('wave',()=>new T.BoxGeometry(2.6,.5,.35)),e.m.em,e.x,.3,e.z,scene);m.rotation.y=ang;
  projs.push({m,x:e.x+Math.sin(ang)*1.2,z:e.z+Math.cos(ang)*1.2,y:.3,vx:Math.sin(ang)*10,vz:Math.cos(ang)*10,spd:10,life:2.6,dmg,r:1.25,kind:'aoe',wave:true})}
 const ring=mesh(new T.RingGeometry(2.9,3.2,48),hdr(0xff3020,2.5,{transparent:true,opacity:0,depthWrite:false}),0,.06,0,scene);ring.rotation.x=-Math.PI/2;
@@ -1859,7 +1943,7 @@ const cam={yaw:0,pitch:.28,dist:3.1,tx:0,ty:1.5,tz:0,lift:.35,shake:0};
 let state='boot',hitstop=0,lastFlow=0,revealT=0,lightT=0,hurtFx=0;
 
 /* ================= 粒子 ================= */
-const parts=[];{const pg=new T.BoxGeometry(.09,.09,.09);for(let i=0;i<110;i++){const m=new T.Mesh(pg,basic(0xffffff,{transparent:true}));m.visible=false;scene.add(m);parts.push({m,life:0,max:1,vx:0,vy:0,vz:0,g:0})}}
+const parts=[];{const pg=new T.BoxGeometry(.09,.09,.09);for(let i=0;i<140;i++){const m=new T.Mesh(pg,basic(0xffffff,{transparent:true}));m.visible=false;scene.add(m);parts.push({m,life:0,max:1,vx:0,vy:0,vz:0,g:0})}}
 let pk=0;function burst(x,y,z,col,n,spd=4,up=3,g=9){for(let i=0;i<n;i++){const p=parts[pk++%parts.length];p.m.visible=true;p.m.position.set(x,y,z);p.m.material.color.set(col);{const c=p.m.material.color;if(c.r+c.g+c.b>1.6)c.multiplyScalar(2.6)}p.life=p.max=.4+Math.random()*.5;const a=Math.random()*6.28,s=(.3+Math.random()*.7)*spd;p.vx=Math.cos(a)*s;p.vz=Math.sin(a)*s;p.vy=(.2+Math.random())*up;p.g=g}}
 const EN=140,emb=new T.BufferGeometry(),embP=new Float32Array(EN*3);for(let i=0;i<EN;i++)embP.set([Math.random()*40-20,Math.random()*7,Math.random()*40-20],i*3);
 emb.setAttribute('position',new T.BufferAttribute(embP,3));
@@ -2486,7 +2570,8 @@ function updEnemy(e,dt){
  else if(e.st==='stag'){if(e.t>=(e.boss?.9:.6)){e.st='move';e.t=0;e.cd=.3}}
  else if(e.st==='stun'){if(e.t>=e.stunDur){e.st='move';e.t=0;e.cd=.4}}
  else if(e.st==='held'){if(e.t>2){e.st='move';e.t=0}}
- if(e.st==='move'||e.st==='idle'){if(Math.hypot(mvx,mvz)>.1){e.face+=adiff(Math.atan2(mvx,mvz),e.face)*Math.min(1,dt*6)}}
+ if(e.st==='move'&&M.faceP&&e.alert)e.face+=clamp(adiff(toP,e.face),-dt*2.4,dt*2.4);   // 司祭は主人公を見据えたまま、横へ・後ろへ歩く
+ else if(e.st==='move'||e.st==='idle'){if(Math.hypot(mvx,mvz)>.1){e.face+=adiff(Math.atan2(mvx,mvz),e.face)*Math.min(1,dt*6)}}
  const kd=Math.exp(-dt*6);e.kx*=kd;e.kz*=kd;
  e.x+=(mvx+e.vx+e.kx)*dt;e.z+=(mvz+e.vz+e.kz)*dt;
  for(const o of enemies){if(o===e||o.dead)continue;const ox=e.x-o.x,oz=e.z-o.z,m=e.r+o.r,od=Math.hypot(ox,oz);if(od<m&&od>1e-4){const k=(m-od)/od*.5;e.x+=ox*k;e.z+=oz*k}}
@@ -2503,7 +2588,7 @@ function updEnemy(e,dt){
  if(e.st==='roar'){M.arm.rotation.y=0;M.arm.rotation.x=-2.2*Math.min(1,e.t*3)}else swingPose(M.arm,A?A.style:M.style,stage,kp);
  M.b.rotation.x=e.st==='roar'?-.4*Math.min(1,e.t*3):e.st==='stag'?-.25:e.st==='stun'||e.st==='held'?.5:stage===1&&e.a==='charge'?-.3:0;M.b.position.y=(e.st==='stun'||e.st==='held')&&D.kind!=='wraith'?-.35:0;
  let glow=stage===1?.5+.5*Math.sin(e.t*30):0;if(stage===1&&A&&A.delay&&e.t<wind-.35)glow=0;
- const red=stage===1&&A&&A.kind==='grab';M.mats.forEach(m=>{if(e.flash>0)m.emissive.setScalar(.5);else if(red)m.emissive.setRGB(.25+glow*.35,0,0);else m.emissive.setScalar(glow*.12)});
+ const red=stage===1&&A&&A.kind==='grab';M.mats.forEach(m=>{if(e.flash>0)m.emissive.setScalar(.5);else if(red)m.emissive.setRGB(.25+glow*.35,0,0);else if(M.tint)m.emissive.setRGB(glow*.15,glow*.055,glow*.012);else m.emissive.setScalar(glow*.12)});   // 司祭の構えの合図は残り火の色
  if(stage===1&&A&&A.hit==='blink')M.g.scale.setScalar(e.sc*(1-.6*k));else if(M.g.scale.x!==e.sc&&!e.dead)M.g.scale.setScalar(e.sc);
 }
 function bossPick(e,d,dt){const ai=BAI[L.f>>1],p2=e.phase>1;
@@ -2541,7 +2626,8 @@ function strikeStart(e,toP){const D=e.d,A=ATK[e.a],dmg=atkDmg(e),h=A&&A.hit;
  else if(h==='retreat'){burst(e.x,1,e.z,D.eye,16,3,3);const ar=L.arena;for(let i=0;i<60;i++){const x=cc(ar.x)+Math.random()*(ar.w-1)*C,z=cc(ar.y)+Math.random()*(ar.h-1)*C;const pd=Math.hypot(x-P.x,z-P.z);
    if(pd>9&&pd<15&&freeAt(x,z,e.r+.3)&&los(x,z,P.x,P.z)){e.x=x;e.z=z;e.face=Math.atan2(P.x-x,P.z-z);break}}burst(e.x,1,e.z,D.eye,16,3,3);SFX.orb()}
  else if(h==='summon'){e.sumT=18;const n=enemies.filter(o=>o.summoned&&!o.dead).length;for(let i=0;i<Math.min(2,(e.phase>1?3:2)-n);i++){const a=Math.random()*6.28,s=addEnemy('hollow',e.x+Math.cos(a)*3,e.z+Math.sin(a)*3,false,true);s.alert=true;burst(s.x,1,s.z,0xb8ff7a,10,2,3)}}
- else SFX.swing()}
+ else SFX.swing();
+ if(e.m.fx)e.m.fx(e,h)}
 function strike(e,dt,d){const D=e.d,A=ATK[e.a],dmg=atkDmg(e),h=A&&A.hit,act=A?A.act:D.act;
  if(e.a==='melee'){
   if(D.kind==='hound'){e.vx=Math.sin(e.face)*D.lunge*(1-e.t/D.act);e.vz=Math.cos(e.face)*D.lunge*(1-e.t/D.act);if(!e.done&&d<e.r+.7){e.done=true;hurtPlayer(dmg,e.x,e.z,7,e)}if(e.t+dt>=D.act){e.vx=e.vz=0}}
@@ -2695,10 +2781,10 @@ function loop(now){requestAnimationFrame(loop);const raw=(now-last)/1000,dt=Math
  if(GQ[gq].post&&raw<.5){perf.a+=raw;perf.n++;if(perf.n>=90){const av=perf.a/perf.n;perf.a=perf.n=0;if(av>1/40&&rScale>.6){rScale=Math.max(.6,rScale-.1);sizePost()}else if(av<1/56&&rScale<1){rScale=Math.min(1,rScale+.1);sizePost()}}}}
 addEventListener('resize',resize);applyGfx();
 {const s=loadSave();if(s)SV=s;buildLevel(SV.f);placeAtBonfire(SV.cp);SV=s||newSave();equip(SV.weapon);$('#contBtn').disabled=!s}
-loadRig();loadGear();loadHollow();
+loadRig();loadGear();loadHollow();loadPriest();
 state='title';$('#load').remove();requestAnimationFrame(loop);
 window.__ri=()=>{renderer.info.autoReset=false;renderer.info.reset();renderer.render(scene,camera);const i=renderer.info.render;const o={calls:i.calls,tris:i.triangles,progs:renderer.info.programs.length,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures};renderer.info.autoReset=true;return o};
-window.__dbg={P,RIG,GEAR,HOL,stick,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
+window.__dbg={P,RIG,GEAR,HOL,PRI,stick,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
 })();
 </script>
 </body>

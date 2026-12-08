@@ -132,7 +132,16 @@
   - 倒されると、崩れ落ちる動きを最後まで見せてから沈む。弾かれた・掴まれたときは膝をついてうなだれる。
   - 山刀＝Machete、角灯＝Lantern 01（どちらも Poly Haven、CC0）。写真の絵のまま、彩度と明るさを落とす。
   - 作り方：`python tools/blender/hollow.py models/hollow.glb [確かめ用の絵の出力先]`（約4分。`hollow_paint.py` が質感、`hollow_anim.py` が動き）。
-- `.glb` を置けない公開先では、同じ中身を base64 で包んだ `models/hero.glb.json`・`models/gear.glb.json`・`models/hollow.glb.json` を読む。
+- **宿敵「灰被りの司祭」も、骨と動きと質感の入った形**（`models/priest.glb`、約6万9千三角形・動き16種・約4.9MB）。ゲームでは背丈 3.85m（主人公の約 2.2 倍）に描く（当たりの大きさは変えない）。
+  - 姿：背の高い痩せた老司祭。灰をかぶった垂れ布の奥で四つの目が残り火の色に灯り、垂れ布の下で鼻先が獣のように突き出る。二つに割れた高い冠帽（先に鎖と鈴）、背から突き出る骨の棘、指先の長い鉤爪、胸の前で祈る小さな腕、胸に立つ蝋燭、腰の鎖と鍵、縫い留めた札と封蝋。
+  - 武器は背丈より長い杖。先の鉤から鎖で鉄の籠の香炉を吊るし、中で火がくすぶる。
+  - **動きは設定から**：司祭は灰が喉を塞ぐまで地上へ戻る祈りを唱えていた。だから、ふだんは祈りの続き（杖を胸の前に立て、左手は祝福の形、首を小さく上下させて唱え、肩で重く息をする）。歩みは行列の歩み（杖を捧げ持って一歩ずつ）。戦いのあいだは主人公を見据えたまま、横へ・後ろへ歩く。
+  - **技は「構えは大きくゆっくり、振りは一瞬、振り切った後は杖の重さに体を持っていかれる」**：薙ぎ払い（両手で右後ろへ大きく引き、腰→胸→腕の順に回して振り抜く）／返し（振り切った形から逆へ）／叩きつけ（頭上へ伸び上がり、香炉ごと地へ）／溜め叩き（頭上で震えながら止まり、香炉の火が強まってから落とす）／火の玉（香炉を頭上で振り回し、突き出して撒く。火の玉は香炉から飛ぶ）／灰の環（祈るように身をかがめ、杖を地へ突き立て、天を仰いで叫ぶ）／地を這う波（杖を床に引きずり、すくい上げる）。
+  - **後半への咆哮は「祈りが壊れる瞬間」**：頭を抱えるように身を縮めて震え、両腕を開いて天を仰ぐ。その瞬間に祭服の裾と背の上衣が内から燃え上がり（質感の絵に「燃える所」の目印を入れてあり、そこだけ火の色にゆらめく）、目と香炉の火も強まる。燃える衣からは火の粉が昇り続ける。
+  - **倒れ方**：仰け反り、膝から崩れて杖にすがり、左手を右手に重ねて祈りの形のまま前へ崩れ伏す。祈りの形になったころから体が白く褪せ、灰が舞い上がり、灰になって沈む。
+  - **香炉は振り子**：鎖の吊り元に骨を一本入れ、ゲームが毎コマ、手の動きから振り子を解いて揺らす。振ると遅れて弧を描き、速く振られるほど火の粉と灰が尾を引く。床を擦ると火花が散る。叩きつけでは灰が爆ぜる。
+  - 作り方：`python tools/blender/priest.py models/priest.glb [確かめ用の絵の出力先]`（約5分。`priest_paint.py` が質感、`priest_anim.py` が動き）。
+- `.glb` を置けない公開先では、同じ中身を base64 で包んだ `models/hero.glb.json`・`models/gear.glb.json`・`models/hollow.glb.json`・`models/priest.glb.json` を読む。
 - `models/hero.glb` が読めないとき（ファイルを直接開いたときなど）は、以前の手続きで作った形で遊べる。
 
 作り方：`tools/blender/` に、Blender 5 の bpy（Python）で、形・服・骨・重み・質感・動きを組み立てて書き出す仕組みがある（約4分）。
@@ -160,10 +169,11 @@ python tools/blender/hero.py models/hero.glb [確かめ用の絵の出力先]
 | `ual.py` | 素材の動きを主人公の骨へ移す（リターゲット） |
 | `fetch_gear.py`, `gear.py` | 武器と灯の 3D モデル（Poly Haven）を取ってきて、軽くしてまとめる |
 | `hollow.py`, `hollow_paint.py`, `hollow_anim.py` | 亡者の形・質感・動き |
+| `priest.py`, `priest_paint.py`, `priest_anim.py` | 宿敵「灰被りの司祭」の形・質感・動き |
 | `studio.py` | 確かめ用の撮影台 |
 | `hero_v1.py`, `rig.py`, `render_util.py` | 以前の（角ばった）主人公 |
 
-素体と体つきの差分は MakeHuman（CC0 1.0）。動きは Quaternius「Universal Animation Library」Standard（CC0 1.0）。武器と灯は Poly Haven（CC0）：antique_estoc・ornate_medieval_dagger・wooden_lantern_01・machete・Lantern_01。布・革・錆・汚れの写真は Poly Haven（CC0）：hessian_230・hessian_380・poly_wool_herringbone・knitted_fleece・denim_fabric_05・brown_leather・fabric_leather_02・rust_coarse_01・brushed_concrete_2・blue_plaster_weathered。
+素体と体つきの差分は MakeHuman（CC0 1.0）。動きは Quaternius「Universal Animation Library」Standard（CC0 1.0）。武器と灯は Poly Haven（CC0）：antique_estoc・ornate_medieval_dagger・wooden_lantern_01・machete・Lantern_01。布・革・錆・汚れの写真は Poly Haven（CC0）：hessian_230・hessian_380・poly_wool_herringbone・knitted_fleece・denim_fabric_05・brown_leather・fabric_leather_02・rust_coarse_01・fine_grained_wood・brushed_concrete_2・blue_plaster_weathered。
 
 ## 探索の設計（ネタばらしを含む）
 報酬で釣るのではなく、「見えるのに届かない」「何かがいる」「何があったのか」で歩かせる。ゲーム内では説明しない。

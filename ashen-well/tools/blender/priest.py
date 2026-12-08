@@ -758,6 +758,17 @@ Mw = Matrix(((gu.x, gx.x, gf.x, gh.x), (gu.y, gx.y, gf.y, gh.y), (gu.z, gx.z, gf
 for o in (staff, censer, coal):
     o.data.transform(Mw)
 CENSER_PIVOT = Mw @ tip
+# 香炉の骨：鉤の先（鎖の吊り元）から鎖の向きへ。右手の子。ゲームが振り子として揺らす（振ると遅れて弧を描く）
+bpy.context.view_layer.objects.active = arm
+bpy.ops.object.mode_set(mode='EDIT')
+eb_ = arm.data.edit_bones.new('censer')
+eb_.head, eb_.tail = CENSER_PIVOT, CENSER_PIVOT - gf * (CH_L + .1)
+eb_.parent = arm.data.edit_bones['hand.R']
+eb_.use_deform = True
+eb_.align_roll(gu)
+bpy.ops.object.mode_set(mode='OBJECT')
+for pb in arm.pose.bones:
+    pb.rotation_mode = 'QUATERNION'
 log('杖と香炉')
 
 
@@ -1062,8 +1073,19 @@ skin.copy(wsrc, lap, allow={'head', 'neck', 'chest'}, smooth=3,
 skin.copy(wsrc, sto, allow={'chest', 'spine', 'hips'}, smooth=3, scale=below_hips)
 for o in beads:
     skin.copy(wsrc, o, allow={'chest', 'spine'}, smooth=2)
-skin.copy(wsrc, sk, allow={'hips', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'}, smooth=4,
-          scale=lambda co, ws: {b: w * (.35 if b.startswith('shin') else .6 if b.startswith('thigh') else 1) for b, w in ws.items()})
+def sk_scale(co, ws):
+    """裾：脚の重みを弱め、下ほど半分を腰へ移す（脛だけにつくと、膝を曲げたとき脛と一緒に裾の前が持ち上がり、宙に浮いて見える）"""
+    ws = {b: w * (.35 if b.startswith('shin') else .6 if b.startswith('thigh') else 1) for b, w in ws.items()}
+    t = sum(ws.values()) or 1
+    ws = {b: w / t for b, w in ws.items()}
+    k = .5 * min(1, max(0, (.7 - co.z) / .6))
+    leg = sum(w for b, w in ws.items() if b.startswith(('shin', 'thigh')))
+    out = {b: (w * (1 - k) if b.startswith(('shin', 'thigh')) else w) for b, w in ws.items()}
+    out['hips'] = out.get('hips', 0) + leg * k
+    return out
+
+
+skin.copy(wsrc, sk, allow={'hips', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'}, smooth=4, scale=sk_scale)
 for o in embers + [eyes]:
     skin.rigid(o, 'head')
 for o, b_ in CRE + GLOW_X:
@@ -1072,8 +1094,9 @@ skin.copy(wsrc, cl)
 # 上衣に縫い留めた札・封蝋は、上衣と同じく腰より下は腰、上は胸につく
 for o in (pp, sl):
     skin.copy(wsrc, o, allow={'chest', 'spine', 'hips'}, smooth=1, scale=below_hips)
-for o in (staff, censer, coal):
-    skin.rigid(o, 'hand.R')
+skin.rigid(staff, 'hand.R')
+for o in (censer, coal):
+    skin.rigid(o, 'censer')
 MESHES = [body, eyes, alb, sk, chas, veil, mit, mband, lap, sto, cl, pp, sl] + [o for o, _ in CRE] + beads + embers + [o for o, _ in GLOW_X] + [staff, censer, coal]
 for o in MESHES:
     skin.finish(o)
@@ -1236,3 +1259,56 @@ if RENDER:
     log('絵')
 if STAGE == 'tex':
     sys.exit(0)
+
+# ---------- 骨に結び、動きを作る ----------
+# ゲームは「骨入りの形」を一つだけ読むので、衣・肌・杖・光る物を一つにまとめる（素材は「priest」と「glow」の二つ）
+import pose as PZ, priest_anim
+for o in MESHES:
+    for md in [m_ for m_ in o.modifiers if m_.type == 'ARMATURE']:
+        o.modifiers.remove(md)
+    o.parent = None
+bpy.ops.object.select_all(action='DESELECT')
+for o in MESHES:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = pr
+bpy.ops.object.join()
+pr = bpy.context.view_layer.objects.active
+pr.name = 'priest'
+skin.finish(pr)
+skin.bind([pr], arm)
+log('まとめ', [s_.material.name for s_ in pr.material_slots], sum(len(p.vertices) - 2 for p in pr.data.polygons))
+scn = bpy.context.scene
+scn.render.fps = 30
+SOL = PZ.Solver(arm)
+acts = priest_anim.build(arm, SOL)
+# 香炉の鎖の向き（glTF の座標：Blender の (x, y, z) は (x, z, -y)）。ゲームの振り子が使う
+cd_ = -gf
+priest_anim.LOCO.update(cdx=cd_.x, cdy=cd_.z, cdz=-cd_.y)
+arm['loco'] = __import__('json').dumps({k: round(v, 3) for k, v in priest_anim.LOCO.items()})
+arm.animation_data.action = acts['idle']
+log('動き', len(acts))
+
+bpy.ops.object.select_all(action='DESELECT')
+arm.select_set(True)
+pr.select_set(True)
+os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format='GLB', use_selection=True, export_animations=True,
+                          export_animation_mode='ACTIONS', export_force_sampling=True, export_frame_step=2,
+                          export_optimize_animation_size=True, export_skins=True, export_yup=True, export_apply=False,
+                          export_def_bones=False, export_texcoords=True, export_normals=True, export_vertex_color='NONE',
+                          export_reset_pose_bones=True, export_image_format='WEBP', export_image_quality=80, export_extras=True,
+                          export_tangents=False, export_materials='EXPORT')
+log('書き出し', OUT, os.path.getsize(OUT) // 1024, 'KB')
+
+if RENDER:
+    import studio
+    fs = []
+    for nm_, u, ang in priest_anim.SHOTS:
+        a = acts[nm_]
+        arm.animation_data.action = a
+        scn.frame_set(int(round(u * a.frame_range[1])))
+        fs.append(studio.shoot(os.path.join(RENDER, f'anim_{nm_}_{int(u * 100)}.png'), ang, dist=5.6, h=1.5, tgt=1.15))
+    studio.sheet(fs, 4, os.path.join(RENDER, 'anim.png'))
+    arm.animation_data.action = acts['idle']
+    scn.frame_set(0)
+    log('絵（動き）')
