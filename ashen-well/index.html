@@ -328,7 +328,7 @@ const ED={
  knight:{name:'墓守騎士',kind:'hum',hp:160,dmg:30,spd:2.2,sight:10,r:.55,range:3,arc:2.8,wind:.9,act:.2,rec:1.1,poise:55,echo:90,body:0x3c3e44,head:0x5a5d66,eye:0xff3030,blade:1.6,bulk:1.4,s:1.2,helm:true,moves:[['melee',0,2.5,2],['k_combo',0,2.5,2],['k_delay',0,2.7,1.6],['k_bash',2.8,4.6,1.3]]},
 };
 const BOSSES=[
- {name:'灰被りの司祭',hp:980,dmg:50,spd:2.5,body:0x6e665c,head:0xb8ad98,eye:0xff8a3d,blade:1.3,echo:800,crown:'mitre'},
+ {name:'灰被りの司祭',hp:2100,dmg:58,spd:3,poise:220,body:0x6e665c,head:0xb8ad98,eye:0xff8a3d,blade:1.3,echo:800,crown:'mitre'},
  {name:'溺れた聖騎士',hp:1800,dmg:58,spd:3.2,body:0x3f5560,head:0x8aa0a8,eye:0x9fd8ff,blade:1.5,echo:1500,crown:'helm'},
  {name:'骨の書庫番',hp:1700,dmg:64,spd:2.5,body:0x8a8466,head:0xd8d2b8,eye:0xb8ff7a,blade:1.4,echo:2400,crown:'horns'},
  {name:'最初の灯持ち',hp:2800,dmg:66,spd:3.3,body:0x2a2228,head:0x4a3a40,eye:0xff4a3a,blade:1.6,echo:0,crown:'crown'},
@@ -337,10 +337,10 @@ const BOSSES=[
    近・中・遠 の間合いごとに、技の重み。2 は後半（体力が ph を切ってから）。
    pref：好む間合い。heal：回復を見たら出す技。close：懐に居座られたときの技。 */
 const BAI=[
- {pref:3.2,ph:.55,cd:[.6,1.2],cd2:[.4,.9],
-  near:{sweep:3,slam:2,delay:2},mid:{orbs:3,slam:1},far:{orbs:3,_:2},
-  near2:{sweep:3,slam:1,delay:2,nova:2},mid2:{orbs:2,wave:2},far2:{orbs:2,wave:2},
-  heal:['orbs'],close:[2.6,'sweep','nova']},
+ {pref:3,ph:.55,cd:[.3,.8],cd2:[.15,.55],
+  near:{p_sweep:3,p_jab:2,p_slam:2,p_delay:2,p_sweep_d:1},mid:{p_orbs:3,p_leap:2,p_slam:1},far:{p_orbs:2,p_leap:2,_:1},
+  near2:{p_sweep:3,p_jab:2,p_delay:2,p_sweep_d:2,p_nova:2,p_slam:1},mid2:{p_orbs:2,p_wave:2,p_leap:2},far2:{p_orbs:2,p_wave:2,p_leap:2},
+  heal:['p_leap','p_jab','p_orbs'],close:[2,'p_jab','p_nova']},
  {pref:3.4,ph:.6,cd:[.7,1.3],cd2:[.4,.85],
   near:{combo:4,thrust:1,slam:1},mid:{thrust:3,leap:1,charge:1},far:{charge:3,leap:2,_:1},
   near2:{combo:4,grab:2,spin:1},mid2:{thrust:2,leap:2,charge:1},far2:{charge:3,leap:2},
@@ -366,6 +366,19 @@ const ATK={
  nova:{hit:'nova',wind:1.2,act:.1,rec:1.4,style:'cast',mul:.5,min:0,max:7},
  wave:{hit:'wave',wind:.9,act:.15,rec:1.1,style:'o',mul:.9,min:4,max:30,trk:2.6},
  seek:{hit:'seek',wind:.9,act:.1,rec:1.1,style:'cast',mul:1.1,min:4,max:30},
+ // 司祭だけの技（上の同じ名の技より、構えが短く、戻りが短く、よく続く）
+ // wvar：溜めの長さを毎回ばらつかせる（決め打ちで転がると当たる。光ってから転がれば避けられる）
+ // quiet：構えの音を鳴らさず、光りも放つ寸前だけ（予兆の少ない速い技。近くでだけ使い、威力は低め）
+ p_sweep:{hit:'arc',wind:.7,act:.2,rec:.8,range:5,arc:3.6,kb:10,style:'h',mul:1,min:0,max:5.5,trk:3.4,lock:.2,next:[['p_sweep_b',.55],['p_jab',.15]],next2:[['p_sweep_b',.6],['p_jab',.25]]},
+ p_sweep_b:{hit:'arc',wind:.42,act:.2,rec:.9,range:5,arc:3.6,kb:10,style:'h2',mul:.9,trk:3.6,lock:.18,next:[['p_slam',.3],['p_jab',.2]],next2:[['p_slam',.3],['p_sweep_d',.3],['p_jab',.25]]},
+ p_sweep_d:{hit:'arc',wind:1.45,act:.22,rec:.9,range:5.2,arc:3.6,kb:10,style:'h',mul:1.2,delay:true,wvar:[.75,1.35],min:0,max:5.5,trk:3,lock:.22,next2:[['p_jab',.4]]},
+ p_jab:{hit:'lunge',wind:.36,act:.18,rec:.65,range:3.2,arc:1.2,lunge:7,kb:6,style:'t',mul:.8,quiet:true,min:0,max:6,trk:5,lock:.1,next:[['p_sweep',.2]],next2:[['p_sweep',.3],['p_jab',.2]]},
+ p_slam:{hit:'aoe',wind:.85,act:.15,rec:1.1,aoe:3.2,fwd:3,style:'o',mul:1.3,min:0,max:5.5,trk:2.8,next2:[['p_sweep',.25]]},
+ p_delay:{hit:'aoe',wind:1.6,act:.12,rec:1,aoe:2.6,fwd:3,style:'o',mul:1.4,delay:true,wvar:[.7,1.4],min:0,max:5.5,trk:2.6,lock:.25,next:[['p_slam',.25]],next2:[['p_slam',.45]]},
+ p_orbs:{hit:'orbs',wind:.65,act:.1,rec:.7,style:'cast',mul:.5,n:5,min:5,max:40,trk:3.4,next2:[['p_leap',.3]]},
+ p_nova:{hit:'nova',wind:1,act:.1,rec:1,style:'cast',mul:.5,min:0,max:7},
+ p_wave:{hit:'wave',wind:.75,act:.15,rec:.8,style:'o',mul:.9,min:4,max:30,trk:3,next2:[['p_orbs',.3]]},
+ p_leap:{hit:'leap',wind:.7,act:.75,rec:1.1,aoe:3.2,style:'o',mul:1.3,min:5,max:16,trk:3.2,ltrk:4},
  summon:{hit:'summon',wind:1.2,act:.1,rec:1.2,style:'cast',mul:0,min:0,max:40},
  retreat:{hit:'retreat',wind:.6,act:.1,rec:.2,style:'cast',mul:0,min:0,max:5,next:[['orbs',1]]},
  combo:{hit:'arc',wind:.6,act:.2,rec:.95,range:4.6,arc:3.4,kb:6,style:'h',mul:.8,min:0,max:4.5,trk:3.2,next:[['combo2',.85]],next2:[['combo2',1]]},
@@ -1398,7 +1411,8 @@ function mkPriestRig(d){const t=PRI.tpl,g=new T.Group(),b=new T.Group();g.add(b)
  const R=mkRig(t,matFor),ws=PRI_H/2.21,sz=new T.Group();sz.scale.setScalar(ws/(d.s||1));sz.add(R.root);g.add(sz);R.ph=0;R.it=0;
  const sh=blob(g,.6);g.scale.setScalar(d.s||1);const lc=t.loco||{};
  return{g,b,arm:new T.Group(),mats,em,glowM,style:'h',blob:sh,rig:R,ws,U,faceP:true,tint:true,cm:null,cmp:null,tr:0,ash:0,deathLen:(lc.death||3.5)+.6,anim:animPriestRig,fx:priestFx}}
-const PCLIP={sweep:'sweep',sweep_b:'sweep_b',slam:'slam',delay:'delay',orbs:'orbs',nova:'nova',wave:'wave'};
+const PCLIP={sweep:'sweep',sweep_b:'sweep_b',slam:'slam',delay:'delay',orbs:'orbs',nova:'nova',wave:'wave',
+ p_sweep:'sweep',p_sweep_b:'sweep_b',p_sweep_d:'sweep',p_jab:'jab',p_slam:'slam',p_delay:'delay',p_orbs:'orbs',p_nova:'nova',p_wave:'wave',p_leap:'leap'};
 const _pv=new T.Vector3(),_pq=new T.Quaternion(),_pq2=new T.Quaternion(),_pd=new T.Vector3(),_pw=new T.Vector3();
 // 火の粉を一つ（速さと重さを決めて）
 function spark(x,y,z,col,vx,vy,vz,life,g){const p=parts[pk++%parts.length];p.m.visible=true;p.m.position.set(x,y,z);p.m.material.color.set(col);{const c=p.m.material.color;if(c.r+c.g+c.b>1.6)c.multiplyScalar(2.6)}
@@ -1407,7 +1421,7 @@ function animPriestRig(M,e,dt,vx,vz,mv,stage,k){if(!M.g.visible)return;const R=M
  M.U.time.value+=dt;
  if(e.dead){L=[['death',clamp(e.deadT/(lc.death||3.5),0,1),1]];key='dead'}
  else if(st==='roar')L=[['roar',clamp(e.t/(lc.roar||1.9),0,1),1]];
- else if(stage){let u=stage===1?.3*k:stage===2?.3+.15*k:.45+.55*k;if(stage===3&&e.nextA)u=.45+.1*k;   // 続けて出る技は、振り切りの形に留めて次へつなぐ
+ else if(stage){let u=stage===1?.3*k:stage===2?.3+.15*k:.45+.55*k;if(stage===1&&e.a==='p_sweep_d')u=.3*Math.min(1,k/.4);   // 溜め薙ぎ：振りかぶった形で止まり、待つif(stage===3&&e.nextA)u=.45+.1*k;   // 続けて出る技は、振り切りの形に留めて次へつなぐ
   L=[[PCLIP[e.a]||'sweep',u,1]];key='a'+e.a+(e.chainN||0)}
  else if(st==='stag')L=[['stag',clamp(e.t/.9,0,1),1]];
  else if(st==='stun'||st==='held')L=[['stun',clamp(e.t/(st==='held'?2:e.stunDur||2.6),0,1),1]];
@@ -1417,7 +1431,7 @@ function animPriestRig(M,e,dt,vx,vz,mv,stage,k){if(!M.g.visible)return;const R=M
   L=[['idle',(R.it/(lc.idle||5))%1,1-w],['walk',R.ph,w*wf/n],['back',R.ph,w*wb/n],['strafeL',R.ph,w*wl/n],['strafeR',R.ph,w*wr/n]];key='loco'}
  const ch=key!==R.key;rigPose(R,L,null,key,dt);if(ch&&R.fadeT<.2)R.fade=R.fadeT=.2;
  // 光：目・香炉の火・蝋燭。溜めで強まり（溜め叩きは止まっているあいだに大きく）、後半は常に強い。倒れると消えていく
- const A=ATK[e.a];let gl=e.phase>1?1.45:1;if(stage===1)gl*=1+(A&&A.delay?1.6*k*k:.6*k);if(st==='roar')gl*=1+Math.min(1,e.t*2);
+ const A=ATK[e.a];let gl=e.phase>1?1.45:1;if(stage===1)gl*=1+(A&&A.delay?1.6*k*k:A&&A.quiet?0:.6*k);if(st==='roar')gl*=1+Math.min(1,e.t*2);
  if(e.dead)gl*=Math.max(0,1-e.deadT/(lc.death||3.5));M.glowM.color.set(D.eye).multiplyScalar(3.2*gl);
  // 後半：衣が燃える（咆哮の爆ぜる瞬間に燃え上がる）。倒れると燃え尽きる
  const bt=e.dead?Math.max(0,1-e.deadT/2):e.phase>1?(st==='roar'?clamp((e.t-.5)/.5,0,1):1):0;M.U.burn.value+=(bt-M.U.burn.value)*Math.min(1,dt*6);
@@ -1449,7 +1463,9 @@ function priestFx(e,h){const M=e.m,c=M.cm||new T.Vector3(e.x,1.5,e.z);
  else if(h==='orbs'){burst(c.x,c.y,c.z,0xff8a3d,14,5,3)}
  else if(h==='nova'){for(let i=0;i<10;i++){const a=i/10*6.28;burst(e.x+Math.sin(a)*1.6,.3,e.z+Math.cos(a)*1.6,0x9a948a,3,6,3,4)}burst(e.x,.5,e.z,0xff8a3d,14,6,8)}
  else if(h==='wave'){burst(c.x,.3,c.z,0xffb060,12,5,4)}
- else if(h==='arc'){burst(c.x,c.y,c.z,0xff8a3d,6,4,2)}}
+ else if(h==='arc'){burst(c.x,c.y,c.z,0xff8a3d,6,4,2)}
+ else if(h==='lunge'){burst(c.x,c.y,c.z,0xff8a3d,5,5,2)}
+ else if(h==='leap'){burst(e.x,.3,e.z,0x9a948a,18,6,4,5);burst(e.x,.3,e.z,0xff8a3d,8,5,5)}}   // 跳ぶ：足もとの灰が舞う
 function swapPriest(){enemies.forEach(e=>{if(e.dead||!e.boss||e.m.rig||!isPriest(e.d))return;const o=e.m;entGroup.remove(o.g);o.mats.forEach(m=>m.dispose());o.em.dispose();
  e.m=mkPriestRig(e.d);e.m.g.position.copy(o.g.position);e.m.g.rotation.y=e.face;entGroup.add(e.m.g)})}
 
@@ -1966,7 +1982,7 @@ const SFX={block:()=>{tone('square',700,420,.12,.07);noise(.12,3000,1200,.25,1.5
  die:()=>tone('sawtooth',160,40,1.6,.12),kill:()=>noise(.5,400,80,.25),roar:()=>{tone('sawtooth',70,40,1.4,.18);noise(1.2,300,90,.35,.5)},rest:()=>noise(1,300,900,.15,.5),
  alert:()=>tone('square',90,70,.15,.04),crumble:()=>{tone('sine',70,28,1,.35);noise(1.4,700,70,.55,.6);noise(.5,2400,600,.2,1)},gate:()=>{tone('sawtooth',95,55,1.6,.08);noise(1.6,900,200,.3,1.5);noise(.3,3000,1500,.2,4)},rattle:()=>{noise(.18,2600,1100,.22,3);noise(.22,2200,900,.18,3)},orb:()=>tone('sine',500,200,.4,.06),slam:()=>{tone('sine',90,30,.5,.4);noise(.4,500,60,.4)},win:()=>[262,330,392,523].forEach((f,i)=>tone('triangle',f,f,1.4,.06,i*.3)),
  tick:()=>tone('triangle',1300,1000,.05,.025),
- tell:k=>{const A=ATK[k]||{};if(A.kind==='grab'){tone('sawtooth',180,520,.5,.07);noise(.4,2600,900,.18,3)}else if(A.delay){noise(.9,200,900,.16,.7)}else if(A.style==='cast'){tone('sine',300,620,.4,.05)}else noise(.25,260,700,.14,.8)},chip:()=>[0,.32,.64].forEach(d=>tone('square',1900,1100,.05,.035,d)),bell:(v=1)=>[[196,.09],[462,.05],[599,.035],[1170,.018]].forEach(([f,a])=>tone('sine',f,f*.996,4.5,a*v))};
+ tell:k=>{const A=ATK[k]||{};if(A.quiet)return;if(A.kind==='grab'){tone('sawtooth',180,520,.5,.07);noise(.4,2600,900,.18,3)}else if(A.delay){noise(.9,200,900,.16,.7)}else if(A.style==='cast'){tone('sine',300,620,.4,.05)}else noise(.25,260,700,.14,.8)},chip:()=>[0,.32,.64].forEach(d=>tone('square',1900,1100,.05,.035,d)),bell:(v=1)=>[[196,.09],[462,.05],[599,.035],[1170,.018]].forEach(([f,a])=>tone('sine',f,f*.996,4.5,a*v))};
 
 /* ================= 人の営み：会話・刻まれた言葉・遺品・持ち物・転移 ================= */
 RELICS.push(
@@ -2547,14 +2563,14 @@ function updEnemy(e,dt){
   let a=null;
   if(e.boss){a=bossPick(e,d,dt)}
   else if(see&&e.cd<=0){const pool=D.moves.filter(m=>d>=m[1]&&d<=m[2]*e.sc);let tw=0;pool.forEach(m=>tw+=m[3]);let r=Math.random()*tw;for(const m of pool){r-=m[3];if(r<=0){a=m[0];break}}}
-  if(a){e.a=a;e.lastA=a;e.st='wind';e.t=0;e.done=false;e.chainN=0;setAoe(e,toP,d);if(e.boss)SFX.tell(a)}
+  if(a){e.a=a;e.lastA=a;e.st='wind';e.t=0;e.done=false;e.chainN=0;e.wv=wvar(a);setAoe(e,toP,d);if(e.boss)SFX.tell(a)}
   else if(e.boss){const ai=BAI[L.f>>1],pf=ai.pref;let f=d>pf+.6?1:d<pf-1.2?-.6:0;e.strT=(e.strT||0)-dt;if(e.strT<=0){e.strT=1.6+Math.random()*1.6;e.strD=Math.random()<.5?1:-1}
    const sd=f===0||Math.abs(d-pf)<1.5?.45*e.strD:0;mvx=(dx/d*f-dz/d*sd)*spd;mvz=(dz/d*f+dx/d*sd)*spd}
   else{let dir=null;
    if(D.ranged&&see&&d<5){dir=[-dx/d,-dz/d]}else if(see){dir=d>(e.boss?2.2:1.1)?[dx/d,dz/d]:null}else dir=flowDir(e);
    if(dir){mvx=dir[0]*spd;mvz=dir[1]*spd}
    if(D.ranged&&see&&d>=5&&d<D.range){const s=Math.sin(e.hover*.7)>0?1:-1;mvx=-dz/d*1.2*s;mvz=dx/d*1.2*s}}}
- const A=ATK[e.a]||null,wind=(A?A.wind:D.wind)*(e.phase>1?(e.boss?.9:.8):1)*(e.boss?BAI[L.f>>1].wm||1:1),act=A?A.act:D.act,rec=e.boss&&A?(e.nextA?(A.lk||.12):A.rec+(e.bonk?1.2:0)):(A?A.rec:D.rec)*(e.phase>1?.85:1);
+ const A=ATK[e.a]||null,wind=(A?A.wind:D.wind)*(e.wv||1)*(e.phase>1?(e.boss?.9:.8):1)*(e.boss?BAI[L.f>>1].wm||1:1),act=A?A.act:D.act,rec=e.boss&&A?(e.nextA?(A.lk||.12):A.rec+(e.bonk?1.2:0)):(A?A.rec:D.rec)*(e.phase>1?.85:1);
  if(e.st==='wind'){const tr=e.boss?(A.trk||2.6)*(e.phase>1?1.1:1):4;if(!e.boss||e.t<wind-(A.lock||.22))e.face+=clamp(adiff(toP,e.face),-dt*tr,dt*tr);
   if(A&&A.hit==='nova'){const k=clamp(e.t/wind,0,1);ringAt(e.x,e.z,1.5+5*k,.1+.45*k)}
   if(A&&A.hit==='aoe'){if(e.t<wind*.6)setAoe(e,toP,d);const show=!A.delay||e.t>wind-.45;ringAt(e.sx,e.sz,(A.aoe+.3)*e.sc/2.1,show?.15+.5*(e.t/wind):.08)}
@@ -2562,7 +2578,7 @@ function updEnemy(e,dt){
  else if(e.st==='strike'){strike(e,dt,d);if(e.t>=act){e.st='rec';e.t=0;e.jy=0;if(e.boss)e.nextA=bossNext(e,A)}}
  else if(e.st==='rec'){if(A&&(A.hit==='aoe'||A.hit==='leap'||A.hit==='nova'))ring.material.opacity=Math.max(0,ring.material.opacity-dt*2);
   if(e.t>=rec){const nx=e.boss?e.nextA:A&&A.chain;e.nextA=null;e.bonk=false;
-   if(nx&&!P.dead&&e.alert&&d<(e.boss?30:8)){e.a=nx;e.st='wind';e.t=P.act==='stag'?-(P.dur-P.actT):0;e.done=false;e.chainN=(e.chainN||0)+1;setAoe(e,toP,d);if(e.boss)SFX.tell(nx)}
+   if(nx&&!P.dead&&e.alert&&d<(e.boss?30:8)){e.a=nx;e.st='wind';e.t=P.act==='stag'?-(P.dur-P.actT):0;e.done=false;e.chainN=(e.chainN||0)+1;e.wv=wvar(nx);setAoe(e,toP,d);if(e.boss)SFX.tell(nx)}
    else{e.st='move';e.t=0;if(e.boss){const ai=BAI[L.f>>1],c=e.phase>1?ai.cd2:ai.cd;e.cd=c[0]+Math.random()*(c[1]-c[0])}else e.cd=.6+Math.random()*1.2}}}
  else if(e.st==='roar'){e.vx=e.vz=0;if(e.t>.55&&!e.roared){e.roared=true;SFX.slam();cam.shake=.6;burst(e.x,.4,e.z,D.eye,30,9,4);ringAt(e.x,e.z,7,.8);
    if(d<7&&!P.dead&&!P.iframe){P.kx=dx/d*16;P.kz=dz/d*16;P.act='stag';P.actT=0;P.dur=.55;P.buf=null}}
@@ -2587,7 +2603,7 @@ function updEnemy(e,dt){
  const kp=stage===1&&A&&A.delay?Math.min(1,e.t/(wind*.3)):k;
  if(e.st==='roar'){M.arm.rotation.y=0;M.arm.rotation.x=-2.2*Math.min(1,e.t*3)}else swingPose(M.arm,A?A.style:M.style,stage,kp);
  M.b.rotation.x=e.st==='roar'?-.4*Math.min(1,e.t*3):e.st==='stag'?-.25:e.st==='stun'||e.st==='held'?.5:stage===1&&e.a==='charge'?-.3:0;M.b.position.y=(e.st==='stun'||e.st==='held')&&D.kind!=='wraith'?-.35:0;
- let glow=stage===1?.5+.5*Math.sin(e.t*30):0;if(stage===1&&A&&A.delay&&e.t<wind-.35)glow=0;
+ let glow=stage===1?.5+.5*Math.sin(e.t*30):0;if(stage===1&&A&&A.delay&&e.t<wind-.35)glow=0;if(stage===1&&A&&A.quiet&&e.t<wind-.12)glow=0;
  const red=stage===1&&A&&A.kind==='grab';M.mats.forEach(m=>{if(e.flash>0)m.emissive.setScalar(.5);else if(red)m.emissive.setRGB(.25+glow*.35,0,0);else if(M.tint)m.emissive.setRGB(glow*.15,glow*.055,glow*.012);else m.emissive.setScalar(glow*.12)});   // 司祭の構えの合図は残り火の色
  if(stage===1&&A&&A.hit==='blink')M.g.scale.setScalar(e.sc*(1-.6*k));else if(M.g.scale.x!==e.sc&&!e.dead)M.g.scale.setScalar(e.sc);
 }
@@ -2605,6 +2621,7 @@ function bossPick(e,d,dt){const ai=BAI[L.f>>1],p2=e.phase>1;
  let tw=0;const c=[];for(const k in tbl){if(k!=='_'&&!ok(k))continue;let w=tbl[k];if(k===e.lastA)w*=.45;c.push([k,w]);tw+=w}
  if(!c.length){e.cd=.3;return null}
  let r=Math.random()*tw;for(const [k,w] of c){r-=w;if(r<=0){if(k==='_'){e.cd=.6;return null}return k}}return null}
+function wvar(k){const v=ATK[k]&&ATK[k].wvar;return v?v[0]+Math.random()*(v[1]-v[0]):1}
 function bossNext(e,A){if((e.chainN||0)>=3)return null;const N=(e.phase>1&&A.next2)||A.next;if(!N)return null;let r=Math.random();for(const [k,p] of N){if(r<p)return k;r-=p}return null}
 function setAoe(e,toP,d){const p=ATK[e.a];if(p&&p.hit==='aoe'){const f=Math.min(p.fwd*e.sc/2,d);e.sx=e.x+Math.sin(toP)*f;e.sz=e.z+Math.cos(toP)*f}}
 function ringAt(x,z,rad,op){ring.position.set(x,.06,z);ring.scale.setScalar(rad/3.05);ring.material.opacity=op}
@@ -2637,7 +2654,7 @@ function strike(e,dt,d){const D=e.d,A=ATK[e.a],dmg=atkDmg(e),h=A&&A.hit,act=A?A.
  else if(h==='charge'){const sp=A.spd*(e.phase>1?1.15:1);e.vx=Math.sin(e.face)*sp;e.vz=Math.cos(e.face)*sp;if(!e.done&&d<e.r+.8){e.done=true;hurtPlayer(dmg,e.x,e.z,A.kb,e)}
   const wall=solid(Math.floor((e.x+Math.sin(e.face)*e.r*1.3)/C),Math.floor((e.z+Math.cos(e.face)*e.r*1.3)/C));if(e.t+dt>=act||wall){e.vx=e.vz=0;e.t=act;if(wall&&e.boss){e.bonk=true;SFX.slam();cam.shake=.35;burst(e.x+Math.sin(e.face)*e.r,1.2,e.z+Math.cos(e.face)*e.r,0x8a8070,20,6,4)}}}
  else if(h==='shots'){const n=A.n+(L.f>3?1:0);while(e.shot<n&&e.t>=e.shot*A.gap){e.face=Math.atan2(P.x-e.x,P.z-e.z);fireOrb(e,e.face+(Math.random()-.5)*.15,dmg,9);SFX.orb();e.shot++}}
- else if(h==='leap'){const k=clamp(e.t/act,0,1),ek=k*k*(3-2*k);e.x=lerp(e.jx,e.sx,ek);e.z=lerp(e.jz,e.sz,ek);e.jy=Math.sin(Math.PI*k)*4;e.vx=e.vz=0;
+ else if(h==='leap'){const k=clamp(e.t/act,0,1),ek=k*k*(3-2*k);if(A.ltrk&&k<.55){const qx=P.x-e.sx,qz=P.z-e.sz,ql=Math.hypot(qx,qz),m=Math.min(ql,A.ltrk*dt);if(ql>1e-3){e.sx+=qx/ql*m;e.sz+=qz/ql*m}}e.x=lerp(e.jx,e.sx,ek);e.z=lerp(e.jz,e.sz,ek);e.jy=Math.sin(Math.PI*k)*4;e.vx=e.vz=0;
   ringAt(e.sx,e.sz,A.aoe+.3,.2+.5*k);if(!e.done&&e.t>=act){e.done=true;e.jy=0;quake(e,e.x,e.z,A.aoe,dmg);burst(e.x,.3,e.z,0x8a8070,24,8,5)}}
  if(e.st!=='strike'||e.t>=act){e.vx=0;e.vz=0}}
 function updProj(dt){for(let i=projs.length-1;i>=0;i--){const p=projs[i];p.life-=dt;

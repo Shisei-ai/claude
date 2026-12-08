@@ -338,6 +338,45 @@ def wave(K):
     return attack_frames(keys)
 
 
+def jab(K):
+    """杖突き：構えをほとんど見せず、腰の高さから杖頭を前へ突き出す。老いた祈り手が、近づく者を払いのける短い一撃。
+    溜めは杖を脇へ少し引くだけ（ほぼ予兆がない）。突き出した後は腕が伸びきり、引き戻すまでがわずかな隙"""
+    st, F = K.st, K.foot
+    cock = both(M(st, {
+        'hips': {'p': (-.02, .06, -.1), 'r': (10, 0, -10)}, 'spine': (8, 0, -8), 'chest': (8, 0, -12), 'head_abs': (12, 0, 4),
+        'leg.L': F('L', .02, -.16, 0, yaw=10), 'leg.R': F('R', -.04, .16, 0, pitch=10, yaw=-20),
+        'arm.R': staff((-.3, .02, 1.16), (.08, -1, .18), roll=-90, elbow=(-.7, .5, -.4))}), off=.34, elbow=(.6, .5, -.4))
+    thrust = both(M(st, {
+        'hips': {'p': (.02, -.16, -.16), 'r': (16, 2, 10)}, 'spine': (10, 0, 6), 'chest': (8, 2, 10), 'head_abs': (8, 0, -4),
+        'leg.L': F('L', .04, -.56, 0, yaw=10), 'leg.R': F('R', -.04, .22, 0, pitch=24, yaw=-18),
+        'arm.R': staff((-.12, -.86, 1.28), (.05, -1, .04), roll=-90, elbow=(-.6, .5, -.3))}), off=.34, elbow=(.6, .5, -.3))
+    ext = M(thrust, {'hips': {'p': (.02, -.17, -.18), 'r': (18, 2, 10)}, 'head_abs': (12, 0, -4)})
+    keys = [(0, st), (.2, cock), (.3, cock), (.37, thrust), (.45, ext), (.6, ext), (.82, M(st, {'hips': {'p': (0, -.02, -.07)}})), (1, st)]
+    return attack_frames(keys)
+
+
+def leap(K):
+    """跳び叩き：深く沈み、杖を両手で頭上へ振りかぶりながら跳ぶ（宙で膝を抱える）。落ちる勢いのまま香炉を叩きつける。
+    灰に埋もれた体を、怒りだけで持ち上げる。着いた後は叩きつけと同じく、杖の重さで前屈みに止まる"""
+    st, F = K.st, K.foot
+    crouch = both(M(st, {
+        'hips': {'p': (0, .08, -.34), 'r': (28, 0, 0)}, 'spine': (16, 0, 0), 'chest': (14, 0, 0), 'head_abs': (6, 0, 0),
+        'leg.L': F('L', .02, -.22, 0, yaw=10), 'leg.R': F('R', -.04, .22, 0, pitch=14, yaw=-14),
+        'arm.R': staff((-.4, .1, .9), (-.2, .9, -.3), roll=-40, elbow=(-.6, .5, -.4))}), off=.34, elbow=(.4, .2, -.8))
+    deep = M(crouch, {'hips': {'p': (0, .1, -.42), 'r': (32, 0, 0)}, 'head_abs': (2, 0, 0)})
+    deep = both(M(deep, {'arm.R': staff((-.42, .16, .84), (-.2, .9, -.36), roll=-40, elbow=(-.6, .5, -.4))}), off=.34, elbow=(.4, .2, -.8))
+    up = overhead(K, hold=.6)
+    off = M(up, {'hips': {'p': (0, .04, .0)}, 'leg.L': F('L', .02, -.06, 0, pitch=10, yaw=8), 'leg.R': F('R', -.02, .08, 0, pitch=34, yaw=-12)})
+    off = both(off, off=.3, elbow=(.8, .2, .2))
+    air = M(up, {'hips': {'p': (0, .04, .02), 'r': (-2, 0, 0)},
+                 'leg.L': F('L', .02, -.1, .2, pitch=-6, yaw=8), 'leg.R': F('R', -.02, .06, .16, pitch=16, yaw=-12)})
+    air = both(air, off=.3, elbow=(.8, .2, .2))
+    hit0 = dict(slam_keys(K))
+    keys = [(0, st), (.14, crouch), (.28, deep), (.31, off), (.38, air), (.42, hit0[.345]),
+            (.45, hit0[.38]), (.55, hit0[.45]), (.7, hit0[.6]), (.8, hit0[.72]), (.9, hit0[.86]), (1, st)]
+    return attack_frames(keys)
+
+
 # ---------------------------------------------------------------- 咆哮・よろけ・崩れ・倒れる
 def roar(K):
     """後半へ：祈りが壊れる。身を縮めて震え（〜.25）、爆ぜる瞬間（.29）に両腕を開いて天を仰いで叫ぶ。最後は低く荒い構えへ"""
@@ -509,6 +548,8 @@ def clips(S):
     C['orbs'] = orbs(K)
     C['nova'] = nova(K)
     C['wave'] = wave(K)
+    C['jab'] = jab(K)
+    C['leap'] = leap(K)
     C['roar'] = roar(K)
     C['stag'] = stag(K)
     C['stun'] = stun(K)
@@ -523,7 +564,7 @@ LOOPS = {'idle', 'walk', 'strafeL', 'strafeR', 'back'}
 # 確かめ用の絵：(動き, 割合, 向き)
 SHOTS = [('idle', 0, 20), ('walk', .25, 70), ('sweep', .3, 20), ('sweep', .39, 20), ('sweep_b', .39, 20), ('slam', .3, 70),
          ('slam', .4, 70), ('orbs', .36, 40), ('nova', .3, 30), ('nova', .4, 30), ('wave', .3, 60), ('wave', .42, 60),
-         ('roar', .4, 20), ('stun', .6, 40), ('death', .66, 50), ('death', 1, 70)]
+         ('jab', .3, 60), ('jab', .4, 60), ('leap', .28, 60), ('leap', .38, 60), ('leap', .45, 60), ('roar', .4, 20), ('stun', .6, 40), ('death', .66, 50), ('death', 1, 70)]
 
 
 def build(arm, S, only=None):
