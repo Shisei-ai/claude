@@ -430,25 +430,26 @@ const WTYPE={sword:'slash',daggers:'slash',spear:'pierce',great:'blunt'};
 const TAU=Math.PI*2;
 const WEAPONS={
  // 武器の重み：wind 構え／act 振る／dur 一振りの長さ（秒）。chain：次の一振りへ移れるのは dur のこの割合から。cancel：攻撃を転がりで切れるのは dur のこの割合から
+ // range：刃が実際に届く間合い（主人公から敵の体の表面まで。刃の通り道で当てるので、これは自動の遊び手や狙いの目安）
  // 連打で押し切れないよう、一振りの終わりまでは身動きが取れない。重い武器ほど、振り始めたら最後まで振り切るしかない
  sword:{name:'灯持ちの長剣',short:'長剣',desc:'灯持ちに代々受け継がれてきた剣。癖がなく、どんな相手にも応じられる。鉄の重みを、振るたびに腕が覚えている。',spd:5.6,roll:{spd:9,st:20},rest:.6,chain:.68,cancel:.6,
-  combo:[{style:'h',dir:-1,wind:.28,act:.16,dur:.9,dmg:33,range:2.8,arc:2.3,poise:13,st:18,lunge:2.4,sfx:'swing'},
-         {style:'h',dir:1,wind:.25,act:.16,dur:.9,dmg:33,range:2.8,arc:2.3,poise:13,st:18,lunge:2.6,sfx:'swing'},
-         {style:'o',wind:.39,act:.17,dur:1.15,dmg:50,range:2.9,arc:1.6,poise:23,st:21,lunge:2.6,sfx:'swing'}],
-  heavy:{style:'o',wind:.71,act:.2,dur:1.5,dmg:90,range:3.2,arc:2.8,poise:44,st:35,lunge:4,sfx:'heavy',heavy:true}},
+  combo:[{style:'h',dir:-1,wind:.28,act:.16,dur:.9,dmg:33,range:2.2,arc:2.3,poise:13,st:18,lunge:2.4,sfx:'swing'},
+         {style:'h',dir:1,wind:.25,act:.16,dur:.9,dmg:33,range:2.2,arc:2.3,poise:13,st:18,lunge:2.6,sfx:'swing'},
+         {style:'o',wind:.39,act:.17,dur:1.15,dmg:50,range:2.2,arc:1.6,poise:23,st:21,lunge:2.6,sfx:'swing'}],
+  heavy:{style:'o',wind:.71,act:.2,dur:1.5,dmg:90,range:2.6,arc:2.8,poise:44,st:35,lunge:4,sfx:'heavy',heavy:true}},
  daggers:{hands:2,name:'墓荒らしの短刀',short:'短刀',desc:'墓所の副葬品を漁る者たちが使っていた、刃こぼれした二振りの短刀。軽く、速い。一太刀は浅く、刻み続けるには息が要る。深く踏み込む一閃は、相手の懐をすり抜ける。',spd:6.3,roll:{spd:10.5,st:15},rest:.6,chain:.62,cancel:.45,
-  combo:[1,-1,-1,1].map((d,i)=>({style:'h',dir:d,hand:i%2?'L':'R',clip:['dg1','dgL1','dg2','dgL2'][i],wind:.12,act:.1,dur:.48,dmg:15,range:2.1,arc:2,poise:5,st:11,lunge:3,sfx:'quick'}))
-   .concat([{style:'x',wind:.21,act:.14,dur:.71,dmg:27,range:2.3,arc:2.4,poise:11,st:15,lunge:4,sfx:'swing'}]),
-  heavy:{style:'dash',wind:.18,act:.25,dur:.86,dmg:38,range:1.8,arc:TAU,poise:15,st:25,dash:15,sfx:'quick',heavy:true}},
+  combo:[1,-1,-1,1].map((d,i)=>({style:'h',dir:d,hand:i%2?'L':'R',clip:['dg1','dgL1','dg2','dgL2'][i],wind:.12,act:.1,dur:.48,dmg:15,range:1.4,arc:2,poise:5,st:11,lunge:3,sfx:'quick'}))
+   .concat([{style:'x',wind:.21,act:.14,dur:.71,dmg:27,range:1.8,arc:2.4,poise:11,st:15,lunge:4,sfx:'swing'}]),
+  heavy:{style:'dash',wind:.18,act:.25,dur:.86,dmg:38,range:2.6,arc:TAU,poise:15,st:25,dash:15,sfx:'quick',heavy:true}},
  spear:{name:'墓守の槍',short:'槍',desc:'墓所の番人に持たされていた、粗末な木柄の槍。遠い間合いから突く。駆けながらの一突きは、重い鎧をも貫く。',spd:5.6,roll:{spd:9,st:20},rest:.15,chain:.68,cancel:.6,
-  combo:[{style:'t',clip:'sp_t1',wind:.25,act:.12,dur:.78,dmg:29,range:4.3,arc:.8,poise:11,st:17,lunge:2.2,sfx:'thrust'},
-         {style:'t',clip:'sp_t2',wind:.23,act:.12,dur:.78,dmg:29,range:4.3,arc:.8,poise:11,st:17,lunge:2.2,sfx:'thrust'},
-         {style:'h',dir:1,clip:'sp_h',wind:.35,act:.17,dur:1.04,dmg:38,range:4,arc:2.5,poise:17,st:21,lunge:1.5,sfx:'swing'}],
+  combo:[{style:'t',clip:'sp_t1',wind:.25,act:.12,dur:.78,dmg:29,range:3.4,arc:.8,poise:11,st:17,lunge:3.6,sfx:'thrust'},
+         {style:'t',clip:'sp_t2',wind:.23,act:.12,dur:.78,dmg:29,range:4.2,arc:.8,poise:11,st:17,lunge:2.2,sfx:'thrust'},
+         {style:'h',dir:1,clip:'sp_h',wind:.35,act:.17,dur:1.04,dmg:38,range:3.4,arc:2.5,poise:17,st:21,lunge:1.5,sfx:'swing'}],
   heavy:{style:'t',clip:'sp_heavy',wind:.69,act:.15,dur:1.44,dmg:91,range:4.6,arc:.85,poise:44,st:33,charge:8.5,sfx:'heavy',heavy:true}},
  great:{hands:2,name:'墓石砕き',short:'大剣',desc:'墓石を割り砕くために打たれた鉄の塊。刃と呼ぶには鈍い。遅く重いが、振るう間は多少の傷では怯まない。振り始めたら、もう止まらない。',spd:4.9,roll:{spd:8,st:25},armor:true,rest:.5,chain:.75,cancel:.72,
-  combo:[{style:'h',dir:1,clip:'gslash',wind:.63,act:.23,dur:1.55,dmg:79,range:3.7,arc:3.4,poise:35,st:29,lunge:1.5,sfx:'heavy'},
-         {style:'o',clip:'gover',wind:.69,act:.21,dur:1.73,dmg:95,range:3.6,arc:1.7,poise:45,st:33,lunge:2.2,sfx:'heavy',quake:true}],
-  heavy:{style:'spin',wind:.58,act:.58,dur:1.96,dmg:113,range:3.9,arc:TAU,poise:51,st:41,lunge:2,sfx:'heavy',heavy:true}},
+  combo:[{style:'h',dir:1,clip:'gslash',wind:.63,act:.23,dur:1.55,dmg:79,range:3.0,arc:3.4,poise:35,st:29,lunge:1.5,sfx:'heavy'},
+         {style:'o',clip:'gover',wind:.69,act:.21,dur:1.73,dmg:95,range:3.0,arc:1.7,poise:45,st:33,lunge:2.2,sfx:'heavy',quake:true}],
+  heavy:{style:'spin',wind:.58,act:.58,dur:1.96,dmg:113,range:3.8,arc:TAU,poise:51,st:41,lunge:2,sfx:'heavy',heavy:true}},
 };
 // ---- 武器の格：同じ種類（長剣・短剣・槍・大剣）の中に、基本の一振りと、より強い一振りがある ----
 // 基本の武器は第一・第二層で拾える。強い武器は、宿敵や獣を倒すか、深い層を探って見つける。
@@ -456,7 +457,7 @@ const WEAPONS={
 //   mul：ダメージの倍率　pm：崩す力（強靭を削る）の倍率　sm：持久の消費の倍率　rng：間合いを足す（m）　tint：刃の色　glow：刃のかすかな光
 function wvariant(kind,o){const W=JSON.parse(JSON.stringify(WEAPONS[kind])),mv=[...W.combo,W.heavy];
  mv.forEach(m=>{m.dmg=Math.round(m.dmg*(o.mul||1));m.poise=Math.round(m.poise*(o.pm||1));m.st=Math.round(m.st*(o.sm||1));m.range=+(m.range+(o.rng||0)).toFixed(2)});
- return Object.assign(W,{kind,tier:o.tier,name:o.name,short:o.short,desc:o.desc,tint:o.tint,glow:o.glow,trait:o.trait})}
+ return Object.assign(W,{kind,rng:o.rng||0,tier:o.tier,name:o.name,short:o.short,desc:o.desc,tint:o.tint,glow:o.glow,trait:o.trait})}
 const WVAR={
  sword_rite:['sword',{tier:2,mul:1.12,rng:.35,tint:0x9c968c,name:'灰被りの儀剣',short:'儀剣',trait:'間合いが少し長い',
   desc:'灰被りの司祭が、祈りの儀に掲げていた細身の剣。刃に焼きついた灰が、振るたびに舞う。祈りのための剣は、人を斬るには少しだけ長い。'}],
@@ -1201,12 +1202,15 @@ function refreshLamp(){const L=hero&&hero.lamp;if(!L||!hero.core)return;while(L.
 const LAMPC=new T.Color(0xffc27a);
 function updLampColor(){const c=new T.Color(0xffc27a),l=new T.Color(0xffb066);SV.mix.forEach((id,i)=>{const f=FLAMES[id];if(!f)return;const k=1/(i+2);c.lerp(new T.Color(f.col),k);l.lerp(new T.Color(f.col),k)});LAMPC.copy(c);lantern.color.copy(l)}
 function toggleLamp(){if(state!=='play'||P.dead)return;P.lampDown=!P.lampDown;$('#bLamp').classList.toggle('dim',P.lampDown);if(ac&&!muted){tone('sine',P.lampDown?420:620,P.lampDown?300:820,.18,.05);noise(.12,P.lampDown?600:1400,400,.08,1)}}
-function equip(id){if(!WEAPONS[id])id='sword';SV.weapon=id;const H=hero,kd=wkind(id);
+function equip(id){if(!WEAPONS[id])id='sword';SV.weapon=id;const H=hero,kd=wkind(id),W=WEAPONS[id];
  [H.w1,H.w2].forEach(w=>{while(w.children.length)w.remove(w.children[0])});
  // 長剣と双短剣は、写真から起こした古い剣（gear.glb）があればそれを使う。槍と大剣は手続きの形
- const gk={sword:'sword',daggers:'dagger'}[kd];
- if(gk&&GEAR[gk]){H.w1.add(GEAR[gk].clone());if(kd==='daggers')H.w2.add(GEAR[gk].clone())}
- else{addParts(H.w1,weaponGeos(kd),WMATS);if(kd==='daggers')addParts(H.w2,weaponGeos(kd),WMATS)}
+ // 武器の形は一つ内側の箱（wr）に入れ、箱ごと大きさを変える：短剣は 1.35 倍、槍は 1.15 倍（約 3.3m）、間合いの長い格の武器は、その分だけ刃が長い
+ const gk={sword:'sword',daggers:'dagger'}[kd],two=kd==='daggers',wr=[H.w1,H.w2].map(w=>{const r=new T.Group();r.scale.setScalar(WSCALE[kd]||1);w.add(r);return r});
+ if(gk&&GEAR[gk]){wr[0].add(GEAR[gk].clone());if(two)wr[1].add(GEAR[gk].clone())}
+ else{addParts(wr[0],weaponGeos(kd),WMATS);if(two)addParts(wr[1],weaponGeos(kd),WMATS)}
+ if(W.rng){const z=bladeOf(H.w1,kd).z1,k=(z+W.rng)/z;wr.forEach(r=>r.scale.multiplyScalar(k))}
+ H.blades=[bladeOf(H.w1,kd)].concat(two?[bladeOf(H.w2,kd)]:[]);
  tintWeapon(H.w1,id);tintWeapon(H.w2,id);
  $('#weapN').textContent=WEAPONS[id].short}
 // 格の違う武器は、刃の色（と強い武器は、かすかな光）で見分ける。形は種類ごとに同じ
@@ -1947,8 +1951,8 @@ function poseBeast(e,dt,mv){const M=e.m,Q=M.pose,st=e.st,t=e.t,k=Math.min(1,dt*7
  M.em.color.set(e.rage>0?0xff2a1a:e.beast.eye).multiplyScalar(e.dead?0:st==='sleep'?.2:3.4);
  const fl=e.flash>0;M.flash.forEach(m=>{if(fl)m.emissive.setScalar(.45);else m.emissive.setScalar(0)})}
 // 部位の判定と、部位ごとに効く攻撃の種類
-function damageBeast(e,dmg,poise,nx,nz){if(e.under||e.dead)return;const B=e.beast,S=e.bs,wt2=WTYPE[wkind(SV.weapon)]||'slash';
- const tip={x:P.x+Math.sin(P.face)*1.3,z:P.z+Math.cos(P.face)*1.3},q=bnear(e,tip.x,tip.z),part=bpart(e,tip.x,tip.z);
+function damageBeast(e,dmg,poise,nx,nz,hp){if(e.under||e.dead)return;const B=e.beast,S=e.bs,wt2=WTYPE[wkind(SV.weapon)]||'slash';
+ const tip=hp||{x:P.x+Math.sin(P.face)*1.3,z:P.z+Math.cos(P.face)*1.3},q=bnear(e,tip.x,tip.z),part=bpart(e,tip.x,tip.z);
  const mul=e.st==='sleep'?2.5:e.st==='eat'||e.st==='eatDrop'?1.5:1,good=!S.broken.includes(part)&&B.parts[part].type===wt2;
  const dd=dmg*mul;e.hp-=dd;S.hp=Math.max(1,e.hp);e.flash=.1;e.dmgAcc=(e.dmgT>0?e.dmgAcc:0)+dd;e.dmgT=3;
  hitstop=good?.09:.06;cam.shake=Math.max(cam.shake,good?.2:.13);SFX.hit();
@@ -2480,13 +2484,34 @@ function pickTarget(R){
  let best=null,bs=1e9;const fw=Math.atan2(-Math.sin(cam.yaw),-Math.cos(cam.yaw));
  for(const e of enemies){if(e.dead)continue;const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d>R||!los(P.x,P.z,e.x,e.z))continue;const s=d+Math.abs(adiff(Math.atan2(dx,dz),fw))*8;if(s<bs){bs=s;best=e}}
  return best}
+// ---- 刃の当たり：武器の形の「握りから切っ先までの線」（武器の +Z）が、実際に通った所だけを当たりにする ----
+// 毎こま、刃の上の 8 点の位置を覚えておき、前のこまの位置から今の位置までを細かく刻んで、敵の体（縦の円柱）に入ったかを見る。
+// 振っている間（溜めの終わり〜振りの終わり、前後に少しの余裕）で、刃先が体に対して速く動いているときだけ当たる
+// （構えたまま刃が触れているだけ・振り終えて担ぎ直すときには当たらない）。骨入りの主人公のときだけ使う
+const BLADE_R={sword:.1,daggers:.08,spear:.08,great:.17},WSCALE={daggers:1.35,spear:1.15},BV=new T.Vector3();
+function bladeOf(g,kd){g.updateMatrixWorld(true);const inv=g.matrixWorld.clone().invert(),v=new T.Vector3();let z1=0;
+ g.traverse(o=>{if(!o.isMesh)return;const p=o.geometry.attributes.position,M=o.matrixWorld.clone().premultiply(inv);for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(M);if(v.z>z1)z1=v.z}});
+ return{g,z0:.02,z1:z1||1,r:BLADE_R[kd]||.1,prev:null}}
+function hurtTop(e){return e.beast?3:e.boss?4.2:e.d&&e.d.kind==='hound'?1.35:2.15*Math.max(1,e.sc||1)}
+function bladeHit(dt){const H=hero;if(!H.rig||!H.blades)return;H.g.updateMatrixWorld(true);
+ const m=P.mv,on=state==='play'&&(P.act==='atk'||P.act==='heavy')&&m&&P.actT>=m.wind-.02&&P.actT<=m.wind+m.act+.06,N=8;
+ for(const B of H.blades){const cur=[];for(let i=0;i<N;i++){BV.set(0,0,B.z0+(B.z1-B.z0)*i/(N-1));B.g.localToWorld(BV);cur.push([BV.x,BV.y,BV.z])}
+  const pv=B.prev;B.prev=cur;if(!on||!pv||dt<=0)continue;
+  const tp=cur[N-1],tq=pv[N-1],mv=Math.hypot(tp[0]-tq[0],tp[1]-tq[1],tp[2]-tq[2]);
+  if(Math.hypot(tp[0]-tq[0]-P.vx*dt,tp[1]-tq[1],tp[2]-tq[2]-P.vz*dt)/dt<1.2||mv>3)continue;   // ゆっくりの刃は当たらない（大きく跳んだこまは位置の読み違いとして捨てる）
+  const K=clamp(Math.ceil(mv/.1),1,12);
+  for(const e of enemies){if(e.dead||e.under||e.hitId===P.swing)continue;const top=hurtTop(e);let hp=null;
+   for(let k=1;k<=K&&!hp;k++){const s=k/K;for(let i=0;i<N;i++){const x=lerp(pv[i][0],cur[i][0],s),y=lerp(pv[i][1],cur[i][1],s),z=lerp(pv[i][2],cur[i][2],s);if(y<-.3||y>top)continue;
+     if(e.beast){const q=bnear(e,x,z);if(Math.hypot(x-q.x,z-q.z)<1.2+B.r){hp={x,y,z};break}}
+     else if(Math.hypot(x-e.x,z-e.z)<e.r+B.r){hp={x,y,z};break}}}
+   if(hp){e.hitId=P.swing;if(window.__hitLog){window.__hitLog(e,hp);continue}const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz)||1;damageEnemy(e,P.hitDmg,m.poise,dx/d,dz/d,hp)}}}}
 function swingHit(range,arc,dmg,poise){let any=false;
  for(const e of enemies){if(e.dead||e.hitId===P.swing)continue;
   if(e.beast){if(e.under)continue;const q=bnear(e,P.x,P.z),qx=q.x-P.x,qz=q.z-P.z,qd=Math.hypot(qx,qz)-1.2;if(qd>range)continue;if(qd>.5&&Math.abs(adiff(Math.atan2(qx,qz),P.face))>arc/2)continue;e.hitId=P.swing;damageEnemy(e,dmg,poise,qx/(qd+1.2),qz/(qd+1.2));any=true;continue}const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d>range+e.r)continue;
   if(d>e.r+.5&&Math.abs(adiff(Math.atan2(dx,dz),P.face))>arc/2)continue;e.hitId=P.swing;damageEnemy(e,dmg,poise,dx/(d||1),dz/(d||1));any=true}
  return any}
-function damageEnemy(e,dmg,poise,nx,nz){
- if(e.beast)return damageBeast(e,dmg,poise,nx,nz);
+function damageEnemy(e,dmg,poise,nx,nz,hp){
+ if(e.beast)return damageBeast(e,dmg,poise,nx,nz,hp);
  if(e.st==='roar'){e.flash=.08;SFX.block();burst(e.x,1.4*Math.min(e.sc,1.5),e.z,0xffd8a0,6,5,2);return}
  e.hp-=dmg;e.showT=7;e.dmgAcc=(e.dmgT>0?e.dmgAcc:0)+dmg;e.dmgT=1.8;e.flash=.12;e.alert=true;e.poiseD+=poise*(!e.boss&&(e.st==='strike'||e.st==='wind'&&e.t>((ATK[e.a]||e.d).wind||.8)*.4)?.35:1);e.poiseT=2.5;hitstop=.07;   // 雑兵も、振り始めたら軽い一撃では止まらない（連打で押し切れない）
  cam.shake=Math.max(cam.shake,.15);SFX.hit();
@@ -2568,7 +2593,8 @@ function updPlayer(dt){
    if(m.lunge&&k>a0-.06&&k<a0+.08){tvx=fwx*m.lunge;tvz=fwz*m.lunge}
    if(m.dash&&k>=a0&&k<a1){tvx=fwx*m.dash;tvz=fwz*m.dash;P.iframe=true}
    if(m.style==='spin'&&k>=a0&&k<a1){tvx=fwx*m.lunge*.6;tvz=fwz*m.lunge*.6}
-   if(k>=a0&&k<a1){if(!P.hs){P.hs=1;SFX[m.sfx]();trySecret();if(m.quake){cam.shake=.25;burst(P.x+fwx*2.6,.2,P.z+fwz*2.6,0x8a8070,12,4,3)}}swingHit(m.range,m.arc,m.dmg*atkMul()*(m.heavy?1+fx('heavy'):1),m.poise)}
+   P.hitDmg=m.dmg*atkMul()*(m.heavy?1+fx('heavy'):1);
+   if(k>=a0&&k<a1){if(!P.hs){P.hs=1;SFX[m.sfx]();trySecret();if(m.quake){cam.shake=.25;burst(P.x+fwx*2.6,.2,P.z+fwz*2.6,0x8a8070,12,4,3)}}if(!(hero.rig&&hero.blades))swingHit(m.range,m.arc,P.hitDmg,m.poise)}   // 骨入りの主人公は、刃の通り道で当てる（bladeHit）
    P.armor=!!WEAPONS[SV.weapon].armor&&k<a1}
   else if(P.act==='crit'){const e=P.critE;P.iframe=true;if(e&&!e.dead)P.face=Math.atan2(e.x-P.x,e.z-P.z);
    if(!P.critDone&&k>=.5&&e){P.critDone=true;const W=WEAPONS[SV.weapon],mul=P.critKind==='back'?2.1:1.8,dmg=W.heavy.dmg*atkMul()*mul*(1+fx('heavy')*.5);
@@ -2756,7 +2782,7 @@ function update(rdt){
   if(state==='play'){SV.time+=rdt;if(window.__bot)window.__bot(dt);updPlayer(dt)}
   lastFlow-=rdt;if(lastFlow<=0){lastFlow=.35;computeFlow()}
   updShade(rdt);
-  for(const e of enemies)updEnemy(e,dt);
+  if(!window.__freeze)for(const e of enemies)updEnemy(e,dt);   // __freeze：試験で的を動かさない
   updProj(dt);
   revealT-=rdt;if(revealT<=0){revealT=.2;reveal()}
   // 近くの調べられるもの
@@ -2790,7 +2816,7 @@ function update(rdt){
  const fl=.9+Math.sin(wt*17)*.04+Math.sin(wt*7.3)*.06;
  P.lampK+=((P.lampDown?1:0)-P.lampK)*Math.min(1,rdt*6);const lk=P.lampK;
  lantern.position.set(P.x+Math.sin(P.face+1.2)*.4,lerp(1.6,.9,lk),P.z+Math.cos(P.face+1.2)*.4);lantern.intensity=(P.dead?5:lerp(20,3.2,lk))*fl;lantern.distance=lerp(22,8,lk);
- H.lamp.position.y=lerp(H.lp[0],H.lp[1],lk);H.lamp.position.z=lerp(H.lp[2],H.lp[3],lk);if(H.rig)heroRigUpd(H,k,rdt);H.core.color.copy(LAMPC).multiplyScalar(lerp(5,1.3,lk)*fl);
+ H.lamp.position.y=lerp(H.lp[0],H.lp[1],lk);H.lamp.position.z=lerp(H.lp[2],H.lp[3],lk);if(H.rig){heroRigUpd(H,k,rdt);bladeHit(state==='play'?dt:0)}H.core.color.copy(LAMPC).multiplyScalar(lerp(5,1.3,lk)*fl);
  lightT-=rdt;if(lightT<=0&&L){lightT=.3;const ls=L.lights.slice().sort((a,b)=>((a.x-P.x)**2+(a.z-P.z)**2)-((b.x-P.x)**2+(b.z-P.z)**2));
   torchL.forEach((l,i)=>{const s=ls[i];if(s){l.position.set(s.x,s.y,s.z);l.color.set(s.col);l.userData.b=s.base}else l.userData.b=0})}
  {const be=L&&L.bossE,on=be&&!be.dead&&Math.hypot(be.x-P.x,be.z-P.z)<30;if(on){bossL.color.set(L.S.flame).lerp(new T.Color(0xffffff),.45);bossL.position.set(lerp(be.x,P.x,.35),7.5,lerp(be.z,P.z,.35))}
@@ -2851,7 +2877,7 @@ addEventListener('resize',resize);applyGfx();
 loadRig();loadGear();loadHollow();loadPriest();
 state='title';$('#load').remove();requestAnimationFrame(loop);
 window.__ri=()=>{renderer.info.autoReset=false;renderer.info.reset();renderer.render(scene,camera);const i=renderer.info.render;const o={calls:i.calls,tris:i.triangles,progs:renderer.info.programs.length,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures};renderer.info.autoReset=true;return o};
-window.__dbg={P,RIG,GEAR,HOL,PRI,stick,WEAPONS,WSRC,bossDown,beastDown,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
+window.__dbg={P,addEnemy,RIG,GEAR,HOL,PRI,stick,WEAPONS,WSRC,bossDown,beastDown,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
 })();
 </script>
 </body>
