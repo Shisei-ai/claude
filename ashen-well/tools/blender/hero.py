@@ -502,6 +502,8 @@ log('素材')
 # ---------- 骨に結び、動きを作る ----------
 import pose as PZ, hero_anim
 skin.bind([hero], arm)
+if os.environ.get('SAVEBIND'):      # 試作用：骨に結んだ状態を保存（動きだけを何度も作り直して撮るため）
+    bpy.ops.wm.save_as_mainfile(filepath=os.environ['SAVEBIND'])
 scn.render.fps = 30
 SOL = PZ.Solver(arm)
 acts = hero_anim.build(arm, SOL)

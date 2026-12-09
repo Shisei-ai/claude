@@ -285,7 +285,13 @@ def asset_once(RT, clip, hold=('R',), tilt=0.0, a=0, b=None):
 def plerp(a, b, s):
     """二つの姿勢の辞書を s（0〜1）で混ぜる。片方にしかない値は、ある方を使う"""
     if isinstance(a, dict) and isinstance(b, dict):
-        return {k: (plerp(a[k], b[k], s) if k in a and k in b else (a[k] if k in a else b[k])) for k in set(a) | set(b)}
+        out = {k: (plerp(a[k], b[k], s) if k in a and k in b else (a[k] if k in a else b[k])) for k in set(a) | set(b)}
+        if all(k in a and k in b for k in ('fwd', 'up')):
+            # 手の向き：刃の向きと手のひらの向きを、一つの回転として球面で混ぜる（成分ごとに混ぜると、
+            # 向きが大きく変わるとき途中で刃があらぬ方を向く）
+            q = PZ.basis(V(a['fwd']), V(a['up'])).slerp(PZ.basis(V(b['fwd']), V(b['up'])), s)
+            out['fwd'], out['up'] = tuple(q @ V((0, 1, 0))), tuple(q @ V((0, 0, 1)))
+        return out
     if isinstance(a, bool) or isinstance(b, bool):
         return a if s < .5 else b
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
@@ -300,7 +306,7 @@ def smooth01(x):
     return x * x * (3 - 2 * x)
 
 
-def asset_attack(B, clip, frames=60, pose=None, win=None, head=.06, tail=.82, reach=(), RT=None):
+def asset_attack(B, clip, frames=60, pose=None, win=None, head=.06, tail=.82, reach=(), RT=None, st=None, guard=True, glen=1.3):
     """素材の技を、ゲームの技の時間の決まり（0〜0.3 溜め／0.3〜0.45 振る／0.45〜1 戻る）に合わせて伸び縮みさせる。
     pose(P, t)：一コマずつ手を加える（左右を入れ替える・両手で持つ など）。
     win：(振り始め, 振り終わり, 終わり) か (始まり, 振り始め, 振り終わり, 終わり) のコマ。長い連続技の一部だけを使うときは始まりを渡す。
@@ -320,14 +326,15 @@ def asset_attack(B, clip, frames=60, pose=None, win=None, head=.06, tail=.82, re
         P = RT.pose(clip, t, reach=reach)
         if pose:
             P = pose(P, t)
-        floor_guard(P, 'R')
-        if P.get('fist.L', 0) >= .95 and 'arm.L' in P:
-            floor_guard(P, 'L', .6)
-        st = stance(B)
+        s0 = st(u) if callable(st) else (st or stance(B))
         if u < head:
-            P = plerp(st, P, smooth01(u / head))
+            P = plerp(s0, P, smooth01(u / head))
         if u > tail:
-            P = plerp(P, st, smooth01((u - tail) / (1 - tail)))
+            P = plerp(P, s0, smooth01((u - tail) / (1 - tail)))
+        if guard:           # 混ぜたあとにも刃先が床へ入らないよう、最後に見る
+            floor_guard(P, 'R', glen)
+            if P.get('fist.L', 0) >= .95 and 'arm.L' in P:
+                floor_guard(P, 'L', .6)
         out.append((f / 30, P))
     return out
 
@@ -376,6 +383,92 @@ def backhand(P):
     M.pop('shoulder.L', None)   # 鎖骨は腕の高さから自動で（手が上がれば肩もすくむ）
     M.pop('shoulder.R', None)
     return M
+
+
+# ---------------------------------------------------------------- 武器ごとの構え（胸に対する手の位置）
+def chest_frame(B, P):
+    """姿勢 P の胸の骨の、位置と向き（世界の座標）。Solver と同じ順に、腰 → 背骨 → 胸と積む"""
+    h = B.S.h
+    Dh = PZ.E(P['hips'].get('r'))
+    hp = h['hips'] + V(P['hips'].get('p', (0, 0, 0)))
+    Ds = Dh @ PZ.E(P.get('spine'))
+    ps = hp + Dh @ (h['spine'] - h['hips'])
+    Dc = Ds @ PZ.E(P.get('chest'))
+    return ps + Ds @ (h['chest'] - h['spine']), Dc
+
+
+def hold_frame(B, P, stiff=.3):
+    """構えの手を置く基準：胸の位置と、胸の向きのうち「水平の向き（ひねり）」を主に、前後左右の傾きは stiff 割だけ。
+    走ると胸は 35〜45 度も前へ倒れる。手をそれに丸ごと付けると、担いだ刃が立ったり寝たりして暴れる"""
+    p, D = chest_frame(B, P)
+    f = D @ V((0, -1, 0))
+    yaw = Quaternion((0, 0, 1), math.atan2(-f.x, -f.y) * -1) if f.xy.length > 1e-4 else Quaternion()
+    return p, yaw.slerp(D, stiff)
+
+
+def to_chest(B, ref, arms):
+    """世界の座標で決めた手（姿勢 ref のときの）を、胸から見た値に直す"""
+    p, D = hold_frame(B, ref)
+    Di = D.inverted()
+    return {k: {n: (Di @ (V(v) - p) if n == 'grip' else Di @ V(v)) for n, v in am.items() if n != 'elbow_local'}
+            for k, am in arms.items()}
+
+
+def put_hold(B, P, hold, k=1.0, off=None):
+    """胸から見た手の位置 hold を、姿勢 P の胸に乗せて置く（歩いて胸が揺れれば、担いだ武器も一緒に揺れる）。
+    k：素材の手からどれだけ寄せるか（0〜1）。off：胸から見た手のずれ（歩くときの腕の振りを少し残す）"""
+    p, D = hold_frame(B, P)
+    for key, am in hold.items():
+        g = am['grip'] + (off[key] if off and key in off else V())
+        w = {'grip': tuple(p + D @ g), 'fwd': tuple(D @ am['fwd']), 'up': tuple(D @ am['up']), 'elbow_local': False}
+        if 'elbow' in am:
+            w['elbow'] = tuple(D @ am['elbow'])
+        P[key] = w if k >= 1 or key not in P else plerp(P[key], w, k)
+        P.pop('shoulder.' + key[-1], None)
+    return P
+
+
+def held_loop(B, RT, clip, hold, keep=0.0, align=True, fists=None, extra=None, calm=1.0):
+    """素材の足どり（立つ・歩く・走る）に、武器の構えの手を乗せる。keep：素材の腕の振りを何割残すか。
+    calm：胴のひねり（左右へ振れる分）を何倍にするか。重い物を担ぐ人は、胴をひねらずに走る"""
+    fr = asset_loop(RT, clip, tilt=TILT, align=align)
+    if calm != 1.0:
+        for key, k in (('hips', calm ** .5), ('spine', calm), ('chest', calm)):
+            get = (lambda P: P['hips']['r']) if key == 'hips' else (lambda P, key=key: P[key])
+            mz = sum(get(P)[2] for _, P in fr) / len(fr)
+            for _, P in fr:
+                x, y, z = get(P)
+                r = (x, y * k, mz + (z - mz) * k)
+                if key == 'hips':
+                    P['hips']['r'] = r
+                else:
+                    P[key] = r
+    off = None
+    if keep:
+        loc = []
+        for _, P in fr:
+            p, D = hold_frame(B, P)
+            loc.append({k: D.inverted() @ (V(P[k]['grip']) - p) for k in hold})
+        mean = {k: sum((l[k] for l in loc), V()) / len(loc) for k in hold}
+    out = []
+    for i, (t, P) in enumerate(fr):
+        o = {k: (loc[i][k] - mean[k]) * keep for k in hold} if keep else None
+        P = put_hold(B, P, hold, off=o)
+        P.update(fists or {})
+        if extra:
+            P = extra(P, i / max(1, len(fr) - 1))
+        out.append((t, P))
+    return out
+
+
+def unit(v):
+    return tuple(V(v).normalized())
+
+
+def ortho(up, fwd):
+    f = V(fwd).normalized()
+    u = V(up)
+    return tuple((u - f * u.dot(f)).normalized())
 
 
 def clips(B):
@@ -660,6 +753,90 @@ def clips(B):
     C['thrust'] = ('raw', asset_attack(B, PC, pose=chain(free_left, lunge), reach=('R',)), 0)
     C['crit'] = ('raw', asset_attack(B, PC, pose=chain(lunge, deep), reach=('R',)), 0)
 
+
+    # ================================================================ 武器の種類ごとの構え
+    # 大剣：両手で柄を握り、刃を右肩に担ぐ。右手は鍔元、左手は柄頭。歩くときも走るときも担いだまま、
+    # 振るときは肩から刃を下ろして振り、振り終えたら肩へ担ぎ直す。
+    # 槍：右手一本で腰の前を握り、穂先を前下がりに向けて軽く構える。左手は空けて釣り合いをとる。
+    # 体の動き（立つ・歩く・走る・技の踏み込み）は素材（UAL 1・2、CC0）のまま、手と武器の向きだけを構えに合わせる
+    ref = RT.pose('Idle_Loop', 0)
+    gf = unit((-.22, .72, .62))                       # 握りから右肩の上を通って、斜め後ろ上へ
+    GC = to_chest(B, ref, {
+        'arm.R': {'grip': (-.12, -.27, 1.29), 'fwd': gf, 'up': ortho((1, 0, -.2), gf), 'elbow': (-.55, .1, -.85)},
+        'arm.L': {'grip': tuple(V((-.12, -.27, 1.29)) - V(gf) * .15), 'fwd': gf, 'up': ortho((-1, 0, .2), gf), 'elbow': (.5, -.1, -.85)}})
+    GF = {'fist.R': 1, 'fist.L': .95}
+    sf = unit((.17, -.95, -.19))                     # 穂先：前へ、少し下へ、少し内へ
+    SR = to_chest(B, ref, {'arm.R': {'grip': (-.27, -.17, .99), 'fwd': sf, 'up': ortho((1, 0, .3), sf), 'elbow': (-.35, .8, -.4)}})
+
+    def g_st(P=None):
+        P = P or stance(B)
+        return put_hold(B, P, GC) | GF
+
+    def s_st(P=None):
+        P = P or stance(B)
+        return put_hold(B, P, SR) | {'fist.R': 1}
+    B.g_st, B.s_st = g_st, s_st
+
+    def heavy_gait(P, u):
+        # 担いだ重さ：胸をわずかに前へ（重心を前に置き、肩の荷を支える）
+        cx, cy, cz = P['chest']
+        P['chest'] = (cx + 3, cy, cz)
+        return P
+    C['idle_great'] = ('raw', held_loop(B, RT, 'Idle_Loop', GC, align=False, fists=GF), 0)
+    C['walk_great'] = ('raw', held_loop(B, RT, 'Walk_Loop', GC, fists=GF, extra=heavy_gait, calm=.45), 0)
+    C['run_great'] = ('raw', held_loop(B, RT, 'Jog_Fwd_Loop', GC, fists=GF, extra=heavy_gait, calm=.2), 0)
+    C['idle_spear'] = ('raw', held_loop(B, RT, 'Idle_Loop', SR, align=False, fists={'fist.R': 1}), 0)
+    C['walk_spear'] = ('raw', held_loop(B, RT, 'Walk_Loop', SR, keep=.3, fists={'fist.R': 1}, calm=.7), 0)
+    C['run_spear'] = ('raw', held_loop(B, RT, 'Jog_Fwd_Loop', SR, keep=.3, fists={'fist.R': 1}, calm=.35), 0)
+
+    # ---- 大剣の技：肩から下ろして振る ----
+    th2 = lambda P, t: two_hand(P, .15)
+    gst = lambda u: g_st()
+    # 薙ぎ：素材 B（左肩の上から右へ）を鏡に映す。右肩に担いだ刃を、そのまま右から左へ振り抜く
+    C['gslash'] = ('raw', asset_attack(B, 'SwB', win=WB, head=.24, tail=.78, RT=RT2, st=gst,
+                                       pose=chain(lambda P, t: backhand(P), th2, upright), glen=2.0), 0)
+    # 叩きつけ：木こりの素材（両手の斧を右肩の上へ振りかぶり、打ち下ろす）。担いだ構えから、そのまま振りかぶれる
+    # 叩きつけ：木こりの素材。両手の斧を右肩の上に振りかぶった形から始まり、斜め前の下へ打ち込む。
+    # 担いだ構えから、そのまま振りかぶれる。刃は腕の延長（肩から手へ）に向け、袈裟に叩き斬る
+    C['gover'] = ('raw', asset_attack(B, 'TreeChopping_Loop', win=(0, 2, 5.5, 13), reach=('R',), head=.26, tail=.72, RT=RT2, st=gst,
+                                      pose=chain(th2, upright), glen=2.0), 0)
+    C['spin'] = ('raw', asset_attack(B, 'Sword_Regular_C', win=WC, head=.18, RT=RT2, st=gst, pose=th, tail=.75, glen=2.0), 0)
+
+    # ---- 槍の技：腰の構えから ----
+    sst = lambda u: s_st()
+    def aim(P, t):
+        # 槍は突く間ずっと穂先を敵へ向けたまま、手だけが前後に走る（腕の向きに合わせると、引いたとき穂先が上を向く）
+        p, D = hold_frame(B, P, 0)
+        f = (D @ V((.05, -1, -.03))).normalized()
+        R = P['arm.R']
+        R['fwd'], R['up'] = tuple(f), ortho(D @ V((1, 0, .3)), f)
+        return P
+    C['sp_t1'] = ('raw', asset_attack(B, PC, pose=chain(free_left, lunge, aim), head=.18, tail=.78, st=sst, glen=2.0), 0)
+    ot = RT2.strike('OverhandThrow')
+    print('投げの振り', ot, RT2.n('OverhandThrow'))
+    C['sp_t2'] = ('raw', asset_attack(B, 'OverhandThrow', win=ot, reach=('R',), head=.15, tail=.78, RT=RT2, st=sst,
+                                      pose=chain(free_left, upright), glen=2.0), 0)
+    C['sp_h'] = ('raw', asset_attack(B, 'SwB', win=WB, head=.2, tail=.78, RT=RT2, st=sst, pose=upright, glen=2.0), 0)
+    # 溜め突き：盾の突進（低く踏み込んで駆ける）の体に、両手で槍を腰だめにして突き出す手を乗せる
+    # 素材は低くかがんだ構えから前へ飛び出し（0〜4 コマ）、少し留まって、立ち上がる（13〜19 コマ）
+    d0, ds, de, dn = 0.0, 1.0, 4.0, 20.0
+    pf = unit((.04, -1, .04))
+    DRAW = to_chest(B, ref, {'arm.R': {'grip': (-.3, .1, 1.02), 'fwd': unit((.08, -1, .1)), 'up': ortho((1, 0, .2), (.08, -1, .1)), 'elbow': (-.3, .9, -.2)}})
+    PUSH = to_chest(B, ref, {'arm.R': {'grip': (-.14, -.62, 1.14), 'fwd': pf, 'up': ortho((1, 0, .2), pf), 'elbow': (-.5, .3, -.8)}})
+
+    def charge(P, t):
+        a = smooth01(t / max(ds, 1e-3))
+        b = smooth01((t - ds) / max(de - ds, 1e-3))
+        H = {'arm.R': {n: (DRAW['arm.R'][n].lerp(PUSH['arm.R'][n], b) if b > 0 else SR['arm.R'][n].lerp(DRAW['arm.R'][n], a))
+                       for n in ('grip', 'fwd', 'up', 'elbow')}}
+        for n in ('fwd', 'up', 'elbow'):
+            H['arm.R'][n] = H['arm.R'][n].normalized()
+        P = put_hold(B, P, H)
+        P = two_hand(P, .38)
+        P['fist.R'] = 1
+        return upright(P, t)
+    C['sp_heavy'] = ('raw', asset_attack(B, 'Shield_Dash', win=(d0, ds, de, dn), head=.1, tail=.8, RT=RT2, st=sst, pose=chain(light(.5), charge), glen=2.0), 0)
+
     # 瓶を飲む：素材 2 の「飲む」動き（左手で口へ運ぶ）。右手は剣を下げたまま
     st = stance(B)
     heal = []
@@ -690,7 +867,10 @@ def build(arm, S):
     """全部の動きを Action にする"""
     B = Body(S)
     acts = {}
+    only = os.environ.get('CLIPS')          # 試すときだけ：書き出す動きを絞る（カンマ区切り）
     for name, (kind, keys, frames) in clips(B).items():
+        if only and name not in only.split(','):
+            continue
         if kind == 'raw':
             fr = [(f / 30, P) for f, (_, P) in enumerate(keys)]
         else:
