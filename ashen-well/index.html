@@ -432,23 +432,23 @@ const WEAPONS={
  // 武器の重み：wind 構え／act 振る／dur 一振りの長さ（秒）。chain：次の一振りへ移れるのは dur のこの割合から。cancel：攻撃を転がりで切れるのは dur のこの割合から
  // 連打で押し切れないよう、一振りの終わりまでは身動きが取れない。重い武器ほど、振り始めたら最後まで振り切るしかない
  sword:{name:'灯持ちの長剣',short:'長剣',desc:'灯持ちに代々受け継がれてきた剣。癖がなく、どんな相手にも応じられる。鉄の重みを、振るたびに腕が覚えている。',spd:5.6,roll:{spd:9,st:20},rest:.6,chain:.68,cancel:.6,
-  combo:[{style:'h',dir:-1,wind:.34,act:.17,dur:1.05,dmg:36,range:2.8,arc:2.3,poise:13,st:18,lunge:2.4,sfx:'swing'},
-         {style:'h',dir:1,wind:.32,act:.17,dur:1.05,dmg:36,range:2.8,arc:2.3,poise:13,st:18,lunge:2.6,sfx:'swing'},
-         {style:'o',wind:.48,act:.18,dur:1.4,dmg:56,range:2.9,arc:1.6,poise:24,st:22,lunge:2.6,sfx:'swing'}],
-  heavy:{style:'o',wind:.85,act:.2,dur:1.75,dmg:100,range:3.2,arc:2.8,poise:46,st:36,lunge:4,sfx:'heavy',heavy:true}},
+  combo:[{style:'h',dir:-1,wind:.28,act:.16,dur:.9,dmg:33,range:2.8,arc:2.3,poise:13,st:18,lunge:2.4,sfx:'swing'},
+         {style:'h',dir:1,wind:.25,act:.16,dur:.9,dmg:33,range:2.8,arc:2.3,poise:13,st:18,lunge:2.6,sfx:'swing'},
+         {style:'o',wind:.39,act:.17,dur:1.15,dmg:50,range:2.9,arc:1.6,poise:23,st:21,lunge:2.6,sfx:'swing'}],
+  heavy:{style:'o',wind:.71,act:.2,dur:1.5,dmg:90,range:3.2,arc:2.8,poise:44,st:35,lunge:4,sfx:'heavy',heavy:true}},
  daggers:{hands:2,name:'番いの短剣',short:'双短剣',desc:'墓所に葬られた双子の刺客のもの。軽く、速い。一太刀は浅く、刻み続けるには息が要る。深く踏み込む一閃は、相手の懐をすり抜ける。',spd:6.3,roll:{spd:10.5,st:15},rest:.6,chain:.62,cancel:.45,
-  combo:[1,-1,-1,1].map((d,i)=>({style:'h',dir:d,hand:i%2?'L':'R',clip:['dg1','dgL1','dg2','dgL2'][i],wind:.15,act:.1,dur:.56,dmg:16,range:2.1,arc:2,poise:5,st:11,lunge:3,sfx:'quick'}))
-   .concat([{style:'x',wind:.25,act:.13,dur:.82,dmg:30,range:2.3,arc:2.4,poise:11,st:15,lunge:4,sfx:'swing'}]),
-  heavy:{style:'dash',wind:.24,act:.24,dur:.98,dmg:42,range:1.8,arc:TAU,poise:15,st:25,dash:15,sfx:'quick',heavy:true}},
+  combo:[1,-1,-1,1].map((d,i)=>({style:'h',dir:d,hand:i%2?'L':'R',clip:['dg1','dgL1','dg2','dgL2'][i],wind:.12,act:.1,dur:.48,dmg:15,range:2.1,arc:2,poise:5,st:11,lunge:3,sfx:'quick'}))
+   .concat([{style:'x',wind:.21,act:.14,dur:.71,dmg:27,range:2.3,arc:2.4,poise:11,st:15,lunge:4,sfx:'swing'}]),
+  heavy:{style:'dash',wind:.18,act:.25,dur:.86,dmg:38,range:1.8,arc:TAU,poise:15,st:25,dash:15,sfx:'quick',heavy:true}},
  spear:{name:'聖堂騎士の槍',short:'槍',desc:'沈んだ聖堂の騎士が携えた長槍。遠い間合いから突く。駆けながらの一突きは、重い鎧をも貫く。',spd:5.6,roll:{spd:9,st:20},rest:.15,chain:.68,cancel:.6,
-  combo:[{style:'t',wind:.3,act:.12,dur:.9,dmg:32,range:4.3,arc:.8,poise:11,st:17,lunge:2.2,sfx:'thrust'},
-         {style:'t',wind:.28,act:.12,dur:.9,dmg:32,range:4.3,arc:.8,poise:11,st:17,lunge:2.2,sfx:'thrust'},
-         {style:'h',dir:1,wind:.42,act:.17,dur:1.2,dmg:42,range:4,arc:2.5,poise:17,st:21,lunge:1.5,sfx:'swing'}],
-  heavy:{style:'t',wind:.8,act:.15,dur:1.6,dmg:100,range:4.6,arc:.85,poise:46,st:34,charge:8.5,sfx:'heavy',heavy:true}},
+  combo:[{style:'t',wind:.25,act:.12,dur:.78,dmg:29,range:4.3,arc:.8,poise:11,st:17,lunge:2.2,sfx:'thrust'},
+         {style:'t',wind:.23,act:.12,dur:.78,dmg:29,range:4.3,arc:.8,poise:11,st:17,lunge:2.2,sfx:'thrust'},
+         {style:'h',dir:1,wind:.35,act:.17,dur:1.04,dmg:38,range:4,arc:2.5,poise:17,st:21,lunge:1.5,sfx:'swing'}],
+  heavy:{style:'t',wind:.69,act:.15,dur:1.44,dmg:91,range:4.6,arc:.85,poise:44,st:33,charge:8.5,sfx:'heavy',heavy:true}},
  great:{hands:2,name:'書庫番の大剣',short:'大剣',desc:'骨を断つために鍛えられた鉄塊。遅く重いが、振るう間は多少の傷では怯まない。振り始めたら、もう止まらない。',spd:4.9,roll:{spd:8,st:25},armor:true,rest:.5,chain:.75,cancel:.72,
-  combo:[{style:'h',dir:1,clip:'gslash',wind:.72,act:.24,dur:1.75,dmg:88,range:3.7,arc:3.4,poise:36,st:29,lunge:1.5,sfx:'heavy'},
-         {style:'o',clip:'gover',wind:.8,act:.22,dur:1.95,dmg:106,range:3.6,arc:1.7,poise:46,st:33,lunge:2.2,sfx:'heavy',quake:true}],
-  heavy:{style:'spin',wind:.65,act:.6,dur:2.2,dmg:126,range:3.9,arc:TAU,poise:52,st:41,lunge:2,sfx:'heavy',heavy:true}},
+  combo:[{style:'h',dir:1,clip:'gslash',wind:.63,act:.23,dur:1.55,dmg:79,range:3.7,arc:3.4,poise:35,st:29,lunge:1.5,sfx:'heavy'},
+         {style:'o',clip:'gover',wind:.69,act:.21,dur:1.73,dmg:95,range:3.6,arc:1.7,poise:45,st:33,lunge:2.2,sfx:'heavy',quake:true}],
+  heavy:{style:'spin',wind:.58,act:.58,dur:1.96,dmg:113,range:3.9,arc:TAU,poise:51,st:41,lunge:2,sfx:'heavy',heavy:true}},
 };
 const WEAPON_AT={0:'daggers',2:'spear',4:'great'};
 const LORE=[
