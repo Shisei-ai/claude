@@ -6,10 +6,11 @@
 - 頭は狙いの方を向き続ける（視線が揺れない）
 - 止まっていても、呼吸と体重の移し替えで、かすかに動き続ける
 キーの合間は Catmull-Rom（なめらかに速さがつながる曲線）でつなぐ"""
-import math
+import math, os
 from mathutils import Vector, Quaternion
 import pose as PZ
 import ual
+import numpy as np
 
 V = Vector
 
@@ -299,17 +300,19 @@ def smooth01(x):
     return x * x * (3 - 2 * x)
 
 
-def asset_attack(B, clip, frames=60, pose=None, win=None, head=.06, tail=.82, reach=()):
+def asset_attack(B, clip, frames=60, pose=None, win=None, head=.06, tail=.82, reach=(), RT=None):
     """素材の技を、ゲームの技の時間の決まり（0〜0.3 溜め／0.3〜0.45 振る／0.45〜1 戻る）に合わせて伸び縮みさせる。
     pose(P, t)：一コマずつ手を加える（左右を入れ替える・両手で持つ など）。
+    win：(振り始め, 振り終わり, 終わり) か (始まり, 振り始め, 振り終わり, 終わり) のコマ。長い連続技の一部だけを使うときは始まりを渡す。
     始まりと終わりは立ち姿へ溶かす（技どうし・立つ動きとの継ぎ目が跳ねないように）"""
-    RT = B.RT
-    ts, te, tn = win or RT.strike(clip)
+    RT = RT or B.RT
+    w = win or RT.strike(clip)
+    t0, ts, te, tn = w if len(w) == 4 else (0.0,) + tuple(w)
     out = []
     for f in range(frames + 1):
         u = f / frames
         if u < .3:
-            t = ts * u / .3
+            t = t0 + (ts - t0) * u / .3
         elif u < .45:
             t = ts + (te - ts) * (u - .3) / .15
         else:
@@ -318,7 +321,7 @@ def asset_attack(B, clip, frames=60, pose=None, win=None, head=.06, tail=.82, re
         if pose:
             P = pose(P, t)
         floor_guard(P, 'R')
-        if P.get('fist.L', 0) >= .95 and 'arm.L' in P and clip == 'Sword_Attack':
+        if P.get('fist.L', 0) >= .95 and 'arm.L' in P:
             floor_guard(P, 'L', .6)
         st = stance(B)
         if u < head:
@@ -587,6 +590,87 @@ def clips(B):
         P['fist.L'] = 1
         dash.append((f / 30, P))
     C['dash'] = ('raw', dash, 0)
+    # ---- 剣の技を、剣を持った人が演じた素材（Universal Animation Library 2、CC0）で作り直す ----
+    # 前の技（素手の「剣を振る」素材を腕だけで直したもの）は、振り抜く瞬間に背が丸まり、腕が外套に埋もれて片腕が消えて見えた。
+    # 新しい素材は、踏み込み・腰のひねり・腕を伸ばしきるところまで、剣の重さを前提に演じられている
+    U2 = ual.Source(os.path.join(ual.HERE, 'data', 'ual2.npz'))
+    cat = lambda *ks: np.concatenate([U2.clips[ks[0]]] + [U2.clips[k][1:] for k in ks[1:]])
+    U2.clips['SwB'] = cat('Sword_Regular_B', 'Sword_Regular_B_Rec')     # 振ったあと、構えへ戻るところまで
+    RT2 = B.RT2 = ual.Retarget(B.S, U2)
+
+    def light(k):
+        # 軽い武器：腰を落とす深さを k 倍に（短剣は深く沈まず、浅く速く刻む）
+        def f(P, t):
+            h = P['hips']
+            x, y, z = h['p']
+            h['p'] = (x * k, y * k, z * k)
+            return P
+        return f
+
+    def chain(*fs):
+        def f(P, t):
+            for g in fs:
+                P = g(P, t)
+            return P
+        return f
+    th = lambda P, t: two_hand(P, .12)
+
+    def upright(P, t):
+        # 素材の人は低く振るとき床を見下ろす。深い頭巾の主人公では、それが背を丸めてうずくまったように見えるので、
+        # 頭は前（敵）を見続け、胸の前屈みも 3 割浅くする
+        x, y, z = P['head_abs']
+        P['head_abs'] = (min(max(x, -20), 12), y, z)
+        cx, cy, cz = P['chest']
+        P['chest'] = (cx * .7 if cx > 0 else cx, cy, cz)
+        return P
+    th = chain(upright, th)
+    # 窓（コマ）：素材の手の速さから読んだ「振り始め・振り終わり」。A は低く沈んでから右下→左上へ斬り上げ、
+    # B は左肩の上から右へ、踏み込みながら薙ぐ。C は体ごと一回転する大振り。重い連続技の 60〜80 コマは、跳ねて叩きつける振り下ろし
+    WA, WB, WC, WO = (5, 9, 13), (5, 9.5, 46), (2, 22, 60), (62, 76, 80, 110)
+    C['slash1'] = ('raw', asset_attack(B, 'SwB', win=WB, head=.2, RT=RT2, pose=upright), 0)        # dir 1：左上から右へ薙ぐ
+    C['slash2'] = ('raw', asset_attack(B, 'Sword_Regular_A', win=WA, RT=RT2, tail=.7, pose=upright), 0)   # dir -1：右下から左上へ斬り上げる
+    C['overhead'] = ('raw', asset_attack(B, 'Sword_Heavy_Combo', win=WO, head=.15, RT=RT2, pose=upright), 0)   # 頭上から叩きつける
+    C['gslash'] = ('raw', asset_attack(B, 'SwB', win=WB, head=.2, RT=RT2, pose=th), 0)           # 大剣：両手で薙ぐ
+    C['gover'] = ('raw', asset_attack(B, 'Sword_Heavy_Combo', win=WO, head=.15, RT=RT2, pose=th), 0)
+    C['spin'] = ('raw', asset_attack(B, 'Sword_Regular_C', win=WC, RT=RT2, pose=th, tail=.75), 0)  # 体の回転も素材のまま（ゲームは回さない）
+    # 双短剣：同じ素材を浅く。左手は鏡に映す
+    C['dg1'] = ('raw', asset_attack(B, 'SwB', win=WB, head=.2, RT=RT2, pose=chain(upright, light(.45))), 0)
+    C['dg2'] = ('raw', asset_attack(B, 'Sword_Regular_A', win=WA, RT=RT2, pose=light(.45), tail=.7), 0)
+    C['dgL1'] = ('raw', [(t, mirror(P)) for t, P in C['dg1'][1]], 0)
+    C['dgL2'] = ('raw', [(t, mirror(P)) for t, P in C['dg2'][1]], 0)
+    C['slashL1'], C['slashL2'] = C['dgL1'], C['dgL2']
+    C['cross'] = ('raw', asset_attack(B, 'SwB', win=WB, head=.2, RT=RT2, pose=chain(upright, light(.6), xcut)), 0)
+    C['dash'] = ('raw', asset_attack(B, 'Sword_Dash', win=(8, 11, 47), RT=RT2, pose=chain(upright, xcut)), 0)   # 駆け抜けて両手で斬る
+
+    # 突き：拳の素材のままでは、立ったまま腕だけ伸ばす軽い動きで、後ろから見ると腕が体に隠れる。
+    # 腰を落として前へ踏み込み、胸を前へ倒し、突く手を体の右へ少し出す（槍の重さを体で運ぶ）
+    ps, pe, pn = RT.strike(PC)
+
+    def lunge(P, t):
+        k = smooth01(t / pe) * (1 - smooth01((t - pe) / max(1.0, pn - pe) * 1.4))
+        hp = P['hips']
+        x, y, z = hp['p']
+        hp['p'] = (x, y - .16 * k, z - .1 * k)
+        cx, cy, cz = P['chest']
+        P['chest'] = (cx + 10 * k, cy, cz)
+        R = P['arm.R']
+        g = Vector(R['grip'])
+        R['grip'] = tuple(g + Vector((-.1 * k, -.08 * k, 0)))
+        return P
+    C['thrust'] = ('raw', asset_attack(B, PC, pose=chain(free_left, lunge), reach=('R',)), 0)
+    C['crit'] = ('raw', asset_attack(B, PC, pose=chain(lunge, deep), reach=('R',)), 0)
+
+    # 瓶を飲む：素材 2 の「飲む」動き（左手で口へ運ぶ）。右手は剣を下げたまま
+    st = stance(B)
+    heal = []
+    for t, P in asset_once(RT2, 'Consume', hold=('L',)):
+        M = P
+        M['arm.R'] = dict(st['arm.R'])
+        M['fist.R'] = 1
+        M.pop('shoulder.R', None)
+        heal.append((t, M))
+    C['heal'] = ('raw', heal, 0)
+
     # ---- 転がる：素材の飛び込み前転（体の回転も動きに入っているので、ゲームは体を回さない）----
     rl = asset_once(RT, 'Roll', tilt=0, b=ROLL_END)
     st = stance(B)

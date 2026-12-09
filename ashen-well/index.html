@@ -432,23 +432,23 @@ const WEAPONS={
  // 武器の重み：wind 構え／act 振る／dur 一振りの長さ（秒）。chain：次の一振りへ移れるのは dur のこの割合から。cancel：攻撃を転がりで切れるのは dur のこの割合から
  // 連打で押し切れないよう、一振りの終わりまでは身動きが取れない。重い武器ほど、振り始めたら最後まで振り切るしかない
  sword:{name:'灯持ちの長剣',short:'長剣',desc:'灯持ちに代々受け継がれてきた剣。癖がなく、どんな相手にも応じられる。鉄の重みを、振るたびに腕が覚えている。',spd:5.6,roll:{spd:9,st:20},rest:.6,chain:.68,cancel:.6,
-  combo:[{style:'h',dir:1,wind:.24,act:.14,dur:.78,dmg:30,range:2.8,arc:2.3,poise:12,st:17,lunge:2.4,sfx:'swing'},
-         {style:'h',dir:-1,wind:.22,act:.14,dur:.78,dmg:30,range:2.8,arc:2.3,poise:12,st:17,lunge:2.4,sfx:'swing'},
-         {style:'o',wind:.34,act:.15,dur:1,dmg:44,range:2.9,arc:1.6,poise:22,st:20,lunge:2.6,sfx:'swing'}],
-  heavy:{style:'o',wind:.62,act:.17,dur:1.3,dmg:80,range:3.2,arc:2.8,poise:42,st:34,lunge:4,sfx:'heavy',heavy:true}},
+  combo:[{style:'h',dir:-1,wind:.34,act:.17,dur:1.05,dmg:36,range:2.8,arc:2.3,poise:13,st:18,lunge:2.4,sfx:'swing'},
+         {style:'h',dir:1,wind:.32,act:.17,dur:1.05,dmg:36,range:2.8,arc:2.3,poise:13,st:18,lunge:2.6,sfx:'swing'},
+         {style:'o',wind:.48,act:.18,dur:1.4,dmg:56,range:2.9,arc:1.6,poise:24,st:22,lunge:2.6,sfx:'swing'}],
+  heavy:{style:'o',wind:.85,act:.2,dur:1.75,dmg:100,range:3.2,arc:2.8,poise:46,st:36,lunge:4,sfx:'heavy',heavy:true}},
  daggers:{hands:2,name:'番いの短剣',short:'双短剣',desc:'墓所に葬られた双子の刺客のもの。軽く、速い。一太刀は浅く、刻み続けるには息が要る。深く踏み込む一閃は、相手の懐をすり抜ける。',spd:6.3,roll:{spd:10.5,st:15},rest:.6,chain:.62,cancel:.45,
-  combo:[1,-1,1,-1].map((d,i)=>({style:'h',dir:d,hand:i%2?'L':'R',wind:.1,act:.09,dur:.42,dmg:13,range:2.1,arc:2,poise:4,st:10,lunge:3,sfx:'quick'}))
-   .concat([{style:'x',wind:.18,act:.12,dur:.62,dmg:24,range:2.3,arc:2.4,poise:10,st:14,lunge:4,sfx:'swing'}]),
-  heavy:{style:'dash',wind:.16,act:.22,dur:.75,dmg:34,range:1.8,arc:TAU,poise:14,st:24,dash:15,sfx:'quick',heavy:true}},
+  combo:[1,-1,-1,1].map((d,i)=>({style:'h',dir:d,hand:i%2?'L':'R',clip:['dg1','dgL1','dg2','dgL2'][i],wind:.15,act:.1,dur:.56,dmg:16,range:2.1,arc:2,poise:5,st:11,lunge:3,sfx:'quick'}))
+   .concat([{style:'x',wind:.25,act:.13,dur:.82,dmg:30,range:2.3,arc:2.4,poise:11,st:15,lunge:4,sfx:'swing'}]),
+  heavy:{style:'dash',wind:.24,act:.24,dur:.98,dmg:42,range:1.8,arc:TAU,poise:15,st:25,dash:15,sfx:'quick',heavy:true}},
  spear:{name:'聖堂騎士の槍',short:'槍',desc:'沈んだ聖堂の騎士が携えた長槍。遠い間合いから突く。駆けながらの一突きは、重い鎧をも貫く。',spd:5.6,roll:{spd:9,st:20},rest:.15,chain:.68,cancel:.6,
-  combo:[{style:'t',wind:.22,act:.1,dur:.68,dmg:26,range:4.3,arc:.8,poise:10,st:16,lunge:2.2,sfx:'thrust'},
-         {style:'t',wind:.2,act:.1,dur:.68,dmg:26,range:4.3,arc:.8,poise:10,st:16,lunge:2.2,sfx:'thrust'},
-         {style:'h',dir:1,wind:.3,act:.15,dur:.9,dmg:34,range:4,arc:2.5,poise:16,st:20,lunge:1.5,sfx:'swing'}],
-  heavy:{style:'t',wind:.6,act:.13,dur:1.25,dmg:82,range:4.6,arc:.85,poise:42,st:32,charge:8.5,sfx:'heavy',heavy:true}},
+  combo:[{style:'t',wind:.3,act:.12,dur:.9,dmg:32,range:4.3,arc:.8,poise:11,st:17,lunge:2.2,sfx:'thrust'},
+         {style:'t',wind:.28,act:.12,dur:.9,dmg:32,range:4.3,arc:.8,poise:11,st:17,lunge:2.2,sfx:'thrust'},
+         {style:'h',dir:1,wind:.42,act:.17,dur:1.2,dmg:42,range:4,arc:2.5,poise:17,st:21,lunge:1.5,sfx:'swing'}],
+  heavy:{style:'t',wind:.8,act:.15,dur:1.6,dmg:100,range:4.6,arc:.85,poise:46,st:34,charge:8.5,sfx:'heavy',heavy:true}},
  great:{hands:2,name:'書庫番の大剣',short:'大剣',desc:'骨を断つために鍛えられた鉄塊。遅く重いが、振るう間は多少の傷では怯まない。振り始めたら、もう止まらない。',spd:4.9,roll:{spd:8,st:25},armor:true,rest:.5,chain:.75,cancel:.72,
-  combo:[{style:'h',dir:1,wind:.55,act:.2,dur:1.35,dmg:70,range:3.7,arc:3.4,poise:34,st:28,lunge:1.5,sfx:'heavy'},
-         {style:'o',wind:.6,act:.18,dur:1.5,dmg:84,range:3.6,arc:1.7,poise:44,st:32,lunge:2.2,sfx:'heavy',quake:true}],
-  heavy:{style:'spin',wind:.5,act:.5,dur:1.7,dmg:100,range:3.9,arc:TAU,poise:50,st:40,lunge:2,sfx:'heavy',heavy:true}},
+  combo:[{style:'h',dir:1,clip:'gslash',wind:.72,act:.24,dur:1.75,dmg:88,range:3.7,arc:3.4,poise:36,st:29,lunge:1.5,sfx:'heavy'},
+         {style:'o',clip:'gover',wind:.8,act:.22,dur:1.95,dmg:106,range:3.6,arc:1.7,poise:46,st:33,lunge:2.2,sfx:'heavy',quake:true}],
+  heavy:{style:'spin',wind:.65,act:.6,dur:2.2,dmg:126,range:3.9,arc:TAU,poise:52,st:41,lunge:2,sfx:'heavy',heavy:true}},
 };
 const WEAPON_AT={0:'daggers',2:'spear',4:'great'};
 const LORE=[
@@ -1269,7 +1269,8 @@ function mkHeroRig(){const g=new T.Group(),b=new T.Group();b.position.y=.85;g.ad
  R.mantle=mantleInit(R,g);blob(g,.45);scene.add(g);const dm=()=>new T.Group();
  return{g,b,n,arm:dm(),arm2:dm(),legL:dm(),legR:dm(),w1,w2,lamp,cloak:{material:{userData:{u:{uV:{value:new T.Vector2()},uA:{value:0}}}}},core:M.core,rig:R,lp:[.05,-.27,.06,-.09]}}
 const ATKC={o:'overhead',t:'thrust',x:'cross',spin:'spin',dash:'dash'};
-function atkClip(m){if(m.style==='h'||m.style==='h2'){const d=(m.style==='h2'?-1:1)*(m.dir||1);return m.hand==='L'?(d>0?'slashL2':'slashL1'):(d>0?'slash1':'slash2')}return ATKC[m.style]||'slash1'}
+function atkClip(m){if(m.clip&&RIG.tpl&&RIG.tpl.clips[m.clip])return m.clip;  // 武器ごとの動き（無ければ型の動き）
+ if(m.style==='h'||m.style==='h2'){const d=(m.style==='h2'?-1:1)*(m.dir||1);return m.hand==='L'?(d>0?'slashL2':'slashL1'):(d>0?'slash1':'slash2')}return ATKC[m.style]||'slash1'}
 // 足どり：止まる・歩く・走るを、速さで混ぜる。足の運びは歩いた距離（walk）に合わせる
 // ph は一周（二歩）を 1 とした位相。歩きは一周 1.5m、走りは 3.6m（足が地面に着いているあいだ滑らない）
 // 骨入りの形は、素材の動きの寸法（loco：歩き・走りの一周の距離、立つ動きの一周の時間）を持っている
@@ -2727,11 +2728,11 @@ function update(rdt){
  if((P.act==='atk'||P.act==='heavy')&&P.mv){const m=P.mv,t=P.actT,a0=m.wind,a1=a0+m.act,st=t<a0?1:t<a1?2:3,kk=st===1?t/a0:st===2?(t-a0)/m.act:clamp((t-a1)/(P.dur-a1),0,1);
   if(m.style==='t'){H.arm.rotation.set(.04,0,0);H.arm.position.z=st===1?lerp(0,-.45,kk):st===2?lerp(-.45,.55,ease(kk)):lerp(.55,0,kk);if(m.charge&&st===1)lean=.3}
   else if(m.style==='spin'){H.arm.rotation.set(.35,1.5,0);spinY=st===1?-kk*.7:st===2?-.7+ease(kk)*(TAU*2+.7):0}
-  else if(m.style==='dash'){H.arm.rotation.set(.3,-1.3,0);H.arm2.rotation.set(.3,1.3,0);lean=st===2?.45:st===1?.2:0}
+  else if(m.style==='dash'){H.arm.rotation.set(.3,-1.3,0);H.arm2.rotation.set(.3,1.3,0);if(!H.rig)lean=st===2?.45:st===1?.2:0}
   else if(m.style==='x'){swingPose(H.arm,'h',st,kk,-1);swingPose(H.arm2,'h',st,kk,1)}
   else swingPose(m.hand==='L'?H.arm2:H.arm,m.style,st,kk,(m.dir||1))}
  if(P.act==='crit'){const t=P.actT;H.arm.rotation.set(.04,0,0);H.arm.position.z=t<.4?lerp(0,-.5,t/.4):t<.55?lerp(-.5,.6,(t-.4)/.15):lerp(.6,0,clamp((t-.55)/.5,0,1))}
- H.b.rotation.y=spinY;
+ H.b.rotation.y=H.rig?0:spinY;  // 骨入りの体は、回転斬りの回転も動きの中に入っている
  if(H.rig){const sp=!(LOCO().rollSpin===false);H.b.rotation.x=lean+(P.act==='roll'&&sp?k*Math.PI*2:0);H.b.position.y=P.act==='roll'&&sp?.55:.85}
  else{H.b.rotation.x=lean+(P.act==='roll'?k*Math.PI*2:P.act==='stag'?-.3:P.act==='death'?Math.min(1.5,P.actT*2):0);
  H.b.position.y=P.act==='roll'?.55:P.act==='death'?.85-Math.min(.6,P.actT):.85+(P.act?0:Math.abs(Math.sin(P.walk))*.04)}
