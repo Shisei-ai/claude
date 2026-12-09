@@ -436,21 +436,52 @@ const WEAPONS={
          {style:'h',dir:1,wind:.25,act:.16,dur:.9,dmg:33,range:2.8,arc:2.3,poise:13,st:18,lunge:2.6,sfx:'swing'},
          {style:'o',wind:.39,act:.17,dur:1.15,dmg:50,range:2.9,arc:1.6,poise:23,st:21,lunge:2.6,sfx:'swing'}],
   heavy:{style:'o',wind:.71,act:.2,dur:1.5,dmg:90,range:3.2,arc:2.8,poise:44,st:35,lunge:4,sfx:'heavy',heavy:true}},
- daggers:{hands:2,name:'番いの短剣',short:'双短剣',desc:'墓所に葬られた双子の刺客のもの。軽く、速い。一太刀は浅く、刻み続けるには息が要る。深く踏み込む一閃は、相手の懐をすり抜ける。',spd:6.3,roll:{spd:10.5,st:15},rest:.6,chain:.62,cancel:.45,
+ daggers:{hands:2,name:'墓荒らしの短刀',short:'短刀',desc:'墓所の副葬品を漁る者たちが使っていた、刃こぼれした二振りの短刀。軽く、速い。一太刀は浅く、刻み続けるには息が要る。深く踏み込む一閃は、相手の懐をすり抜ける。',spd:6.3,roll:{spd:10.5,st:15},rest:.6,chain:.62,cancel:.45,
   combo:[1,-1,-1,1].map((d,i)=>({style:'h',dir:d,hand:i%2?'L':'R',clip:['dg1','dgL1','dg2','dgL2'][i],wind:.12,act:.1,dur:.48,dmg:15,range:2.1,arc:2,poise:5,st:11,lunge:3,sfx:'quick'}))
    .concat([{style:'x',wind:.21,act:.14,dur:.71,dmg:27,range:2.3,arc:2.4,poise:11,st:15,lunge:4,sfx:'swing'}]),
   heavy:{style:'dash',wind:.18,act:.25,dur:.86,dmg:38,range:1.8,arc:TAU,poise:15,st:25,dash:15,sfx:'quick',heavy:true}},
- spear:{name:'聖堂騎士の槍',short:'槍',desc:'沈んだ聖堂の騎士が携えた長槍。遠い間合いから突く。駆けながらの一突きは、重い鎧をも貫く。',spd:5.6,roll:{spd:9,st:20},rest:.15,chain:.68,cancel:.6,
+ spear:{name:'墓守の槍',short:'槍',desc:'墓所の番人に持たされていた、粗末な木柄の槍。遠い間合いから突く。駆けながらの一突きは、重い鎧をも貫く。',spd:5.6,roll:{spd:9,st:20},rest:.15,chain:.68,cancel:.6,
   combo:[{style:'t',wind:.25,act:.12,dur:.78,dmg:29,range:4.3,arc:.8,poise:11,st:17,lunge:2.2,sfx:'thrust'},
          {style:'t',wind:.23,act:.12,dur:.78,dmg:29,range:4.3,arc:.8,poise:11,st:17,lunge:2.2,sfx:'thrust'},
          {style:'h',dir:1,wind:.35,act:.17,dur:1.04,dmg:38,range:4,arc:2.5,poise:17,st:21,lunge:1.5,sfx:'swing'}],
   heavy:{style:'t',wind:.69,act:.15,dur:1.44,dmg:91,range:4.6,arc:.85,poise:44,st:33,charge:8.5,sfx:'heavy',heavy:true}},
- great:{hands:2,name:'書庫番の大剣',short:'大剣',desc:'骨を断つために鍛えられた鉄塊。遅く重いが、振るう間は多少の傷では怯まない。振り始めたら、もう止まらない。',spd:4.9,roll:{spd:8,st:25},armor:true,rest:.5,chain:.75,cancel:.72,
+ great:{hands:2,name:'墓石砕き',short:'大剣',desc:'墓石を割り砕くために打たれた鉄の塊。刃と呼ぶには鈍い。遅く重いが、振るう間は多少の傷では怯まない。振り始めたら、もう止まらない。',spd:4.9,roll:{spd:8,st:25},armor:true,rest:.5,chain:.75,cancel:.72,
   combo:[{style:'h',dir:1,clip:'gslash',wind:.63,act:.23,dur:1.55,dmg:79,range:3.7,arc:3.4,poise:35,st:29,lunge:1.5,sfx:'heavy'},
          {style:'o',clip:'gover',wind:.69,act:.21,dur:1.73,dmg:95,range:3.6,arc:1.7,poise:45,st:33,lunge:2.2,sfx:'heavy',quake:true}],
   heavy:{style:'spin',wind:.58,act:.58,dur:1.96,dmg:113,range:3.9,arc:TAU,poise:51,st:41,lunge:2,sfx:'heavy',heavy:true}},
 };
-const WEAPON_AT={0:'daggers',2:'spear',4:'great'};
+// ---- 武器の格：同じ種類（長剣・短剣・槍・大剣）の中に、基本の一振りと、より強い一振りがある ----
+// 基本の武器は第一・第二層で拾える。強い武器は、宿敵や獣を倒すか、深い層を探って見つける。
+// 振り方（動き・速さ）は種類で決まり、格の違いは一撃の重さと、武器ごとの癖（間合い・崩す力・息の続き）に出る
+//   mul：ダメージの倍率　pm：崩す力（強靭を削る）の倍率　sm：持久の消費の倍率　rng：間合いを足す（m）　tint：刃の色　glow：刃のかすかな光
+function wvariant(kind,o){const W=JSON.parse(JSON.stringify(WEAPONS[kind])),mv=[...W.combo,W.heavy];
+ mv.forEach(m=>{m.dmg=Math.round(m.dmg*(o.mul||1));m.poise=Math.round(m.poise*(o.pm||1));m.st=Math.round(m.st*(o.sm||1));m.range=+(m.range+(o.rng||0)).toFixed(2)});
+ return Object.assign(W,{kind,tier:o.tier,name:o.name,short:o.short,desc:o.desc,tint:o.tint,glow:o.glow,trait:o.trait})}
+const WVAR={
+ sword_rite:['sword',{tier:2,mul:1.12,rng:.35,tint:0x9c968c,name:'灰被りの儀剣',short:'儀剣',trait:'間合いが少し長い',
+  desc:'灰被りの司祭が、祈りの儀に掲げていた細身の剣。刃に焼きついた灰が、振るたびに舞う。祈りのための剣は、人を斬るには少しだけ長い。'}],
+ sword_names:['sword',{tier:3,mul:1.25,pm:1.2,tint:0xd8c79a,glow:0x6a5524,name:'名を刻む剣',short:'名刻の剣',trait:'一撃が重く、構えを崩しやすい',
+  desc:'骨の書庫の奥に眠っていた剣。鍔元から切っ先まで、井戸を降りた灯持ちたちの名がびっしりと刻まれている。名の重みが、一振りを重くする。'}],
+ daggers_twin:['daggers',{tier:2,mul:1.12,sm:.85,tint:0xc8ccd2,name:'番いの短剣',short:'双短剣',trait:'息が続く（持久の消費が少ない）',
+  desc:'墓所に葬られた双子の刺客のもの。二振りの重さが寸分違わず揃っていて、振り続けても腕が疲れない。'}],
+ daggers_abyss:['daggers',{tier:3,mul:1.25,sm:.85,tint:0x3a2a2a,glow:0x5a0e08,name:'深淵の双牙',short:'双牙',trait:'一撃が重く、息が続く',
+  desc:'深淵の底に落ちていた、黒い火を宿す二本の牙。何の獣のものかは分からない。握ると、かすかに温かい。'}],
+ spear_knight:['spear',{tier:2,mul:1.12,pm:1.15,tint:0xb8c4c8,name:'聖堂騎士の槍',short:'騎士槍',trait:'構えを崩しやすい',
+  desc:'沈んだ聖堂の騎士が携えた長槍。主の灯が消えたあとも、騎士はこの槍で水底の祭壇を守り続けた。'}],
+ spear_black:['spear',{tier:3,mul:1.25,rng:.3,tint:0x2e2a2c,glow:0x6a1a10,name:'黒火の槍',short:'黒火槍',trait:'一撃が重く、間合いがさらに長い',
+  desc:'深淵で、最初の火の番をした者たちの槍。穂先の黒い炎は、突き刺したものの名を焼く。'}],
+ great_tusk:['great',{tier:2,mul:1.1,pm:1.35,tint:0xd6cdb6,name:'灰喰らいの牙',short:'牙',trait:'構えを大きく崩す',
+  desc:'灰喰らいの顎から抜いた牙を、そのまま鉄の柄に括りつけたもの。刃ではなく、重さで叩き伏せる。叩くほど、相手の構えが崩れる。'}],
+ great_archive:['great',{tier:3,mul:1.25,pm:1.1,tint:0xbcc09a,glow:0x2e3a12,name:'書庫番の大剣',short:'書庫番の大剣',trait:'一撃が重い',
+  desc:'骨を断つために鍛えられた鉄塊。書庫番はこれで骨を割り、名を刻む板を切り出していた。'}],
+};
+for(const k in WEAPONS)Object.assign(WEAPONS[k],{kind:k,tier:1});
+for(const id in WVAR)WEAPONS[id]=wvariant(...WVAR[id]);
+const wkind=id=>(WEAPONS[id]||WEAPONS.sword).kind;
+const KINDN={sword:'長剣',daggers:'双短剣',spear:'槍',great:'大剣'},WTIER=[,'並の品','上の品','逸品'];
+// どこで手に入るか。f：その層のどこかに落ちている　boss：その層の宿敵を倒すと落とす　beast：獣を倒すと落とす
+const WSRC=[{id:'daggers',f:0},{id:'spear',f:0},{id:'great',f:1},{id:'great_tusk',beast:'ash'},{id:'sword_rite',boss:1},
+ {id:'daggers_twin',f:2},{id:'spear_knight',boss:3},{id:'sword_names',f:4},{id:'great_archive',boss:5},{id:'daggers_abyss',f:6},{id:'spear_black',f:6}];
 const LORE=[
  {t:'擦り切れた祈祷書の頁',x:'火は天より来たらず、地の底より来たる。ゆえに我らは井戸を掘った。王はそれを「祈り」と呼び、民は「墓」と呼んだ。'},
  {t:'灯持ちの遺書',x:'三日目、灯が私の名を忘れはじめた。持ち主を忘れた灯は、ただの火だ。ただの火は、やがて喰らうものを探す。'},
@@ -743,7 +774,10 @@ function buildLevel(f){
  // 敵の配置
  if(X.hole&&R()<.75){const h=X.hole,r=h.r;L.spawns.push({type:S.foes[Math.floor(R()*S.foes.length)],x:h.horiz?cc(r.cx+1):cc(h.b),z:h.horiz?cc(h.b):cc(r.cy+1)})}
  for(const r of nonStart){if(r===L.pre||r.hole||L.hunt&&L.hunt.nest===r)continue;const n=clamp(Math.round(r.w*r.h/24+R()*.8+f*.15),1,4);for(let k=0;k<n;k++)L.spawns.push({type:S.foes[Math.floor(R()*S.foes.length)],x:(r.x+1+R()*(r.w-2))*C,z:(r.y+1+R()*(r.h-2))*C})}
- const wid=WEAPON_AT[f];if(wid&&!SV.weapons.includes(wid)){const r=pick();weaponPick(cc(r.cx),cc(r.cy)+3,wid,f)}
+ // 武器：その層に落ちているもの。宿敵が落としたものは、拾わずに去っても宿敵のいた場所に残っている
+ WSRC.forEach((w,i)=>{if(SV.weapons.includes(w.id))return;
+  if(w.f===f){const r=pick();weaponPick(cc(r.cx)+(i%2?2:-2),cc(r.cy)+3,w.id)}
+  else if(w.boss===f&&SV.bosses.includes(f)){const a=L.rooms.find(r=>r.arena);if(a)weaponPick(cc(a.cx),cc(a.cy)+2,w.id)}});
  // 霧の門
  for(const d of L.doors){const m=mesh(geo('fogp',()=>new T.PlaneGeometry(C,7)),gateMat(),cc(d.x)+d.dx*C/2,3.5,cc(d.y)+d.dy*C/2,grp);m.rotation.y=d.dx?Math.PI/2:0;L.fogs.push(m)}
  // 探索の仕掛け（大穴・格子・隠し部屋・情景・光の筋）
@@ -809,15 +843,15 @@ function lorePage(x,z,id,f){const g=new T.Group();g.position.set(x,0,z);L.grp.ad
  const p=mesh(geo('page',()=>new T.PlaneGeometry(.5,.36)),hdr(0xf2e7c8,1.6,{side:T.DoubleSide}),0,1.15,0,g);p.rotation.x=-1.1;
  const gl=mesh(GEO.glow,basic(0xf2e7c8,{transparent:true,opacity:.18,blending:T.AdditiveBlending,depthWrite:false}),0,.05,0,g);gl.rotation.x=-Math.PI/2;gl.scale.setScalar(.5);
  L.inter.push({type:'lore',x,z,id,idx:f,g,label:'拾う'});L.circles.push({x,z,r:.45})}
-function weaponPick(x,z,wid,f){const g=new T.Group();g.position.set(x,0,z);L.grp.add(g);
+function weaponPick(x,z,wid){const kd=wkind(wid);const g=new T.Group();g.position.set(x,0,z);L.grp.add(g);
  const pb=PB();for(let i=0;i<5;i++)pb.add('bone',Gc(.04,.05,.6,6),0xd8d0b8,Math.cos(i*1.3)*.45,.05,Math.sin(i*1.3)*.45,Math.PI/2,i*1.1,0);
  pb.add('bone',Gs(.17,10,8),0xd8d0b8,.4,.15,-.3,0,0,0,.9,1,1.1);pb.add('void',Gs(.04,6,4),0x050404,.35,.17,-.15);pb.add('void',Gs(.04,6,4),0x050404,.45,.17,-.16);
  addParts(g,pb.build(false),Object.assign(levelMats(),{void:VOIDM}));
  const w=new T.Group();g.add(w);
- {addParts(w,weaponGeos(wid),WMATS);const len={sword:1.3,daggers:.7,spear:2.4,great:2}[wid]||1.2;w.position.set(0,len*.55+(wid==='spear'?.3:0),0);w.rotation.set(Math.PI/2+.25,0,.15);
-  if(wid==='daggers'){const w2=w.clone();w2.position.x=.35;w2.rotation.z=-.3;g.add(w2)}}
+ {addParts(w,weaponGeos(kd),WMATS);tintWeapon(w,wid);const len={sword:1.3,daggers:.7,spear:2.4,great:2}[kd]||1.2;w.position.set(0,len*.55+(kd==='spear'?.3:0),0);w.rotation.set(Math.PI/2+.25,0,.15);
+  if(kd==='daggers'){const w2=w.clone();w2.position.x=.35;w2.rotation.z=-.3;g.add(w2)}}
  const gl=mesh(GEO.glow,basic(0xe6dfcf,{transparent:true,opacity:.16,blending:T.AdditiveBlending,depthWrite:false}),0,.05,0,g);gl.rotation.x=-Math.PI/2;gl.scale.setScalar(.6);
- L.inter.push({type:'weapon',x,z,id:'w'+f,wid,g,label:'拾う'});L.circles.push({x,z,r:.5})}
+ L.inter.push({type:'weapon',x,z,id:'w:'+wid,wid,g,label:'拾う'});L.circles.push({x,z,r:.5})}
 function chest(x,z,id,roll){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=Math.floor(roll*4)*Math.PI/2;L.grp.add(g);
  const M=levelMats();const pb=PB();pb.add('wood',Gb(1.1,.56,.7),0x4a3426,0,.28,0);[-.4,0,.4].forEach(a=>pb.add('metal',Gb(.07,.6,.74),0x5a554c,a,.3,0));pb.add('metal',Gb(1.14,.06,.74),0x5a554c,0,.04,0);
  addParts(g,pb.build(false),M);
@@ -1167,13 +1201,19 @@ function refreshLamp(){const L=hero&&hero.lamp;if(!L||!hero.core)return;while(L.
 const LAMPC=new T.Color(0xffc27a);
 function updLampColor(){const c=new T.Color(0xffc27a),l=new T.Color(0xffb066);SV.mix.forEach((id,i)=>{const f=FLAMES[id];if(!f)return;const k=1/(i+2);c.lerp(new T.Color(f.col),k);l.lerp(new T.Color(f.col),k)});LAMPC.copy(c);lantern.color.copy(l)}
 function toggleLamp(){if(state!=='play'||P.dead)return;P.lampDown=!P.lampDown;$('#bLamp').classList.toggle('dim',P.lampDown);if(ac&&!muted){tone('sine',P.lampDown?420:620,P.lampDown?300:820,.18,.05);noise(.12,P.lampDown?600:1400,400,.08,1)}}
-function equip(id){if(!WEAPONS[id])id='sword';SV.weapon=id;const H=hero;
+function equip(id){if(!WEAPONS[id])id='sword';SV.weapon=id;const H=hero,kd=wkind(id);
  [H.w1,H.w2].forEach(w=>{while(w.children.length)w.remove(w.children[0])});
  // 長剣と双短剣は、写真から起こした古い剣（gear.glb）があればそれを使う。槍と大剣は手続きの形
- const gk={sword:'sword',daggers:'dagger'}[id];
- if(gk&&GEAR[gk]){H.w1.add(GEAR[gk].clone());if(id==='daggers')H.w2.add(GEAR[gk].clone())}
- else{addParts(H.w1,weaponGeos(id),WMATS);if(id==='daggers')addParts(H.w2,weaponGeos(id),WMATS)}
+ const gk={sword:'sword',daggers:'dagger'}[kd];
+ if(gk&&GEAR[gk]){H.w1.add(GEAR[gk].clone());if(kd==='daggers')H.w2.add(GEAR[gk].clone())}
+ else{addParts(H.w1,weaponGeos(kd),WMATS);if(kd==='daggers')addParts(H.w2,weaponGeos(kd),WMATS)}
+ tintWeapon(H.w1,id);tintWeapon(H.w2,id);
  $('#weapN').textContent=WEAPONS[id].short}
+// 格の違う武器は、刃の色（と強い武器は、かすかな光）で見分ける。形は種類ごとに同じ
+function tintWeapon(g,id){const W=WEAPONS[id];if(!W||(!W.tint&&!W.glow))return;
+ g.traverse(o=>{if(!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];
+  const nm=ms.map(m=>{if(!m||!m.color)return m;const c=m.clone();if(m!==WMATS.leather&&m!==WMATS.wood&&!/leather|wood|grip/i.test(m.name||'')){if(W.tint)c.color.multiply(new T.Color(W.tint));if(W.glow&&c.emissive){c.emissive=new T.Color(W.glow);c.emissiveIntensity=1}}return c});
+  o.material=Array.isArray(o.material)?nm:nm[0]})}
 
 /* ---- Blender で作った骨入りの形（models/*.glb）を読む。読めなければ、上の手続きの形のまま遊べる ---- */
 const RIG={tpl:null};
@@ -1906,7 +1946,7 @@ function poseBeast(e,dt,mv){const M=e.m,Q=M.pose,st=e.st,t=e.t,k=Math.min(1,dt*7
  M.em.color.set(e.rage>0?0xff2a1a:e.beast.eye).multiplyScalar(e.dead?0:st==='sleep'?.2:3.4);
  const fl=e.flash>0;M.flash.forEach(m=>{if(fl)m.emissive.setScalar(.45);else m.emissive.setScalar(0)})}
 // 部位の判定と、部位ごとに効く攻撃の種類
-function damageBeast(e,dmg,poise,nx,nz){if(e.under||e.dead)return;const B=e.beast,S=e.bs,wt2=WTYPE[SV.weapon]||'slash';
+function damageBeast(e,dmg,poise,nx,nz){if(e.under||e.dead)return;const B=e.beast,S=e.bs,wt2=WTYPE[wkind(SV.weapon)]||'slash';
  const tip={x:P.x+Math.sin(P.face)*1.3,z:P.z+Math.cos(P.face)*1.3},q=bnear(e,tip.x,tip.z),part=bpart(e,tip.x,tip.z);
  const mul=e.st==='sleep'?2.5:e.st==='eat'||e.st==='eatDrop'?1.5:1,good=!S.broken.includes(part)&&B.parts[part].type===wt2;
  const dd=dmg*mul;e.hp-=dd;S.hp=Math.max(1,e.hp);e.flash=.1;e.dmgAcc=(e.dmgT>0?e.dmgAcc:0)+dd;e.dmgT=3;
@@ -1943,12 +1983,15 @@ function beastDown(e){const S=e.bs,B=e.beast;S.dead=true;S.hp=0;S.x=e.x;S.z=e.z;
  ids.forEach((id,i)=>setTimeout(()=>{if(!L||L.beastE!==e)return;const[a,b]=spots[id];const x=e.x+fw[0]*a+side[0]*b,z=e.z+fw[1]*a+side[1]*b;burst(x,1.2,z,FLAMES[id].col,14,3,4,-1);if(e.m.gl[id])e.m.gl[id].visible=false;dropFlame(id,x,z);save()},900+i*450));
  if(S.ate>0){S.ret=S.ate;S.ate=0;placeRet(e.x+side[0]*-2.4,e.z+side[1]*-2.4)}
  if(ac&&!muted){const p=panner(e.x,1.5,e.z,6,1);HUM.slice(0,5).forEach((n,i)=>ambNote(196*Math.pow(2,n/12),1.1,.13,p,1.2+i*.62));setTimeout(()=>{try{p.disconnect()}catch(_){}},7000)}
- bsnd(e.x,e.z,'roar',.6);setTimeout(()=>{if(L&&L.beastE===e)areaTitle(B.name,'還った')},1400);save()}
+ bsnd(e.x,e.z,'roar',.6);setTimeout(()=>{if(L&&L.beastE===e)areaTitle(B.name,'還った')},1400);
+ // 獣の骸のそばに、獣から作られた武器が残る
+ const wb=WSRC.find(w=>w.beast===B.id);if(wb&&!SV.weapons.includes(wb.id))setTimeout(()=>{if(L&&L.beastE===e)weaponPick(e.x+side[0]*2.6,e.z+side[1]*2.6,wb.id)},3200);save()}
 // 骸（倒したあとに階層へ戻ってきたとき）
 function placeCarcass(){const H=L.hunt;if(!H)return;const S=beastSV(H.B.id);if(!S.dead||S.x==null)return;const m=mkBeast(H.B,S);L.grp.add(m.g);
  const e={x:S.x,z:S.z,face:S.face||0,dead:true,deadT:9,st:'dead',t:0,walk:0,m,bs:S,beast:H.B,rage:0,a:null};beastLook(e);for(const k in m.gl)m.gl[k].visible=false;
  m.pose={by:-.6,bx:0,bz:1.45,hx:.35,hy:0,jx:.45,tx:0,ty:.3};poseBeast(e,1,0);m.mats.forEach(q=>{if(q.emissive)q.emissive.setScalar(0)});
- L.circles.push({x:S.x,z:S.z,r:1.8})}
+ L.circles.push({x:S.x,z:S.z,r:1.8});
+ const wb=WSRC.find(w=>w.beast===H.B.id);if(wb&&!SV.weapons.includes(wb.id))weaponPick(S.x+Math.cos(S.face||0)*2.6,S.z-Math.sin(S.face||0)*2.6,wb.id)}
 // 柱が崩れる
 function crumble(p){p.down=true;const key=L.f+':'+p.i;if(!SV.ruin.includes(key))SV.ruin.push(key);ruinPillar(p);SFX.slam();burst(p.x,2.5,p.z,0x6a645c,30,7,6);
  for(let i=0;i<7;i++){const a=Math.random()*TAU,r=1+Math.random()*1.8,c=mesh(geo('rub'+(i%3),()=>new T.DodecahedronGeometry(.35+(i%3)*.15,0)),L.wallMat,p.x+Math.cos(a)*r,.2,p.z+Math.sin(a)*r,L.grp);c.rotation.set(Math.random()*3,Math.random()*3,0);c.scale.y=.6;c.castShadow=true}}
@@ -2297,7 +2340,7 @@ const TABS=[['eq','装備'],['acc','装身具'],['tool','道具'],['keep','遺�
 let invTab='eq',invSel=null,invFrom='play';
 const para=t=>t.split('\n').map(s=>`<p>${s}</p>`).join('');
 function invData(tab){const E=[],H=t=>E.push({h:t});
- if(tab==='eq'){H('武器');SV.weapons.forEach(id=>{const w=WEAPONS[id],on=id===SV.weapon;E.push({key:'w:'+id,name:w.name,kind:'武器',eq:on,x:w.desc,ef:w.hands===2?'両手で扱う。':'片手で扱う。',acts:[[on?'手にしている':'手にする',()=>{equip(id);SFX.pick()},on]]})});}
+ if(tab==='eq'){H('武器');SV.weapons.forEach(id=>{const w=WEAPONS[id],on=id===SV.weapon;E.push({key:'w:'+id,name:w.name,kind:'武器',eq:on,x:w.desc,ef:`${KINDN[w.kind]}・${WTIER[w.tier]}。${w.hands===2?'両手で扱う。':'片手で扱う。'}${w.trait?w.trait+'。':''}\n一撃 ${w.combo[0].dmg}／強攻撃 ${w.heavy.dmg}`,acts:[[on?'手にしている':'手にする',()=>{equip(id);SFX.pick()},on]]})});}
  if(tab==='acc')RELICS.filter(r=>SV.relics.includes(r.id)).forEach(r=>{const i=r.desc.indexOf('。');E.push({key:'r:'+r.id,name:r.name,kind:'装身具',x:r.desc.slice(i+1),ef:r.desc.slice(0,i+1)+'　身につけているだけで効く。'})});
  if(tab==='tool'){E.push({key:'t:flask',name:`回復の瓶　${P.flask} / ${maxFlask()}`,kind:'道具',x:'灯持ちが腰に提げる瓶。中身は、残り火の熱を溶かした湯だという。',ef:'飲むと体力が戻る。残り火で休むと満ちる。'});
   for(const id in SV.items){const n=SV.items[id];if(!n||!ITEMS[id])continue;const I=ITEMS[id];E.push({key:'i:'+id,name:I.name+(n>1?`　×${n}`:''),kind:'道具',x:I.x,ef:I.ef,acts:I.use?[[I.use,()=>useItem(id),invFrom==='rest'||P.hp>=maxHp()]]:null,note:I.use&&P.hp>=maxHp()?'いまは傷を負っていない。':''})}}
@@ -2482,7 +2525,7 @@ function interact(){const it=nearIt;if(!it)return;
  if(it.type==='ret')return takeRet(it);
  if(it.type==='shut'){SFX.rattle();cam.shake=.12;toast('','開かない','向こう側から閂が掛けられている');return}
  if(it.type==='lore'){SV.taken.push(it.id);SV.lore.push(it.idx);L.grp.remove(it.g);L.inter.splice(L.inter.indexOf(it),1);L.circles=L.circles.filter(c=>!(c.x===it.x&&c.z===it.z));SFX.pick();toast('記録',LORE[it.idx].t,'',['rec','l:'+it.idx]);save();return}
- if(it.type==='weapon'){SV.weapons.push(it.wid);L.grp.remove(it.g);L.inter.splice(L.inter.indexOf(it),1);L.circles=L.circles.filter(c=>!(c.x===it.x&&c.z===it.z));SFX.pick();toast('装備',WEAPONS[it.wid].name,'',['eq','w:'+it.wid]);save();return}
+ if(it.type==='weapon'){SV.weapons.push(it.wid);L.grp.remove(it.g);L.inter.splice(L.inter.indexOf(it),1);L.circles=L.circles.filter(c=>!(c.x===it.x&&c.z===it.z));SFX.pick();toast('装備',WEAPONS[it.wid].name,KINDN[WEAPONS[it.wid].kind]+'・'+WTIER[WEAPONS[it.wid].tier],['eq','w:'+it.wid]);save();return}
  if(it.type==='chest'){it.off=true;SV.taken.push(it.id);it.anim=0;SFX.pick();
   const s=L.f>>1,pool=RELICS.filter(r=>r.tier<=s&&!SV.relics.includes(r.id)).sort((a,b)=>b.tier-a.tier);
   if(it.roll<.55&&pool.length){const r=pool[Math.floor(it.roll*97)%Math.min(2,pool.length)];SV.relics.push(r.id);toast('装身具',r.name,'',['acc','r:'+r.id]);if(r.fx.hp)P.hp+=r.fx.hp}
@@ -2503,6 +2546,8 @@ function descend(){state='busy';$('#fade').classList.add('on');unlockMouse();
  setTimeout(()=>{SV.f++;SV.cp=0;SV.deep=Math.max(SV.deep,SV.f);lightFire(SV.f,0);buildLevel(SV.f);placeAtBonfire(0);refill();save();$('#fade').classList.remove('on');state='play';lockMouse();
   const S=STRATA[SV.f>>1];areaTitle(S.name,`第${NUM[SV.f]}層 — ${S.sub}`)},900)}
 function bossDown(e){L.fight=false;L.seal=false;enemies.forEach(o=>{if(o.summoned&&!o.dead)killEnemy(o)});SV.bosses.push(L.f);setFogVisible();SFX.win();
+ // 宿敵の得物が、倒れた場所に残る
+ {const f=L.f,wd=WSRC.find(w=>w.boss===f);if(wd&&!SV.weapons.includes(wd.id))setTimeout(()=>{if(L&&L.f===f)weaponPick(e.x,e.z,wd.id)},2400)}
  const s=L.f>>1;SV.lore.push(8+s);
  setTimeout(()=>{areaTitle('討ち果たした',e.d.name);if(s<3){L.stairsG.visible=true;const st=L.inter.find(i=>i.type==='stairs');st.off=false;toast('記録',LORE[8+s].t,'闇の奥に、下へ続く穴が開いた',['rec','l:'+(8+s)])}storyBoss(L.f)},900);
  save();if(s===3)setTimeout(ending,5200)}
@@ -2724,7 +2769,7 @@ function update(rdt){
  // 主人公の見た目
  const H=hero,k=P.dur?clamp(P.actT/P.dur,0,1):0;H.g.position.set(P.x,0,P.z);H.g.rotation.y=P.face;
  const Wd=WEAPONS[SV.weapon];let spinY=0,lean=0;
- H.arm.position.z=0;swingPose(H.arm,'h',0,0);H.arm.rotation.x=Wd.rest;H.arm2.rotation.set(SV.weapon==='daggers'?.6:.9,0,0);
+ H.arm.position.z=0;swingPose(H.arm,'h',0,0);H.arm.rotation.x=Wd.rest;H.arm2.rotation.set(wkind(SV.weapon)==='daggers'?.6:.9,0,0);
  if((P.act==='atk'||P.act==='heavy')&&P.mv){const m=P.mv,t=P.actT,a0=m.wind,a1=a0+m.act,st=t<a0?1:t<a1?2:3,kk=st===1?t/a0:st===2?(t-a0)/m.act:clamp((t-a1)/(P.dur-a1),0,1);
   if(m.style==='t'){H.arm.rotation.set(.04,0,0);H.arm.position.z=st===1?lerp(0,-.45,kk):st===2?lerp(-.45,.55,ease(kk)):lerp(.55,0,kk);if(m.charge&&st===1)lean=.3}
   else if(m.style==='spin'){H.arm.rotation.set(.35,1.5,0);spinY=st===1?-kk*.7:st===2?-.7+ease(kk)*(TAU*2+.7):0}
@@ -2805,7 +2850,7 @@ addEventListener('resize',resize);applyGfx();
 loadRig();loadGear();loadHollow();loadPriest();
 state='title';$('#load').remove();requestAnimationFrame(loop);
 window.__ri=()=>{renderer.info.autoReset=false;renderer.info.reset();renderer.render(scene,camera);const i=renderer.info.render;const o={calls:i.calls,tris:i.triangles,progs:renderer.info.programs.length,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures};renderer.info.autoReset=true;return o};
-window.__dbg={P,RIG,GEAR,HOL,PRI,stick,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
+window.__dbg={P,RIG,GEAR,HOL,PRI,stick,WEAPONS,WSRC,bossDown,beastDown,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
 })();
 </script>
 </body>
