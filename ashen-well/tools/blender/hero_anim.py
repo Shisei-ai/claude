@@ -306,8 +306,10 @@ def smooth01(x):
     return x * x * (3 - 2 * x)
 
 
-def asset_attack(B, clip, frames=60, pose=None, win=None, head=.06, tail=.82, reach=(), RT=None, st=None, guard=True, glen=1.3):
+def asset_attack(B, clip, frames=120, pose=None, win=None, head=.06, tail=.82, reach=(), RT=None, st=None, guard=True, glen=1.3):
     """素材の技を、ゲームの技の時間の決まり（0〜0.3 溜め／0.3〜0.45 振る／0.45〜1 戻る）に合わせて伸び縮みさせる。
+    frames：コマ数。書き出しは 2 コマおきなので、振る区間（15%）に 9 コマ残るよう 120 にしている（60 だと 4〜5 コマで、
+    刃の通り道（＝当たりと風切りの帯）が角ばる。ゲームは技の動きを 0〜1 の割合で読むので、コマ数を変えても速さは変わらない）。
     pose(P, t)：一コマずつ手を加える（左右を入れ替える・両手で持つ など）。
     win：(振り始め, 振り終わり, 終わり) か (始まり, 振り始め, 振り終わり, 終わり) のコマ。長い連続技の一部だけを使うときは始まりを渡す。
     始まりと終わりは立ち姿へ溶かす（技どうし・立つ動きとの継ぎ目が跳ねないように）"""
