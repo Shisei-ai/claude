@@ -813,30 +813,108 @@ def clips(B):
     sp_len = 2.6                                     # 握りから穂先まで（ゲームの槍 1.15 倍）
     SH = {L: B.S.h['upper_arm.' + L] - B.S.h['chest'] for L in 'LR'}
 
-    def spear_hands(P, R, d, f, eR=(-.5, .25, -.8), eL=(.5, -.1, -.85), w=1.0, left=None):
+    # 腕の寸法（肩から手首まで・手首から握りまで）と、手の骨の休みの向き
+    S_ = B.S
+    L1 = {L: (S_.h['forearm.' + L] - S_.h['upper_arm.' + L]).length for L in 'LR'}
+    ALEN = {L: L1[L] + (S_.h['hand.' + L] - S_.h['forearm.' + L]).length for L in 'LR'}
+    GOFF = {L: (S_.hand[L]['grip'] - S_.h['hand.' + L]).length for L in 'LR'}
+    HY0 = {L: (S_.t['hand.' + L] - S_.h['hand.' + L]).normalized() for L in 'LR'}
+
+    FY0 = {L: (S_.t['forearm.' + L] - S_.h['forearm.' + L]).normalized() for L in 'LR'}
+
+    def natural_up(L, grip, f, sh, pole):
+        """刃の向き f を握る手の、手のひらの向き。前腕の形（肩から手首への二本の骨、肘は pole の側：ソルバーと同じ作り方）に
+        手がそのままついて行った向きから、刃を f へ向ける「最小の手首の曲げ」だけを足す。
+        こうすると手は前腕に対してひねられない（ひねりが 180 度を越えると、前腕ごと裏返って腕がちぎれたように見える）"""
+        H = S_.hand[L]
+        sgn = 1 if L == 'L' else -1
+        rest_pole = V((sgn * .35, .6, -.5))
+        l1, l2 = L1[L], ALEN[L] - L1[L]
+        Dh = Quaternion()
+        for _ in range(3):
+            wr = grip - Dh @ (H['grip'] - S_.h['hand.' + L])
+            dv = wr - sh
+            dist = min(max(dv.length, 1e-3), ALEN[L] * .9995)
+            cosA = max(-1.0, min(1.0, (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist)))
+            dn = dv.normalized()
+            pp = pole - dn * pole.dot(dn)
+            pp = pp.normalized() if pp.length > 1e-6 else V((0, 0, -1))
+            mid = sh + dn * l1 * cosA + pp * l1 * math.sqrt(1 - cosA * cosA)
+            end = sh + dn * dist
+            Dfa = PZ.basis(end - mid, pole) @ PZ.basis(FY0[L], rest_pole).inverted()
+            fn = Dfa @ H['fwd']
+            Dh = fn.rotation_difference(f) @ Dfa
+        return tuple(Dh @ H['n'])
+
+    def spear_hands(P, R, d, f, eR=(-.5, .25, -.8), eL=(.5, -.1, -.85), w=1.0, left=None, lw=0.0):
         """R：胸から見た右手（主人公の向きの座標：-Y が前、-X が右、+Z が上）、d：左手は右手から穂先の向きへ d（負なら後ろ）、
-        f：穂先の向き。left：左手を柄から放すときの姿勢（d は使わない）"""
+        f：穂先の向き。left：柄から放した左手の姿勢（胸から見た位置, 指の向き, 手のひらの向き）、lw：放す割合（0＝柄の上、1＝放す）。
+        手は、腕が届く所にしか置かない（届かない所へ置くと腕が一直線に伸びきり、肘と手首がねじれて裏返る）"""
         p, Dc = chest_frame(B, P)
         f = V(f).normalized()
-        g = p + V(R)
-        if left is None:
-            # 前の手が届かなければ、槍ごと手前へ（左手が柄から外れて宙を握らないように）
-            sh = p + Dc @ SH['L']
-            for _ in range(30):
-                if (g + f * d - sh).length <= .63:
-                    break
-                g = g - f * .02
-        upR = V(ortho((1, 0, .25), f))
-        H = {'arm.R': {'grip': tuple(g), 'fwd': tuple(f), 'up': tuple(upR), 'elbow': unit(eR), 'elbow_local': False}}
-        if left is None:
-            H['arm.L'] = {'grip': tuple(g + f * d), 'fwd': tuple(f), 'up': tuple(-upR), 'elbow': unit(eL), 'elbow_local': False}
+        sh = {L: p + Dc @ SH[L] for L in 'LR'}
+        # 手の置き場所は「両肩の真ん中」から測る（胸の骨から測ると、素材の体が深く前へ倒れたとき、手が肩に食い込んで腕が畳まれる）。
+        # 数値は立ったときの胸の高さを基準に書いてあるので、肩の高さとの差 0.16m を引く
+        # さらに、手の位置は胴のひねり（水平の向き）に 8 割ついて行かせる。世界の向きのままだと、体が右へひねった溜めで
+        # 「後ろ」へ引いた手が背中の後ろへ回り込み、肘が後ろへ突き出て見える。穂先の向き f は世界の向き（敵を指す）のまま
+        cf = Dc @ V((0, -1, 0))
+        yaw = math.atan2(-cf.x, -cf.y) * .8 if math.hypot(cf.x, cf.y) > .2 else 0.0
+        Ry = Quaternion(V((0, 0, 1)), -yaw)
+        g = (sh['R'] + sh['L']) / 2 + Ry @ V(R) - V((0, 0, .16))
+        rmax = {L: ALEN[L] * .9 + GOFF[L] * .35 for L in 'LR'}           # 握りは手のひらの横にずれているので、その分は半分も足さない
+        # 両手が届く握りの位置：「右肩から届く球」と「左肩から届く球（を柄の d だけずらしたもの）」の重なりのうち、
+        # 狙いに一番近い点（Dykstra の交互の射影。こまごとに少しずつしか動かないので、槍が一こまだけ跳ねることがない）。
+        # 重ならないときは、二つの球の中心を結ぶ線の上の、両方の足りなさが同じになる所
+        def ball(x, c, r):
+            v = x - c
+            return x if v.length <= r else c + v.normalized() * r
+        cR, rR = sh['R'], rmax['R']
+        if lw < .999:
+            # 左手を放していく間は、左の球を少しずつ大きくして縛りを緩める（急に外すと、その一こまで槍が跳ぶ）
+            cL, rL = sh['L'] - f * d, rmax['L'] + 2.0 * lw * lw
+            gap = (cL - cR).length
+            if gap >= rR + rL:
+                g = cR + (cL - cR) * (rR / (rR + rL))
+            else:
+                x, pa, pb = g.copy(), V((0, 0, 0)), V((0, 0, 0))
+                for _ in range(60):
+                    y = ball(x + pa, cR, rR); pa = x + pa - y
+                    x = ball(y + pb, cL, rL); pb = y + pb - x
+                g = x
         else:
-            H['arm.L'] = {'grip': tuple(p + V(left[0])), 'fwd': unit(left[1]), 'up': unit(left[2]), 'elbow': unit(eL), 'elbow_local': False}
-        for k, am in H.items():
+            g = ball(g, cR, rR)
+        # 穂先を床に入れない：水平の向きはそのままに、穂先が床から 12cm 上に来るまで上げる（左右の手をそろえたまま。
+        # あとで床よけが片手の向きだけを変えると、左手が柄から外れ、槍が急にはね上がって暴れて見える）
+        if g.z + f.z * sp_len < .12:
+            fz = min(.95, (.12 - g.z) / sp_len)
+            h = V((f.x, f.y, 0))
+            h = h.normalized() if h.length > 1e-4 else V((0, -1, 0))
+            f = (h * math.sqrt(1 - fz * fz) + V((0, 0, fz))).normalized()
+        # 肘の向き：技ごとの向き（胸から見て）に、「穂先と反対側」を足す。拳で棒を握ると、肘は刃と反対の側へ出るのが自然
+        # （休みの形でも、刃は前・肘は後ろ）。こうすると前腕と手のひねりが小さく保たれ、ひねりが 180 度を越えて裏返らない
+        # さらに、肘の向きから「肩→手の向き」の成分を除く。肘の向きが手を伸ばす向きに近いと、ソルバーが上腕・前腕のねじれを
+        # 肘の向きから決めるため、肘を深く曲げたとき前腕だけが 180 度裏返る（腕がつながっていないように見える）
+        def perp_pole(e, c, x):
+            q = Dc @ V(unit(e)) - f * .8
+            dn = (x - c).normalized()
+            q = q - dn * q.dot(dn)
+            return q.normalized() if q.length > 1e-4 else (Dc @ V(unit(e)))
+        poleR = perp_pole(eR, sh['R'], g)
+        poleL = perp_pole(eL, sh['L'], g + f * d)
+        Di = Dc.inverted()      # 肘の向きは胸から見た向きで渡す（立ち姿の手と混ぜるとき、同じ測り方どうしで混ざるように）
+        amR = {'grip': tuple(g), 'fwd': tuple(f), 'up': natural_up('R', g, f, sh['R'], poleR), 'elbow': tuple(Di @ poleR), 'elbow_local': True}
+        gl = g + f * d
+        amL = {'grip': tuple(gl), 'fwd': tuple(f), 'up': natural_up('L', gl, f, sh['L'], poleL), 'elbow': tuple(Di @ poleL), 'elbow_local': True}
+        if lw > 0 and left is not None:
+            gf, ff = p + Ry @ V(left[0]), Ry @ V(unit(left[1]))
+            qf = Dc @ V(unit(eL)); dn = (gf - sh['L']).normalized(); qf = (qf - dn * qf.dot(dn)).normalized()
+            fr = {'grip': tuple(gf), 'fwd': tuple(ff), 'up': natural_up('L', gf, ff, sh['L'], qf), 'elbow': tuple(Di @ qf), 'elbow_local': True}
+            amL = fr if lw >= .999 else plerp(amL, fr, lw)
+        for k, am in (('arm.R', amR), ('arm.L', amL)):
             P[k] = am if w >= 1 or k not in P else plerp(P[k], am, w)
             P.pop('shoulder.' + k[-1], None)
         P['fist.R'] = 1
-        P['fist.L'] = .95 if left is None else .35
+        P['fist.L'] = .95 + (.35 - .95) * min(max(lw, 0.0), 1.0)
         return P
 
     def ease(s, kind):
@@ -872,10 +950,7 @@ def clips(B):
                     o['f'] = tuple(fa.lerp(fb, e).normalized())
                 if a.get('rad') is not None and b.get('rad') is not None:
                     o['R'] = radR(o['f'], a['rad'] + (b['rad'] - a['rad']) * e)
-                if a.get('left') and b.get('left'):
-                    o['left'] = tuple(tuple(V(x).lerp(V(y), e)) for x, y in zip(a['left'], b['left']))
-                elif b.get('left') or a.get('left'):
-                    o['left'] = b.get('left') or a.get('left')
+                o['lw'] = a.get('lw', 0) + (b.get('lw', 0) - a.get('lw', 0)) * e
                 return o
         return dict(keys[-1][1])
 
@@ -884,7 +959,7 @@ def clips(B):
         return lambda t: (.3 * (t - t0) / max(ts - t0, 1e-6) if t < ts else .3 + .15 * (t - ts) / max(te - ts, 1e-6) if t < te
                           else .45 + .55 * (t - te) / max(tn - te, 1e-6))
 
-    def spear_move(keys, win, extra=None):
+    def spear_move(keys, win, extra=None, left=None, mir=False):
         tu = t2u(win)
         for _, k in keys:
             if k.get('rad') is not None:
@@ -893,41 +968,59 @@ def clips(B):
         def f(P, t):
             u = tu(t)
             k = keyed(keys, u)
+            if mir:
+                P = mirror(P)          # 体だけ鏡に映す（手は下で槍の持ち方に置き直す）
             P = upright(P, t)
             if extra:
                 P = extra(P, u)
-            return spear_hands(P, k['R'], k['d'], k['f'], k['eR'], k['eL'], left=k.get('left'))
+            return spear_hands(P, k['R'], k['d'], k['f'], k['eR'], k['eL'], left=left, lw=k.get('lw', 0))
         return f
     sst = lambda u: s_st()
     FW = (0, -1, 0)
 
-    # 1 段目「踏み込み諸手突き」：素材 2 の駆け込み（Sword_Dash：深く沈んでから、前足を大きく踏み出して低く伸びる）の体に、
-    # 腰だめに引いた槍を、両手で一直線に突き出す手を乗せる。引く間も穂先は前を向いたまま
-    w1 = (2.0, 8.0, 11.0, 40.0)
-    k1 = [(0, dict(R=(-.24, -.03, -.36), d=.42, f=(.2, -1, .05))),
-          (.18, dict(R=(-.22, .12, -.4), d=.42, f=(.22, -1, .08))),
-          (.3, dict(R=(-.2, .2, -.38), d=.4, f=(.2, -1, .1))),                                  # 引ききる（溜め）
-          (.43, dict(R=(-.02, -.3, -.16), d=.34, f=(.02, -1, -.02), ease='out')),            # 一直線に突き出す
-          (.62, dict(R=(-.02, -.33, -.17), d=.34, f=(.02, -1, -.03))),                       # 突き切った形で止める
-          (.85, dict(R=(-.18, -.08, -.34), d=.4, f=(.18, -1, .04)))]
+    # 1 段目「踏み込み諸手突き」：素材 1 の左の突き（Punch_Jab：左肩を前に出して、前の手で打つ）の体を、深く踏み込ませる。
+    # 槍は右手が後ろ・左手が前の諸手で、腰だめに引いてから、右手で押し出し左手で導いて一直線に突き出す。
+    # （素材 2 の剣の駆け込みは、体が前へ倒れ込む飛び込みで、両手で柄を持つと腕が畳まれ手首がねじれたのでやめた）
+    PJ = 'Punch_Jab'
+    pj0, pj1, pj2 = RT.strike(PJ)
+    w1 = (0.0, pj0, pj1, pj2)
+    k1 = [(0, dict(R=(-.24, -.03, -.36), d=.4, f=(.2, -1, .05))),
+          (.15, dict(R=(-.27, .05, -.34), d=.42, f=(.15, -1, .06))),
+          (.3, dict(R=(-.28, .12, -.32), d=.44, f=(.12, -1, .08))),                            # 腰だめに引ききる（溜め）
+          (.43, dict(R=(-.04, -.34, -.18), d=.4, f=(.02, -1, -.03), ease='out')),             # 一直線に突き出す
+          (.62, dict(R=(-.04, -.36, -.19), d=.4, f=(.02, -1, -.04))),                         # 突き切った形で止める
+          (.85, dict(R=(-.2, -.06, -.34), d=.4, f=(.18, -1, .04)))]
     for k in k1:
         k[1].setdefault('eR', (-.55, .35, -.75)); k[1].setdefault('eL', (.55, -.05, -.85))
-    C['sp_t1'] = ('raw', asset_attack(B, 'Sword_Dash', win=w1, RT=RT2, st=sst, head=.1, tail=.82, pose=spear_move(k1, w1), glen=2.6), 0)
 
-    # 2 段目「旋回片手突き」：頭上で槍を一回転させ、その勢いのまま右手一本で遠くへ突き出す（左手は後ろへ流して釣り合いをとる）。
-    # 体は素材 1 の後ろ手の突き（Punch_Cross：腰をひねって伸ばす）を、さらに低く深く踏み込ませる
+    def deep1(P, u):
+        # 踏み込み：溜めで腰を落とし、突く瞬間に前へ大きく出る
+        k = smooth01((u - .12) / .2) * (1 - smooth01((u - .66) / .3))
+        kf = smooth01((u - .3) / .14) * (1 - smooth01((u - .66) / .3))
+        hp = P['hips']
+        x, y, z = hp['p']
+        hp['p'] = (x, y - .22 * kf, z - .14 * k)
+        cx, cy, cz = P['chest']
+        P['chest'] = (cx + 8 * kf, cy, cz)
+        return P
+    C['sp_t1'] = ('raw', asset_attack(B, PJ, win=w1, st=sst, head=.1, tail=.82, pose=spear_move(k1, w1, extra=deep1), glen=2.6), 0)
+
+    # 2 段目「低い溜めからの片手の伸び突き」：両手で穂先を低く沈めて腰だめに引き、踏み込みながら左手で押し出して放し、
+    # 右手一本で胸の高さへ、斜め上へ伸び上がるように遠く突く（片手で伸ばす分、間合いが長い）。
+    # 体は素材 1 の後ろ手の突き（Punch_Cross：腰をひねって右肩を前へ出す）を、さらに低く深く踏み込ませる。
+    # 前の版の「頭上で槍を回す」「肩の上に構える」は、前腕が立つため拳の握りでは穂先を前へ向けられず、手首が裏返って暴れて見えた。
+    # 手は腰から胸の高さだけを通す
     ps2, pe2, pn2 = RT.strike(PC)
     w2 = (0.0, ps2, pe2, pn2)
-    back = ((.42, .22, -.05), (.3, .9, -.2), (-.2, 0, 1))                                    # 流す左手：後ろ下、手のひらは下
-    k2 = [(0, dict(R=(-.24, -.03, -.36), d=.4, f=(.2, -1, .05), left=back)),
-          (.1, dict(R=(-.16, .02, .42), d=.4, f=(.6, -.8, .12), left=back)),                  # 頭上へ
-          (.21, dict(R=(-.14, .0, .46), d=.4, f=(-.95, .3, .08), spin=-300, left=back)),     # 頭上で回す
-          (.28, dict(R=(-.2, .04, .2), d=.4, f=(.05, -1, .02), left=back)),                  # 肩の高さで前へ向ける
-          (.45, dict(R=(-.1, -.58, .02), d=.4, f=(.02, -1, -.05), ease='out', left=back)),   # 片手で伸ばしきる
-          (.62, dict(R=(-.1, -.6, .0), d=.4, f=(.02, -1, -.06), left=back)),
-          (.85, dict(R=(-.22, -.1, -.3), d=.4, f=(.18, -1, .03), left=back))]
+    back = ((.34, .12, -.28), (.05, -1, -.25), (-.3, 0, 1))                                  # 流す左手：体の左やや後ろ、下げる（親指は前）
+    k2 = [(0, dict(R=(-.24, -.03, -.36), d=.4, f=(.2, -1, .05))),
+          (.15, dict(R=(-.27, .05, -.4), d=.44, f=(.12, -1, -.14))),                          # 穂先を低く沈める
+          (.3, dict(R=(-.29, .12, -.42), d=.46, f=(.1, -1, -.18))),                           # 腰だめに引ききる（溜め）
+          (.45, dict(R=(-.1, -.5, -.2), d=.46, f=(.02, -1, .05), ease='out', lw=1)),       # 左手で押し出して放し、片手で斜め上へ伸び突く
+          (.62, dict(R=(-.1, -.52, -.2), d=.46, f=(.02, -1, .04), lw=1)),
+          (.85, dict(R=(-.22, -.1, -.34), d=.4, f=(.18, -1, .03), lw=.4))]
     for k in k2:
-        k[1].setdefault('eR', (-.6, .4, -.6)); k[1].setdefault('eL', (.6, .3, -.6))
+        k[1].setdefault('eR', (-.55, .35, -.75)); k[1].setdefault('eL', (.55, -.05, -.85))
 
     def deep2(P, u):
         k = smooth01((u - .25) / .2) * (1 - smooth01((u - .62) / .3))
@@ -937,10 +1030,11 @@ def clips(B):
         cx, cy, cz = P['chest']
         P['chest'] = (cx + 12 * k, cy, cz)
         return P
-    C['sp_t2'] = ('raw', asset_attack(B, PC, win=w2, st=sst, head=.08, tail=.82, pose=spear_move(k2, w2, extra=deep2), glen=2.6), 0)
+    C['sp_t2'] = ('raw', asset_attack(B, PC, win=w2, st=sst, head=.08, tail=.82, pose=spear_move(k2, w2, extra=deep2, left=back), glen=2.6), 0)
 
     # 3 段目「低い大薙ぎ」：素材 2 の低い回し打ち（Melee_Hook：踏み込んで体を回し、低く沈んで振り抜く）に、
     # 柄の後ろを両手で握った槍を乗せる。槍は胸から右手へ向かう水平の向き（体の外へ放射状）に伸ばし、体の回転で大きく円を描く
+    # 素材はほとんど膝をつくほど沈むので、腰の沈みは 0.55 倍に（倒れ込むように見えないように）
     U2.clips['Hook'] = cat('Melee_Hook', 'Melee_Hook_Rec')
     print('回し打ちの振り', RT2.strike('Hook'), RT2.n('Hook'))
     dirr = lambda a, z=-.12: (-math.sin(math.radians(a)), -math.cos(math.radians(a)), z)   # a：前から右回りに何度
@@ -953,15 +1047,15 @@ def clips(B):
           (.85, dict(R=(-.18, -.08, -.34), d=.4, f=(.15, -1, .03)))]
     for k in kh:
         k[1].setdefault('eR', (-.4, .5, -.8)); k[1].setdefault('eL', (.5, .3, -.8))
-    C['sp_h'] = ('raw', asset_attack(B, 'Hook', win=wh, RT=RT2, st=sst, head=.12, tail=.82, pose=spear_move(kh, wh), glen=2.6), 0)
+    C['sp_h'] = ('raw', asset_attack(B, 'Hook', win=wh, RT=RT2, st=sst, head=.12, tail=.82, pose=chain(light(.55), spear_move(kh, wh)), glen=2.6), 0)
 
     # 強攻撃「突進突き」：素材 2 の盾の突進（Shield_Dash：低くかがんで前へ飛び出す）の体に、
     # 体の正面・真ん中の線で両手に構えた槍を乗せる。かがむ間に腰だめへ引き、飛び出す瞬間に両腕で正面へ突き出し、そのまま駆け抜ける
     d0, ds, de, dn = 0.0, 1.0, 4.0, 20.0
     wv = (d0, ds, de, dn)
     kv = [(0, dict(R=(-.24, -.03, -.36), d=.4, f=(.2, -1, .05))),
-          (.15, dict(R=(-.14, .06, -.36), d=.38, f=(.12, -1, .04))),
-          (.3, dict(R=(-.14, .16, -.34), d=.38, f=(.1, -1, .05))),                            # 腰だめ（体の正面で引く）
+          (.15, dict(R=(-.18, .04, -.36), d=.38, f=(.12, -1, .04))),
+          (.3, dict(R=(-.2, .1, -.34), d=.38, f=(.1, -1, .05))),                            # 腰だめ（体の正面で引く）
           (.42, dict(R=(-.02, -.3, -.2), d=.34, f=(.0, -1, -.02), ease='out')),             # 正面へ突き出す
           (.75, dict(R=(-.02, -.32, -.2), d=.34, f=(.0, -1, -.02))),                         # 突き出したまま駆ける
           (.9, dict(R=(-.18, -.08, -.34), d=.4, f=(.15, -1, .03)))]
