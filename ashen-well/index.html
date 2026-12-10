@@ -445,7 +445,7 @@ const WEAPONS={
   combo:[{style:'t',clip:'sp_t1',wind:.25,act:.12,dur:.78,dmg:29,range:3.4,arc:.8,poise:11,st:17,lunge:3.6,sfx:'thrust'},
          {style:'t',clip:'sp_t2',wind:.29,act:.12,dur:.86,dmg:31,range:3.8,arc:.8,poise:12,st:17,lunge:3.0,sfx:'thrust'},
          {style:'h',dir:1,clip:'sp_h',wind:.35,act:.17,dur:1.04,dmg:38,range:3.4,arc:2.5,poise:17,st:21,lunge:1.5,sfx:'swing'}],
-  heavy:{style:'t',clip:'sp_heavy',wind:.69,act:.15,dur:1.44,dmg:91,range:4.6,arc:.85,poise:44,st:33,charge:8.5,sfx:'heavy',heavy:true}},
+  heavy:{style:'t',clip:'sp_heavy',wind:.74,act:.14,dur:1.44,dmg:91,range:4.6,arc:.85,poise:44,st:33,rush:[.34,.48,.62,.92,12],plant:.738,sfx:'heavy',heavy:true}},
  great:{hands:2,name:'墓石砕き',short:'大剣',desc:'墓石を割り砕くために打たれた鉄の塊。刃と呼ぶには鈍い。遅く重いが、振るう間は多少の傷では怯まない。振り始めたら、もう止まらない。',spd:4.9,roll:{spd:8,st:25},armor:true,rest:.5,chain:.75,cancel:.72,
   combo:[{style:'h',dir:1,clip:'gslash',wind:.63,act:.23,dur:1.55,dmg:79,range:3.0,arc:3.4,poise:35,st:29,lunge:1.5,sfx:'heavy'},
          {style:'o',clip:'gover',wind:.69,act:.21,dur:1.73,dmg:95,range:3.0,arc:1.7,poise:45,st:33,lunge:2.2,sfx:'heavy',quake:true}],
@@ -2127,15 +2127,17 @@ function dustPuff(x,y,z,vx,vy,vz,s0,s1,life,op,g=0,c=-1,col=DST_COL){const D=dus
  p.m.visible=true;p.y=Math.max(.05,y);p.m.position.set(x,Math.max(p.y,s0*DUST_LIFT),z);p.vx=vx;p.vy=vy;p.vz=vz;p.s0=s0;p.s1=s1;p.life=p.max=life;p.op=op;p.g=g;
  M.rotation=Math.random()*6.28;p.rs=(Math.random()-.5)*(g?8:1.1);M.opacity=0;p.m.scale.setScalar(s0)}
 const DR=(a,b)=>a+Math.random()*(b-a);
-// 槍の駆け込み：fx,fz＝向き、sp＝今の速さ。kind 0：走る間の足もと／1：蹴り出し／2：踏みとどまり
+// 槍の突進の速さ：r＝[蹴り出し, 最高速, 減速の始まり, 止まる（秒）, 最高速 m/s]。蹴った直後がいちばん強く伸び、前足で踏みとどまると急に落ちる
+function rushV(r,t){const[t0,t1,t2,t3,vm]=r;if(t<t0||t>=t3)return 0;if(t<t1){const x=(t-t0)/(t1-t0);return vm*(1-(1-x)*(1-x))}if(t<t2)return vm;const x=(t-t2)/(t3-t2);return vm*(1-x)*(1-x)}
+// 槍の突進：fx,fz＝向き、sp＝今の速さ。kind 0：走る間の足もと／1：蹴り出し（後ろ足の所）／2：踏みとどまり（大きく踏み込んだ前足の所）
 function chargeDust(fx,fz,sp,kind){const sx=fz,sz=-fx;
  if(kind===0){const sd=(DST&&DST.k&1)?1:-1,ox=P.x-fx*.25+sx*.17*sd,oz=P.z-fz*.25+sz*.17*sd,v=DR(.5,1.1)*Math.min(1,sp/8);
   dustPuff(ox,.12,oz,-fx*v*2+sx*DR(-.5,.5),DR(.15,.4),-fz*v*2+sz*DR(-.5,.5),DR(.35,.5),DR(1.2,1.8),DR(.75,1.05),DR(.5,.62))}
  else if(kind===1){for(let i=0;i<5;i++){const a=DR(-.9,.9),dx=-fx*Math.cos(a)+sx*Math.sin(a),dz=-fz*Math.cos(a)+sz*Math.sin(a),v=DR(1.6,2.8);
-   dustPuff(P.x-fx*.2,.12,P.z-fz*.2,dx*v,DR(.2,.5),dz*v,DR(.35,.5),DR(1.2,1.8),DR(.8,1.15),DR(.45,.6))}
-  for(let i=0;i<5;i++){const a=DR(-1,1),v=DR(2,3.5);dustPuff(P.x-fx*.2,.1,P.z-fz*.2,(-fx*Math.cos(a)+sx*Math.sin(a))*v,DR(1.5,2.8),(-fz*Math.cos(a)+sz*Math.sin(a))*v,.1,.14,.5,.9,9,5+i%3,GRIT_COL)}}
+   dustPuff(P.x-fx*.42-sx*.1,.12,P.z-fz*.42-sz*.1,dx*v,DR(.2,.5),dz*v,DR(.35,.5),DR(1.2,1.8),DR(.8,1.15),DR(.45,.6))}
+  for(let i=0;i<5;i++){const a=DR(-1,1),v=DR(2,3.5);dustPuff(P.x-fx*.42-sx*.1,.1,P.z-fz*.42-sz*.1,(-fx*Math.cos(a)+sx*Math.sin(a))*v,DR(1.5,2.8),(-fz*Math.cos(a)+sz*Math.sin(a))*v,.1,.14,.5,.9,9,5+i%3,GRIT_COL)}}
  else{for(let i=0;i<6;i++){const sd=i&1?1:-1,a=DR(.2,1.3)*sd,dx=fx*Math.cos(a)+sx*Math.sin(a),dz=fz*Math.cos(a)+sz*Math.sin(a),v=DR(1.4,2.6);
-   dustPuff(P.x+fx*.35+sx*.15*sd,.12,P.z+fz*.35+sz*.15*sd,dx*v,DR(.15,.4),dz*v,DR(.35,.5),DR(1.3,1.9),DR(.85,1.2),DR(.45,.6))}}}
+   dustPuff(P.x+fx*.5+sx*(.12+.1*sd),.12,P.z+fz*.5+sz*(.12+.1*sd),dx*v,DR(.15,.4),dz*v,DR(.35,.5),DR(1.3,1.9),DR(.85,1.2),DR(.45,.6))}}}
 // 大剣の叩きつけ：x,z＝刃が床に当たった所、fx,fz＝振った向き。床に沿って輪に広がる煙＋まん中から立つ煙＋跳ねる砂つぶ
 function slamDust(x,z,fx,fz){cam.shake=Math.max(cam.shake,.3);if(window.__slamLog)window.__slamLog(x,z);
  for(let i=0;i<12;i++){const a=i/12*6.28+DR(-.2,.2),dx=Math.sin(a),dz=Math.cos(a),v=DR(2.6,4)+.9*Math.max(0,dx*fx+dz*fz);
@@ -2746,10 +2748,10 @@ function updPlayer(dt){
  if(P.lock){if(!los(P.x,P.z,P.lock.x,P.lock.z))P.lockLos=(P.lockLos||0)+dt;else P.lockLos=0;if(P.lockLos>2.5)P.lock=null}
  if(P.act){P.actT+=dt;const k=P.actT;const fwx=Math.sin(P.face),fwz=Math.cos(P.face);face=false;
   if(P.act==='atk'||P.act==='heavy'){const m=P.mv,a0=m.wind,a1=a0+m.act;
-   if(m.charge&&k<a0){tvx=fwx*m.charge;tvz=fwz*m.charge;   // 駆け込み：蹴り出しで砂を後ろへ蹴り、走る間は足もとから煙を引く
-    const sp=Math.hypot(P.vx,P.vz);if(P.dsw!==P.swing&&sp>2.5){P.dsw=P.swing;chargeDust(fwx,fwz,sp,1);P.dT=0}
-    if(P.dsw===P.swing&&(P.dT-=dt)<=0){P.dT=.04;chargeDust(fwx,fwz,sp,0)}}
-   if(m.charge&&k>=a0&&P.dsw===P.swing){P.dsw=-1;chargeDust(fwx,fwz,Math.hypot(P.vx,P.vz),2)}   // 突く瞬間に踏みとどまる
+   if(m.rush){const v=rushV(m.rush,k);tvx=P.vx=fwx*v;tvz=P.vz=fwz*v;   // 突進：速さは動き（hero_anim.py の RUSH）と同じ式。着いた足が地面に止まって見えるよう、なめらかにせずそのまま使う
+    if(P.dsw!==P.swing&&k>=m.rush[0]){P.dsw=P.swing;chargeDust(fwx,fwz,v,1);P.dT=.06}            // 蹴り出し：後ろへ砂を蹴り上げる
+    if(P.dsw===P.swing&&v>4&&(P.dT-=dt)<=0){P.dT=.04;chargeDust(fwx,fwz,v,0)}                     // 駆ける間：足もとから煙を引く
+    if(P.dsw===P.swing&&k>=m.plant){P.dsw=-1;chargeDust(fwx,fwz,v,2)}}                           // 前足を踏み込んで止まる
    if(m.lunge&&k>a0-.06&&k<a0+.08){tvx=fwx*m.lunge;tvz=fwz*m.lunge}
    if(m.dash&&k>=a0&&k<a1){tvx=fwx*m.dash;tvz=fwz*m.dash;P.iframe=true}
    if(m.style==='spin'&&k>=a0&&k<a1){tvx=fwx*m.lunge*.6;tvz=fwz*m.lunge*.6}
@@ -2959,7 +2961,7 @@ function update(rdt){
  const Wd=WEAPONS[SV.weapon];let spinY=0,lean=0;
  H.arm.position.z=0;swingPose(H.arm,'h',0,0);H.arm.rotation.x=Wd.rest;H.arm2.rotation.set(wkind(SV.weapon)==='daggers'?.6:.9,0,0);
  if((P.act==='atk'||P.act==='heavy')&&P.mv){const m=P.mv,t=P.actT,a0=m.wind,a1=a0+m.act,st=t<a0?1:t<a1?2:3,kk=st===1?t/a0:st===2?(t-a0)/m.act:clamp((t-a1)/(P.dur-a1),0,1);
-  if(m.style==='t'){H.arm.rotation.set(.04,0,0);H.arm.position.z=st===1?lerp(0,-.45,kk):st===2?lerp(-.45,.55,ease(kk)):lerp(.55,0,kk);if(m.charge&&st===1&&!H.rig)lean=.3}   // 前傾は箱人形の体だけ（骨入りの主人公は動き自体が前へかがむ。足すと突く瞬間に体が 17 度はね起きる）
+  if(m.style==='t'){H.arm.rotation.set(.04,0,0);H.arm.position.z=st===1?lerp(0,-.45,kk):st===2?lerp(-.45,.55,ease(kk)):lerp(.55,0,kk);if(m.rush&&st===1&&!H.rig)lean=.3}   // 前傾は箱人形の体だけ（骨入りの主人公は動き自体が前へかがむ。足すと突く瞬間に体が 17 度はね起きる）
   else if(m.style==='spin'){H.arm.rotation.set(.35,1.5,0);spinY=st===1?-kk*.7:st===2?-.7+ease(kk)*(TAU*2+.7):0}
   else if(m.style==='dash'){H.arm.rotation.set(.3,-1.3,0);H.arm2.rotation.set(.3,1.3,0);if(!H.rig)lean=st===2?.45:st===1?.2:0}
   else if(m.style==='x'){swingPose(H.arm,'h',st,kk,-1);swingPose(H.arm2,'h',st,kk,1)}
