@@ -1049,147 +1049,106 @@ def clips(B):
         k[1].setdefault('eR', (-.4, .5, -.8)); k[1].setdefault('eL', (.5, .3, -.8))
     C['sp_h'] = ('raw', asset_attack(B, 'Hook', win=wh, RT=RT2, st=sst, head=.12, tail=.82, pose=chain(light(.55), spear_move(kh, wh)), glen=2.6), 0)
 
-    # 強攻撃「突進突き」：① 腰を落としてグッと溜め ② 後ろ足で強く地面を蹴って一気に速さを上げ ③ 勢いのまま槍を突き出す。
-    # 前の版は、ほぼ止まった体（素材の盾の突進の最初の 1 コマ）のまま、ゲームが体を一定の速さで運んだので、ぬるっと滑って見えた。
-    # 今は「体の進む速さ」をゲームと同じ式（RUSH、index.html の槍の強攻撃の rush）で決め、その道のりの上に足を一歩ずつ置く。
-    # 着いている足は地面の一点に止まったまま体だけが前へ進むので、足が滑らない。
-    RUSH = (.34, .48, .62, .92, 12.0)       # 蹴り出し・最高速・減速の始まり・止まる（秒）、最高速 m/s
-    W_, A_, D_ = .74, .14, 1.44            # 溜め・振り・技の長さ（秒）＝ゲームの wind / act / dur
+    # 強攻撃「跳び突き」：「ぐっ、ビュン！」。① 短く深く沈んで溜め ② 地面を蹴ると同時に槍を突き出し、
+    # 地面すれすれを低く跳んで一気に前へ ③ 前足で着いて、突いた形のまま滑り止まる。
+    # 前の版（溜めてから 2 歩駆けてから突く）は、足が一歩ずつバタバタ動くのがダサく見えた。今は宙にいる間、脚は形を保ったまま動かさない。
+    # 体は素材 2 の剣の駆け込み（Sword_Dash）の低い踏み込み（右足を前へ大きく出し、左脚は後ろへまっすぐ伸ばす）と、その起き上がり。
+    # 体の進む速さは一つの式（RUSH、index.html の槍の強攻撃の rush と同じ）：蹴った瞬間に最高速、宙で空気に止められて落ちていき、
+    # 着いてからは急に止まる
+    RUSH = (.36, 30.0, 7.0, .62, .74)      # 蹴る（秒）・蹴った直後の速さ m/s・宙での落ち方・着く・止まる
+    W_, A_, D_ = .36, .30, 1.30            # 溜め・当たる間（宙を跳ぶ間）・技の長さ（秒）＝ゲームの wind / act / dur
+    LG = RT2.pose('Sword_Dash', 12)        # 低い踏み込み（跳んでいる間・着いた後）
+    UPF = [RT2.pose('Sword_Dash', f) for f in range(32, 47)]   # 起き上がる
 
-    def rush_v(t):
-        t0, t1, t2, t3, vm = RUSH
-        if t < t0 or t >= t3:
-            return 0.0
-        if t < t1:
-            x = (t - t0) / (t1 - t0)
-            return vm * (1 - (1 - x) ** 2)          # 蹴り出し：初めがいちばん強く伸びる
-        if t < t2:
-            return vm
-        x = (t - t2) / (t3 - t2)
-        return vm * (1 - x) ** 2                    # 前足で踏みとどまって、急に落ちる
-    DT = .0005
-    st_ = [0.0]
-    for n in range(int(1.6 / DT)):
-        st_.append(st_[-1] + rush_v(n * DT) * DT)
-    s_at = lambda t: st_[min(len(st_) - 1, max(0, int(round(t / DT))))]
+    def lifted(P, zl, zr, pr=0.0):
+        # 脚の形はそのまま、足を床から浮かせる（zl：左、zr：右）。pr：後ろの左足のつま先を下へ（宙で伸ばした脚）
+        Q = __import__('copy').deepcopy(P)
+        for L, z in (('L', zl), ('R', zr)):
+            g = Q['leg.' + L]
+            a = g['ankle']
+            g['ankle'] = (a[0], a[1], a[2] + z)
+        if pr:
+            f = Q['leg.L'].get('foot', (0, 0, 0))
+            Q['leg.L']['foot'] = (f[0] + pr, f[1], f[2])
+        return Q
 
-    def t_at(sv):
-        for n, x in enumerate(st_):
-            if x >= sv:
-                return n * DT
-        return 9.0
-    S_END = st_[-1]
-    # 足を置く所（体の道のりの上の距離 m）と、置く・離す体の位置。前へ蹴るほど足は体の後ろへ流れ、約 0.6m 後ろで離れる。
-    # 足は体の前 0.5m より先には着けない（腰の高さと脚の長さで、それより先は膝が伸びきって届かず、足が浮いたまま流れる）。
-    # 最後の踏み込みは、減速の途中（残り約 0.3m）で前足を 0.5m 先に着け、体はその手前 0.25m で止まる
-    FT = [('R', -.4, None, .22),             # 溜め：右足は後ろで、かかとを上げて地面を押す
-          ('L', .28, None, .9),              # 左足は前。体が越えていくまで地面を押し続ける
-          ('R', 1.25, .92, 1.85),
-          ('L', 2.30, 1.95, 2.85),
-          ('R', S_END - .55, S_END - 1.0, None),   # 最後の右足：そのまま後ろ足として残す（体が越えて、かかとが上がる）
-          ('L', S_END + .25, S_END - .27, None)]   # 最後の左足：踏み込んで止まる前足（槍を突き出す足）
-    cts = {'L': [], 'R': []}
-    for L, F, son, soff in FT:
-        cts[L].append(dict(F=F, on=0.0 if son is None else t_at(son), off=None if soff is None else t_at(soff)))
-    PLANT = cts['L'][-1]['on']
-    print('突進：道のり %.2f m、前足が着く %.3f 秒' % (S_END, PLANT), [(L, round(c['on'], 3), c['off'] and round(c['off'], 3)) for L in 'LR' for c in cts[L]])
-
-    def contact_pitch(L, d, t, last):
-        # 足が体の後ろへ流れるほどかかとが上がる（つま先で蹴る）。溜めの右足は初めからかかとを上げて構える
-        p = 48 * min(1, max(0, (d - .22) / .45)) ** 1.4
-        if L == 'R' and t < RUSH[0] + .06 and not last:
-            p = max(p, 28 * smooth01(t / .2))
-        return min(p, 48)
-
-    def leg_at(L, t):
-        sv = s_at(t)
-        cs = cts[L]
-        sgn = 1 if L == 'L' else -1
-        for k, c in enumerate(cs):
-            if c['on'] <= t and (c['off'] is None or t <= c['off']):
-                d = sv - c['F']                                     # 足が体のどれだけ後ろか
-                x = -sgn * (.05 if 0 < k < len(cs) - 1 else .01)
-                return B.foot(L, (x, d, 0), pitch=contact_pitch(L, d, t, k == len(cs) - 1), yaw=sgn * (8 if k == 0 or k == len(cs) - 1 else 3))
-        for a, b in zip(cs, cs[1:]):
-            if a['off'] <= t <= b['on']:
-                q = (t - a['off']) / max(b['on'] - a['off'], 1e-6)
-                ya, yb = s_at(a['off']) - a['F'], s_at(b['on']) - b['F']
-                e = ease(q, 'io')
-                y = ya + (yb - ya) * e
-                lift = (.16 if b is not cs[-1] else .2) * math.sin(math.pi * q) ** 1.2   # 膝を高く引き上げて前へ運ぶ
-                pa = contact_pitch(L, ya, a['off'], False)
-                pitch = pa * (1 - q) ** 1.5 - (10 * smooth01((q - .75) / .25) if b is cs[-1] else 0)   # 最後の踏み込みはかかとから着く
-                x = -sgn * .05
-                return B.foot(L, (x, y, lift), pitch=pitch, yaw=sgn * 3)
-        return B.foot(L, (0, 0, 0))
-
-    def segs(t, ks):
-        # (時刻, 値) の列を、なめらかにつないで読む
-        if t <= ks[0][0]:
-            return ks[0][1]
-        for (t0, a), (t1, b) in zip(ks, ks[1:]):
-            if t <= t1:
-                e = smooth01((t - t0) / max(t1 - t0, 1e-6))
-                return tuple(x + (y - x) * e for x, y in zip(a, b)) if isinstance(a, tuple) else a + (b - a) * e
-        return ks[-1][1]
-    # 体：溜め（深く沈み、前へ倒れ、左肩を前へ）→ 蹴り出し（脚が伸びて体が持ち上がる）→ 駆ける（前傾、上下に弾む）→ 踏み込み（深く沈む）
-    HZ = [(0, -.02), (.14, -.18), (.3, -.3), (.35, -.32), (.47, -.13), (.66, -.13), (.76, -.23), (.92, -.27), (1.0, -.26)]
-    HY = [(0, 0), (.3, .09), (.36, .08), (.48, -.02), (.7, -.02), (.85, .04), (1.0, .04)]
-    HR = [(0, (2, 0, 4)), (.3, (36, 0, 18)), (.36, (40, 0, 14)), (.5, (30, 0, 4)), (.7, (24, 0, 8)), (.8, (18, 0, 16)), (.9, (14, 0, 4)), (1.0, (14, 0, 4))]
-    SP = [(0, (2, 0, -2)), (.3, (14, 0, -6)), (.5, (10, 0, -2)), (.7, (8, 0, -4)), (.85, (8, 0, -2)), (1.0, (6, 0, 0))]
-    CH = [(0, (0, 0, -2)), (.3, (10, 0, -8)), (.5, (6, 0, -2)), (.72, (4, 0, -6)), (.82, (16, 0, 4)), (1.0, (12, 0, 2))]
+    def sunk(P, dz, pitch=0.0):
+        Q = __import__('copy').deepcopy(P)
+        x, y, z = Q['hips']['p']
+        Q['hips']['p'] = (x, y, z + dz)
+        r = Q['hips']['r']
+        Q['hips']['r'] = (r[0] + pitch, r[1], r[2])
+        return Q
+    # 盾の突進の始まりは体が横を向いた構え（盾を前に出す形）で、正面へ突く槍には合わない。
+    # 溜めは、跳ぶときの低い踏み込みの形を「縮めた」もの：前の右足を体へ引き寄せ、後ろの左足を前へ寄せ、腰をさらに落として胸を前へ倒す。
+    # 足の並びが跳ぶ形と同じなので、そのまま脚を伸ばせば跳べる
+    CR = __import__('copy').deepcopy(LG)
+    for L, dy, pit in (('R', .12, 0), ('L', -.26, 28)):
+        g = CR['leg.' + L]
+        a = g['ankle']
+        g['ankle'] = (a[0], a[1] + dy, a[2])
+        f = g.get('foot', (0, 0, 0))
+        g['foot'] = (f[0] + pit, f[1], f[2])
+    CR = sunk(CR, -.05, 12)
+    CR2 = sunk(CR, -.04, 5)                                  # 溜めきり：さらにぐっと沈む
+    FL = lifted(sunk(LG, .1, 6), .12, .16, 30)               # 宙：低い踏み込みの形のまま、足を浮かせる（前の右膝は引きつけ、後ろの左脚は伸ばす）
     kv = [(0, dict(R=(-.24, -.03, -.36), d=.4, f=(.2, -1, .05))),
-          (.16, dict(R=(-.2, .12, -.36), d=.38, f=(.08, -1, -.04))),
-          (.34, dict(R=(-.22, .2, -.36), d=.38, f=(.06, -1, -.06))),                        # 溜めきる：腰だめに深く引き、穂先を低く構える
-          (.5, dict(R=(-.19, .09, -.34), d=.38, f=(.04, -1, 0))),
-          (.72, dict(R=(-.2, .11, -.34), d=.38, f=(.03, -1, 0))),                            # 駆ける間は腰だめのまま
-          (.82, dict(R=(-.02, -.45, -.16), d=.32, f=(0, -1, -.02), ease='out')),            # 前足が着くと同時に、両腕で正面へ突き出す
-          (.96, dict(R=(-.02, -.46, -.16), d=.32, f=(0, -1, -.02))),
-          (1.25, dict(R=(-.18, -.08, -.34), d=.4, f=(.15, -1, .03)))]
+          (.12, dict(R=(-.22, .2, -.36), d=.38, f=(.06, -1, -.06))),                        # 腰だめに深く引き、穂先を低く構える
+          (.36, dict(R=(-.22, .21, -.36), d=.38, f=(.06, -1, -.06))),
+          (.43, dict(R=(-.02, -.46, -.16), d=.32, f=(0, -1, -.02), ease='out')),            # 蹴ると同時に、両腕で正面へ突き出す
+          (.88, dict(R=(-.02, -.46, -.16), d=.32, f=(0, -1, -.02))),                        # 跳ぶ間も、滑り止まる間も、突いた形のまま
+          (1.15, dict(R=(-.18, -.08, -.34), d=.4, f=(.15, -1, .03)))]
     for k in kv:
         k[1].setdefault('eR', (-.55, .35, -.75)); k[1].setdefault('eL', (.55, -.05, -.85))
+
     def step_to(a, b, q, lift):
         # 足を a から b へ、持ち上げて運ぶ（q：0〜1）
         aa, ab = V(a['ankle']), V(b['ankle'])
-        o = {'ankle': tuple(aa.lerp(ab, q) + V((0, 0, lift * math.sin(math.pi * q)))),
-             'foot': tuple(x + (y - x) * q for x, y in zip(a.get('foot', (0, 0, 0)), b.get('foot', (0, 0, 0)))),
-             'toe': a.get('toe', 0) + (b.get('toe', 0) - a.get('toe', 0)) * q}
-        return o
+        return {'ankle': tuple(aa.lerp(ab, q) + V((0, 0, lift * math.sin(math.pi * q)))),
+                'foot': tuple(x + (y - x) * q for x, y in zip(a.get('foot', (0, 0, 0)), b.get('foot', (0, 0, 0)))),
+                'toe': a.get('toe', 0) + (b.get('toe', 0) - a.get('toe', 0)) * q}
+
+    def body_at(t, s0):
+        if t < .12:                                           # ぐっ：素早く沈む
+            return plerp(s0, CR, smooth01(t / .12))
+        if t < W_:                                            # 溜めたまま、さらに少し沈む（力をためる間）
+            return plerp(CR, CR2, smooth01((t - .12) / (W_ - .12)))
+        if t < .42:                                           # ビュン：脚を伸ばして蹴り、宙の形へ（素早く）
+            return plerp(CR2, FL, ease((t - W_) / (.42 - W_), 'out'))
+        if t < .6:                                            # 宙：形を保つ
+            return FL
+        if t < .66:                                           # 着く：前の右足から床へ
+            return plerp(FL, LG, smooth01((t - .6) / .06))
+        if t < .88:                                           # 突いた形のまま、滑り止まる
+            return LG
+        q = (t - .88) / (D_ - .88)                             # 起き上がる：素材の起き上がりを、そのまま立ち姿へ
+        P = UPF[min(len(UPF) - 1, int(q * (len(UPF) - 1) + .5))] if q < 1 else UPF[-1]
+        return plerp(P, s0, smooth01((q - .35) / .65))
     sp_heavy = []
     NF = 120
     for fr in range(NF + 1):
         u = fr / NF
         t = u / .3 * W_ if u < .3 else W_ + (u - .3) / .15 * A_ if u < .45 else W_ + A_ + (u - .45) / .55 * (D_ - W_ - A_)
-        P = s_st()
-        tb = min(t, 1.0)
-        bob = -.035 * abs(math.sin(math.pi * (s_at(t) / 1.08))) if RUSH[1] < t < .72 else 0   # 走る間、一歩ごとに沈む
-        h = P['hips']
-        h['p'] = (.0, segs(tb, HY), segs(tb, HZ) + bob)
-        h['r'] = segs(tb, HR)
-        P['spine'], P['chest'] = segs(tb, SP), segs(tb, CH)
-        P['neck'] = (0, 0, 0)
-        P['head_abs'] = (2, 0, 0)                                  # 前（敵）を見続ける
-        P['leg.L'], P['leg.R'] = leg_at('L', t), leg_at('R', t)
+        s0 = s_st()
+        P = __import__('copy').deepcopy(body_at(t, s0))
+        # 頭は前（敵）を見続ける。素材の人は低く跳ぶとき床を見る
+        x, y, z = P.get('head_abs', (0, 0, 0))
+        P['head_abs'] = (min(max(x, -15), 10), 0, 0)
+        if t < .14:                                           # 構えから溜めへ：足を持ち上げて置き直す（混ぜるだけだと床を滑る）
+            for L, (b0, b1) in (('R', (0, .1)), ('L', (.03, .14))):
+                q = smooth01((t - b0) / (b1 - b0))
+                P['leg.' + L] = step_to(s0['leg.' + L], CR['leg.' + L], q, .07)
+        if t > .88:                                           # 起き上がる足は、持ち上げて一歩ずつ運ぶ（混ぜるだけだと床を滑る）
+            for L, (b0, b1) in (('L', (.9, 1.1)), ('R', (1.06, 1.24))):
+                a = LG['leg.' + L]
+                q = smooth01((t - b0) / (b1 - b0))
+                P['leg.' + L] = step_to(a, s0['leg.' + L], q, .1) if t < b1 else s0['leg.' + L]
         k = keyed(kv, t)
         P = spear_hands(P, k['R'], k['d'], k['f'], k['eR'], k['eL'])
-        s0 = s_st()
-        legs = {L: P['leg.' + L] for L in 'LR'}
-        if t < .1:
-            P = plerp(s0, P, smooth01(t / .1))
-        if t > 1.0:
-            P = plerp(P, s0, smooth01((t - 1.0) / (D_ - 1.0)))
-        # 構えへ入る・構えから戻るときの足は、持ち上げて一歩ずつ運ぶ（混ぜるだけだと、着いたまま床を滑る）
-        for L, (a0, a1), (b0, b1) in (('R', (0, .12), (1.0, 1.2)), ('L', (.05, .17), (1.14, 1.34))):
-            if t < a1:
-                P['leg.' + L] = step_to(s0['leg.' + L], legs[L], smooth01((t - a0) / (a1 - a0)), .07)
-            elif t > b0:
-                P['leg.' + L] = step_to(legs[L], s0['leg.' + L], smooth01((t - b0) / (b1 - b0)), .08)
-            else:
-                P['leg.' + L] = legs[L]
         floor_guard(P, 'R', 2.6)
         sp_heavy.append((fr / 30, P))
     C['sp_heavy'] = ('raw', sp_heavy, 0)
-    B.rush_info = (RUSH, PLANT, S_END)
+    print('跳び突き：溜め %.2f 秒・跳ぶ %.2f〜%.2f 秒' % (W_, RUSH[0], RUSH[3]))
 
     # 瓶を飲む：素材 2 の「飲む」動き（左手で口へ運ぶ）。右手は剣を下げたまま
     st = stance(B)

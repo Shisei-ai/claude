@@ -1,7 +1,7 @@
-"""効果の絵（風切り・回復の光・血しぶき・砂ぼこり）を 1 枚にまとめる。
+"""効果の絵（風切り・回復の光・血しぶき・砂ぼこり・突きの風）を 1 枚にまとめる。
 素材：Kenney「Particle Pack」（CC0、https://kenney.nl/assets/particle-pack。
 GitHub の写し Calinou/kenney-particle-pack の addons/kenney_particle_pack/ を使用）。
-白い絵の「明るさ×不透明度」を灰色 1 枚（L）にして 128px の升目 4×3 に並べる。
+白い絵の「明るさ×不透明度」を灰色 1 枚（L）にして 128px の升目 4×4 に並べる。
 ゲームでは、光るもの（風切り・回復）はこの灰色を色付きで「足し算」で重ね、
 血と砂ぼこりは灰色を不透明度（alphaMap）として、暗い赤／灰色で塗る。
 使い方: python fx_atlas.py <kenney_particle_pack のフォルダ> <出力 png>
@@ -9,10 +9,11 @@ GitHub の写し Calinou/kenney-particle-pack の addons/kenney_particle_pack/ �
 import sys
 from PIL import Image
 CELLS = ['trace_07', 'circle_05', 'light_01', 'light_03', 'magic_05', 'dirt_01', 'dirt_02', 'dirt_03',
-         'smoke_04', 'smoke_07', 'smoke_05', 'smoke_01']   # 3 段目：砂ぼこり（槍の駆け込み・大剣の叩きつけ）
+         'smoke_04', 'smoke_07', 'smoke_05', 'smoke_01',   # 3 段目：砂ぼこり（槍の駆け込み・大剣の叩きつけ）
+         'trace_04', 'twirl_02', 'muzzle_04', 'trace_01']  # 4 段目：槍の跳び突きの風（円錐に流れる筋・渦の輪・尖った風）
 S = 128
 src, out = sys.argv[1], sys.argv[2]
-A = Image.new('L', (S * 4, S * 3), 0)
+A = Image.new('L', (S * 4, S * 4), 0)
 for i, n in enumerate(CELLS):
     im = Image.open(f'{src}/{n}.png').convert('RGBA')
     r, g, b, a = im.split()
