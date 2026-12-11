@@ -320,6 +320,16 @@ const STRATA=[
  {name:'骨の書庫',sub:'骨に記された記録庫',wall:'#706a55',floor:'#45412e',fog:0x0a0a06,dens:.056,amb:[0x4c4c30,0x080805],flame:0xb8ff7a,decor:'shelf',foes:['knight','wraith','hollow','hound']},
  {name:'深淵',sub:'最初の火の眠る底',wall:'#433746',floor:'#251d28',fog:0x090409,dens:.062,amb:[0x4c2c48,0x050205],flame:0xff4a3a,decor:'crystal',foes:['knight','wraith','hound','knight','hollow']},
 ];
+/* 層ごとの見た目：壁の高さ・模様の大きさ（m）・段の縁の手すり・写真の質感（Poly Haven、CC0）。
+   質感は models/world_N.glb にまとめてある（tools/world/world.py）。読めないときは、起動時に描く質感のまま */
+const THEME=[
+ {wallH:7.5,wallS:3.2,floorS:3,cliffS:3,rail:'parapet',arch:'round',tint:[.62,.58,.54],ftint:[.6,.57,.53]},
+ {wallH:11,wallS:3,floorS:2.4,cliffS:2.6,rail:'balustrade',arch:'pointed',tint:[.5,.6,.66],ftint:[.5,.58,.62]},
+ {wallH:10,wallS:3.4,floorS:2.4,cliffS:3,rail:'wood',arch:'beam',tint:[.72,.66,.52],ftint:[.62,.56,.48]},
+ {wallH:12,wallS:5,floorS:3.2,cliffS:4,rail:'rocks',arch:'rib',tint:[.42,.36,.44],ftint:[.5,.44,.5]},
+];
+const TH_WALL=()=>THEME[L.f>>1].wallH;
+const WORLD=[null,null,null,null];   // 層ごとの素材（読めた時だけ入る）
 const NUM=['一','二','三','四','五','六','七','八'];
 const ED={
  hollow:{name:'亡者',kind:'hum',hp:70,dmg:18,spd:1.3,sight:11,r:.45,range:2.3,arc:2.2,wind:.85,act:.22,rec:1,poise:10,echo:30,body:0x5b5048,head:0x8c8073,eye:0xff5a2a,blade:1.1,bulk:1,s:1,moves:[['melee',0,1.95,3],['h_combo',0,1.95,2],['h_thrust',3,4.2,1.6]]},
@@ -581,13 +591,15 @@ function softTex(){if(texCache.soft)return texCache.soft;const c=document.create
 
 /* ---- 世界座標で陰りを足す（壁の根元・上の闇・床の隅の暗がり・汚れ） ---- */
 const SHN='float hn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5),b=fract(sin(dot(i+vec2(1,0),vec2(127.1,311.7)))*43758.5),c=fract(sin(dot(i+vec2(0,1),vec2(127.1,311.7)))*43758.5),d=fract(sin(dot(i+vec2(1,1),vec2(127.1,311.7)))*43758.5);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}';
+const FH_U={value:null};   // 升ごとの床の高さ（壁・崖の根元の陰りを、手前の床から測る）
 function worldShade(mat,kind,aoTex,holeTex){
- mat.onBeforeCompile=sh=>{sh.uniforms.uAO={value:aoTex||null};sh.uniforms.uHole={value:holeTex||null};sh.uniforms.uAOS={value:new T.Vector2(1/(W*C),1/(HH*C))};
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>','#include <project_vertex>\n{vec4 w=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nvWP=(modelMatrix*w).xyz;}');
-  const code=kind==='deep'?'diffuseColor.rgb*=(.75+.4*hn(vWP.xz*.17+vWP.y*.11))*mix(.5,.3,smoothstep(-2.,-20.,vWP.y));':kind==='water'?'if(texture2D(uHole,vWP.xz*uAOS).r>.5)discard;':kind==='floor'?'if(texture2D(uHole,vWP.xz*uAOS).r>.5)discard;diffuseColor.rgb*=texture2D(uAO,vWP.xz*uAOS).r*(.78+.38*hn(vWP.xz*.21))*(.9+.15*hn(vWP.xz*1.3));'
-   :'diffuseColor.rgb*=mix(.45,1.,smoothstep(0.,1.6,vWP.y))*(1.-.45*smoothstep(3.5,7.,vWP.y))*(.75+.4*hn(vWP.xz*.17+vWP.y*.11))*(.92+.12*hn(vec2(vWP.x+vWP.z,vWP.y)*.9));';
-  sh.uniforms.uDeep={value:mat.userData.deep||new T.Color(0)};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;uniform sampler2D uAO,uHole;uniform vec2 uAOS;uniform vec3 uDeep;\n'+SHN).replace('#include <map_fragment>','#include <map_fragment>\n'+code)
-  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+(kind==='deep'?'totalEmissiveRadiance+=uDeep*diffuseColor.rgb*smoothstep(-1.5,-16.,vWP.y)*(.6+.4*hn(vWP.xz*.5+vWP.y*.3));':''))};
+ mat.onBeforeCompile=sh=>{sh.uniforms.uAO={value:aoTex||null};sh.uniforms.uHole={value:holeTex||null};sh.uniforms.uAOS={value:new T.Vector2(1/(W*C),1/(HH*C))};sh.uniforms.uFH=FH_U;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP,vWN;').replace('#include <project_vertex>','#include <project_vertex>\n{vec4 w=vec4(transformed,1.);vec3 wn=objectNormal;\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;wn=mat3(instanceMatrix)*wn;\n#endif\nvWP=(modelMatrix*w).xyz;vWN=normalize(mat3(modelMatrix)*wn);}');
+  const RY='float ry=vWP.y-texture2D(uFH,(vWP.xz+vWN.xz*.6)*uAOS).r;';
+  const code=kind==='deep'?RY+'diffuseColor.rgb*=(.75+.4*hn(vWP.xz*.17+vWP.y*.11))*mix(.5,.3,smoothstep(-2.,-20.,ry));':kind==='water'?'if(texture2D(uHole,vWP.xz*uAOS).r>.5)discard;':kind==='floor'?'if(texture2D(uHole,vWP.xz*uAOS).r>.5)discard;diffuseColor.rgb*=texture2D(uAO,vWP.xz*uAOS).r*(.78+.38*hn(vWP.xz*.21))*(.9+.15*hn(vWP.xz*1.3));'
+   :RY+'diffuseColor.rgb*=mix(.45,1.,smoothstep(0.,1.6,ry))*(1.-.45*smoothstep(3.5,9.,ry))*(.75+.4*hn(vWP.xz*.17+vWP.y*.11))*(.92+.12*hn(vec2(vWP.x+vWP.z,vWP.y)*.9));';
+  sh.uniforms.uDeep={value:mat.userData.deep||new T.Color(0)};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP,vWN;uniform sampler2D uAO,uHole,uFH;uniform vec2 uAOS;uniform vec3 uDeep;\n'+SHN).replace('#include <map_fragment>','#include <map_fragment>\n'+code)
+  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+(kind==='deep'?'totalEmissiveRadiance+=uDeep*diffuseColor.rgb*smoothstep(-1.5,-16.,ry)*(.6+.4*hn(vWP.xz*.5+vWP.y*.3));':''))};
  mat.customProgramCacheKey=()=>'ws_'+kind;return mat}
 
 /* ---- 揺れる布（外套・法衣・旗） ---- */
@@ -631,9 +643,9 @@ function gateMat(){const u=T.UniformsUtils.merge([T.UniformsLib.fog,{uC:{value:n
 
 /* ---- 形の組み立て：部品を色ごと・質感ごとに一つの形へまとめ、描画の回数を減らす ---- */
 const _m4=new T.Matrix4(),_q=new T.Quaternion(),_e=new T.Euler(),_v=new T.Vector3(),_s=new T.Vector3();
-function PB(){const L={};let F=null;const api={
- at(x,y,z,ry){F=x===undefined?null:new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(0,ry||0,0)),new T.Vector3(1,1,1));return api},
- add(k,g,col,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=sx,sz=sx){_m4.compose(_v.set(x,y,z),_q.setFromEuler(_e.set(rx,ry,rz)),_s.set(sx,sy,sz));if(F)_m4.premultiply(F);(L[k]=L[k]||[]).push([g,_m4.clone(),new T.Color(col)]);return api},
+function PB(gf){const L={};let F=null;const api={
+ at(x,y,z,ry){F=x===undefined?null:new T.Matrix4().compose(new T.Vector3(x,y+(gf?gf(x,z):0),z),new T.Quaternion().setFromEuler(new T.Euler(0,ry||0,0)),new T.Vector3(1,1,1));return api},
+ add(k,g,col,x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=sx,sz=sx){_m4.compose(_v.set(x,y+(gf&&!F?gf(x,z):0),z),_q.setFromEuler(_e.set(rx,ry,rz)),_s.set(sx,sy,sz));if(F)_m4.premultiply(F);(L[k]=L[k]||[]).push([g,_m4.clone(),new T.Color(col)]);return api},
  build(keep=true){const out={};for(const k in L){out[k]=mergeCol(L[k]);out[k].userData.keep=keep}return out}};return api}
 function mergeCol(list){let n=0;const arr=list.map(([g,m,c])=>{const q=g.index?g.toNonIndexed():g.clone();q.applyMatrix4(m);n+=q.attributes.position.count;return[q,c]});
  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),uv=new Float32Array(n*2);let o=0;
@@ -741,28 +753,32 @@ function buildLevel(f){
  L=Object.assign(gen,{f,S,boss,grp,circles:[],lights:[],inter:[],spawns:[],flames:[],fogs:[],explored:new Uint8Array(W*HH),flow:new Int16Array(W*HH),bonfires:[],fight:false,seal:false,bossE:null,dropM:null,pb:PB(),X,sounds:[],shaftList:[],secret:null,draft:null,abyss:null,gateIt:null,shutIt:null,shade:null,wallM:null,wallIdx:null,hunt:null,beastE:null,hunter:null,pillars:[],pillarM:null,wallMat:null,carcass:false,ashF:0,npcs:{}});
  if(X.secret&&SV.secrets.includes('s'+f))L.g[X.secret.ey*W+X.secret.ex]=1;
  scene.fog.color.set(S.fog);scene.fog.density=S.dens;scene.background.set(S.fog);hemi.color.set(S.amb[0]);hemi.groundColor.set(S.amb[1]);
- // 壁（石積み・凹凸・根元の陰り）
- const walls=[];for(let y=0;y<HH;y++)for(let x=0;x<W;x++){if(L.g[y*W+x])continue;let near=false;for(let dy=-1;dy<=1&&!near;dy++)for(let dx=-1;dx<=1;dx++){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<W&&ny<HH&&L.g[ny*W+nx]){near=true;break}}if(near)walls.push([x,y])}
- const wt=tex('wall',S.wall),wmat=worldShade(lam(0xffffff,{map:wt.map,normalMap:wt.normalMap,roughnessMap:wt.roughnessMap,roughness:1,normalScale:new T.Vector2(1.3,1.3)}),'wall');
- const tall=walls.filter(([x,y])=>X.tall.has(y*W+x));
- const wm=new T.InstancedMesh(WALL_G,wmat,walls.length+tall.length*2),dm=new T.Object3D(),tc=new T.Color();
- walls.forEach(([x,y],i)=>{dm.position.set(cc(x),3.5,cc(y));dm.updateMatrix();wm.setMatrixAt(i,dm.matrix);wm.setColorAt(i,tc.setScalar(.82+R()*.3));if(X.secret&&x===X.secret.ex&&y===X.secret.ey)L.wallIdx=i});
- // 大穴を囲む壁は高く積み上げる（井戸の竪穴）
- tall.forEach(([x,y],k)=>[10.5,17.5].forEach((yy,q)=>{dm.position.set(cc(x),yy,cc(y));dm.updateMatrix();wm.setMatrixAt(walls.length+k*2+q,dm.matrix);wm.setColorAt(walls.length+k*2+q,tc.setScalar(.7+R()*.25))}));
- wm.castShadow=wm.receiveShadow=true;grp.add(wm);L.wallM=wm;L.wallMat=wmat;
+ // 獣の道すじ（平らなうちに決める）と、地形の高さ
  L.hunt=planHunt(f);
+ {const H=planHeights(gen,X,f,L.hunt);L.hc=H.hc;L.ax=H.ax;L.sl=H.sl;L.motifs=H.motifs;L.hAtt=H.attempt;L.roomOf=H.roomOf;
+  L.secretCells=null;if(X.secret){const s=X.secret;L.secretCells=new Set();for(let y=s.y;y<s.y+s.h;y++)for(let x=s.x;x<s.x+s.w;x++)L.secretCells.add(y*W+x)}}
+ // これから置く物は、置いた所の床の高さへ持ち上げる（地形そのものなど、世界の座標で作った物は userData.abs）
+ {const add0=grp.add.bind(grp);grp.add=(...os)=>{for(const o of os)if(!o.userData.abs&&(o.position.x!==0||o.position.z!==0))o.position.y+=ghN(o.position.x,o.position.z);return add0(...os)}}
+ L.pb=PB(ghN);
+ // 地形（床・崖・壁）
+ const tc=new T.Color(),dm=new T.Object3D(),TM=terrainMats(f);L.tm=TM;L.wallMat=TM.wall;
+ const TG=buildTerrain(R);
+ for(const[k,m]of[['Wm',TM.wall],['Cl',TM.cliff]]){if(!TG[k])continue;const me=new T.Mesh(TG[k],m);me.castShadow=me.receiveShadow=true;me.userData.abs=true;grp.add(me)}
+ if(TG.Ws){const me=new T.Mesh(TG.Ws,TM.wall);me.castShadow=me.receiveShadow=true;me.userData.abs=true;grp.add(me);L.secretWall=me}
+ decorTerrain(TG,R);
  // 部屋の中身
  const pil=[];const circ=(x,z,r)=>L.circles.push({x,z,r});
  const nonStart=L.rooms.filter(r=>r!==L.start&&!r.arena);
  for(const r of L.rooms){
-  if((r.w>=7&&r.h>=7||L.hunt&&L.hunt.route.includes(r)&&r.w>=6&&r.h>=6)&&!r.hole){const m=r.arena?3:2;[[r.x+m,r.y+m],[r.x+r.w-m,r.y+m],[r.x+m,r.y+r.h-m],[r.x+r.w-m,r.y+r.h-m]].forEach(([x,y])=>{pil.push([x*C,y*C]);circ(x*C,y*C,1.15)})}
-  else if(L.hunt&&L.hunt.route.includes(r)&&r.w>=5&&r.h>=5){[[r.x+1,r.y+1],[r.x+r.w-1,r.y+r.h-1]].forEach(([x,y])=>{pil.push([x*C,y*C]);circ(x*C,y*C,1.15)})}
+  const pOK=(x,y)=>{const ks=[(y-1)*W+x-1,(y-1)*W+x,y*W+x-1,y*W+x];return ks.every(k=>!L.ax[k]&&Math.abs(L.hc[k]-L.hc[ks[0]])<.01&&L.g[k]===1)};
+  if((r.w>=7&&r.h>=7||L.hunt&&L.hunt.route.includes(r)&&r.w>=6&&r.h>=6)&&!r.hole){const m=r.arena?3:2;[[r.x+m,r.y+m],[r.x+r.w-m,r.y+m],[r.x+m,r.y+r.h-m],[r.x+r.w-m,r.y+r.h-m]].forEach(([x,y])=>{if(!pOK(x,y))return;pil.push([x*C,y*C]);circ(x*C,y*C,1.15)})}
+  else if(L.hunt&&L.hunt.route.includes(r)&&r.w>=5&&r.h>=5){[[r.x+1,r.y+1],[r.x+r.w-1,r.y+r.h-1]].forEach(([x,y])=>{if(!pOK(x,y))return;pil.push([x*C,y*C]);circ(x*C,y*C,1.15)})}
   const corners=[[r.x+.5,r.y+.5],[r.x+r.w-.5,r.y+.5],[r.x+.5,r.y+r.h-.5],[r.x+r.w-.5,r.y+r.h-.5]];
   const nb=r.arena?4:X.dark.includes(r)?0:2;for(let k=0;k<nb;k++){const[cx,cy]=r.arena?corners[k]:corners.splice(Math.floor(R()*corners.length),1)[0];brazier(cx*C,cy*C,S.flame)}
   if(r!==L.start&&!r.arena&&!r.hole&&!X.tabs.some(t=>t.r===r)&&!(L.hunt&&L.hunt.nest===r))decor(r,R,S);
   scatter(r,R,S);
  }
- if(pil.length){const pm=new T.InstancedMesh(PILLAR_G,wmat,pil.length);pil.forEach(([x,z],i)=>{dm.position.set(x,0,z);dm.rotation.y=R()*6;dm.updateMatrix();pm.setMatrixAt(i,dm.matrix);pm.setColorAt(i,tc.setScalar(.85+R()*.25))});pm.castShadow=pm.receiveShadow=true;grp.add(pm);L.pillarM=pm;L.pillars=pil.map(([x,z],i)=>({x,z,i,r:1.15,down:SV.ruin.includes(f+':'+i)}));L.pillars.forEach(p=>{if(p.down)ruinPillar(p)})}
+ if(pil.length){const pm=new T.InstancedMesh(PILLAR_G,TM.pillar||TM.wall,pil.length);pm.userData.abs=true;pil.forEach(([x,z],i)=>{dm.position.set(x,gh(x+.1,z+.1),z);dm.scale.set(1,TH_WALL()/7,1);dm.rotation.y=R()*6;dm.updateMatrix();pm.setMatrixAt(i,dm.matrix);pm.setColorAt(i,tc.setScalar(.85+R()*.25))});pm.castShadow=pm.receiveShadow=true;grp.add(pm);L.pillarM=pm;L.pillars=pil.map(([x,z],i)=>({x,z,i,r:1.15,down:SV.ruin.includes(f+':'+i)}));L.pillars.forEach(p=>{if(p.down)ruinPillar(p)})}
  // 残り火
  bonfire(cc(L.start.cx),cc(L.start.cy));
  if(L.pre)bonfire(cc(L.pre.cx),cc(L.pre.cy));
@@ -789,15 +805,17 @@ function buildLevel(f){
  addParts(grp,L.pb.build(false),levelMats());
  if(L.secret&&SV.secrets.includes('s'+f))openSecret(false);
  L.pb=null;
- // 床（敷石・壁際と物陰の暗がり）
- const ft=tex('floor',S.floor);[ft.map,ft.normalMap,ft.roughnessMap].forEach(t=>t.repeat.set(W*C/4,HH*C/4));
+ // 床（敷石・階段。壁際・崖の下・物陰の暗がり）
  const ao=makeAO();L.ao=ao;
  const hd=new Uint8Array(W*HH*4);for(let i=0;i<W*HH;i++){const v=L.g[i]===HOLE?255:0;hd[i*4]=v;hd[i*4+3]=255}const holeT=new T.DataTexture(hd,W,HH);holeT.needsUpdate=true;L.holeT=holeT;
- const fm=worldShade(lam(0xffffff,{map:ft.map,normalMap:ft.normalMap,roughnessMap:ft.roughnessMap,roughness:S.water?.7:1,normalScale:new T.Vector2(.9,.9)}),'floor',ao,holeT);
- const fl=mesh(new T.PlaneGeometry(W*C,HH*C),fm,W*C/2,0,HH*C/2,grp);fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;
- if(S.water){const wn=detailNormal().clone();wn.needsUpdate=true;wn.repeat.set(W*C/7,HH*C/7);
-  const w=mesh(new T.PlaneGeometry(W*C,HH*C),new T.MeshStandardMaterial({color:0x08161b,roughness:.05,metalness:0,transparent:true,opacity:.66,normalMap:wn,normalScale:new T.Vector2(.25,.25),envMapIntensity:1.6,depthWrite:false}),W*C/2,.14,HH*C/2,grp);
-  w.rotation.x=-Math.PI/2;w.receiveShadow=true;w.renderOrder=2;L.water=w;L.waterN=wn;worldShade(w.material,'water',null,holeT)}
+ {const fm=TM.floorMat(ao,holeT);L.tm.floor=fm;const me=new T.Mesh(TG.F,fm);me.receiveShadow=true;me.userData.abs=true;grp.add(me);L.floorM=me}
+ // 水：沈んだ床に溜まる（沈みの聖堂）
+ if(S.water){const wn=detailNormal().clone();wn.needsUpdate=true;wn.repeat.set(W*C/7,HH*C/7);L.waterN=wn;L.waters=[];
+  const wmat=new T.MeshStandardMaterial({color:0x08161b,roughness:.05,metalness:0,transparent:true,opacity:.7,normalMap:wn,normalScale:new T.Vector2(.25,.25),envMapIntensity:1.6,depthWrite:false});
+  for(const m of L.motifs){if(m.kind!=='pit')continue;const r=m.r,y=r.lv-m.D+Math.min(1.1,m.D*.42);
+   const w=new T.Mesh(new T.PlaneGeometry((r.w-2)*C,(r.h-2)*C).rotateX(-Math.PI/2),wmat);w.position.set((r.x+r.w/2)*C,y,(r.y+r.h/2)*C);w.userData.abs=true;w.userData.y0=y;w.renderOrder=2;grp.add(w);L.waters.push(w)}
+  // 通路の低い所にも、浅い水たまり
+  L.water=L.waters[0]||null}
  setFogVisible();
  if(SV.drop&&SV.drop.f===f)placeDrop();
  if(L.hunt){const S=beastSV(L.hunt.B.id);S.mode='nest';S.loose.forEach(l=>placeFlame(l.id,l.x,l.z));if(S.ret>0&&S.x!=null)placeRet(S.x-2.4,S.z)}
@@ -808,6 +826,9 @@ function buildLevel(f){
 // 床の暗がり：通れる所を白く塗り、物の足元を黒く落としてぼかす
 function makeAO(){const S=16,w=W*S,h=HH*S,a=new Float32Array(w*h);
  for(let j=0;j<HH;j++)for(let i=0;i<W;i++)if(L.g[j*W+i])for(let y=0;y<S;y++)a.fill(1,(j*S+y)*w+i*S,(j*S+y)*w+i*S+S);
+ // 崖の下（隣の床が高い所）も、壁際と同じように陰る
+ for(let j=1;j<HH-1;j++)for(let i=1;i<W-1;i++){if(!L.g[j*W+i])continue;for(const[dx,dy]of D4){if(!L.g[(j+dy)*W+i+dx])continue;const[me,ot]=edgeH(i,j,dx,dy);if(ot-me<.5)continue;
+  const b=Math.round(S*.3);for(let y=0;y<S;y++)for(let x=0;x<S;x++){const d=dx>0?S-1-x:dx<0?x:dy>0?S-1-y:y;if(d<b)a[(j*S+y)*w+i*S+x]*=.15+.85*d/b}}}
  for(const c of L.circles){const cx=c.x/C*S,cz=c.z/C*S,r=c.r/C*S*1.5;for(let y=Math.max(0,Math.floor(cz-r));y<=Math.min(h-1,cz+r);y++)for(let x=Math.max(0,Math.floor(cx-r));x<=Math.min(w-1,cx+r);x++){const d=Math.hypot(x-cx,y-cz)/r;if(d<1)a[y*w+x]*=.3+.7*d*d}}
  const tmp=new Float32Array(w*h),blur=(src,dst,rad,hor)=>{const n=rad*2+1;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0;for(let k=-rad;k<=rad;k++){const xx=hor?clamp(x+k,0,w-1):x,yy=hor?y:clamp(y+k,0,h-1);s+=src[yy*w+xx]}dst[y*w+x]=s/n}};
  for(let it=0;it<2;it++){blur(a,tmp,4,true);blur(tmp,a,4,false)}
@@ -893,15 +914,16 @@ function setFogVisible(){const on=L.boss&&!SV.bosses.includes(L.f);L.fogs.forEac
 /* ================= グリッドの当たり判定 ================= */
 function solid(i,j){if(i<0||j<0||i>=W||j>=HH)return true;const v=L.g[j*W+i];return v===0||v===4||v===5||v===6||(v===3&&L.seal)}
 function collide(o,r){
- const i0=Math.floor((o.x-r)/C),i1=Math.floor((o.x+r)/C),j0=Math.floor((o.z-r)/C),j1=Math.floor((o.z+r)/C);
- for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){if(!solid(i,j))continue;const nx=clamp(o.x,i*C,(i+1)*C),nz=clamp(o.z,j*C,(j+1)*C),dx=o.x-nx,dz=o.z-nz,d2=dx*dx+dz*dz;
+ const i0=Math.floor((o.x-r)/C),i1=Math.floor((o.x+r)/C),j0=Math.floor((o.z-r)/C),j1=Math.floor((o.z+r)/C),oy=o.y!==undefined?o.y:gh(o.x,o.z);
+ // 壁に加えて、足もとと高さの合わない升（崖の上・下）も通れない。落ちることも、よじ登ることもない
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const nx=clamp(o.x,i*C,(i+1)*C),nz=clamp(o.z,j*C,(j+1)*C);if(!solid(i,j)&&Math.abs(cellH(i,j,nx,nz)-oy)<=CLIMB)continue;const dx=o.x-nx,dz=o.z-nz,d2=dx*dx+dz*dz;
   if(d2<r*r){if(d2>1e-8){const d=Math.sqrt(d2),k=(r-d)/d;o.x+=dx*k;o.z+=dz*k}else{const cx=(i+.5)*C,cz=(j+.5)*C;if(Math.abs(o.x-cx)>Math.abs(o.z-cz))o.x=o.x<cx?i*C-r:(i+1)*C+r;else o.z=o.z<cz?j*C-r:(j+1)*C+r}}}
- for(const c of L.circles){const dx=o.x-c.x,dz=o.z-c.z,m=c.r+r;if(dx>m||dx<-m||dz>m||dz<-m)continue;const d=Math.hypot(dx,dz);if(d<m&&d>1e-5){o.x=c.x+dx/d*m;o.z=c.z+dz/d*m}}}
+ for(const c of L.circles){const dx=o.x-c.x,dz=o.z-c.z,m=c.r+r;if(dx>m||dx<-m||dz>m||dz<-m)continue;if(c.y===undefined)c.y=gh(c.x,c.z);if(Math.abs(c.y-oy)>2.2)continue;const d=Math.hypot(dx,dz);if(d<m&&d>1e-5){o.x=c.x+dx/d*m;o.z=c.z+dz/d*m}}}
 function los(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/.6);for(let k=1;k<n;k++){const t=k/n;if(solid(Math.floor(lerp(ax,bx,t)/C),Math.floor(lerp(az,bz,t)/C)))return false}return true}
 function computeFlow(){const d=L.flow;d.fill(-1);const pi=Math.floor(P.x/C),pj=Math.floor(P.z/C);if(solid(pi,pj))return;const q=[pj*W+pi];d[q[0]]=0;
- for(let h=0;h<q.length;h++){const c=q[h],x=c%W,y=(c/W)|0;if(d[c]>30)continue;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(solid(nx,ny))continue;const n=ny*W+nx;if(d[n]<0){d[n]=d[c]+1;q.push(n)}}}}
+ for(let h=0;h<q.length;h++){const c=q[h],x=c%W,y=(c/W)|0;if(d[c]>30)continue;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(solid(nx,ny)||!edgeOK(x,y,dx,dy))continue;const n=ny*W+nx;if(d[n]<0){d[n]=d[c]+1;q.push(n)}}}}
 function flowDir(e){const i=Math.floor(e.x/C),j=Math.floor(e.z/C),cur=L.flow[j*W+i];if(cur<0)return null;let best=null,bd=cur;
- for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=(j+dy)*W+i+dx,v=L.flow[n];if(v>=0&&v<bd&&!solid(i+dx,j+dy)){bd=v;best=[dx,dy]}}
+ for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=(j+dy)*W+i+dx,v=L.flow[n];if(v>=0&&v<bd&&!solid(i+dx,j+dy)&&edgeOK(i,j,dx,dy)){bd=v;best=[dx,dy]}}
  if(!best)return null;const tx=cc(i+best[0])-e.x,tz=cc(j+best[1])-e.z,l=Math.hypot(tx,tz)||1;return[tx/l,tz/l]}
 
 /* ================= 探索：地形の仕掛け ================= */
@@ -964,6 +986,298 @@ function planExplore(gen,f,boss){
  const lit=plain.filter(r=>!X.dark.includes(r)&&!X.tabs.some(t=>t.r===r));if(lit.length)X.shafts.push(lit[Math.floor(R()*lit.length)]);
  return X}
 
+
+/* ================= 立体の地形：部屋の段・回廊・沈んだ床・通路の階段 =================
+   床は升ごとに「中心の高さ hc」と「傾き」を持つ。ax＝0 平ら／1 x へ傾く／2 z へ傾く、sl＝1m あたりの上がり。
+   部屋は、入口からの道のりで少しずつ低くなる（井戸を降りていく）。部屋の中には、段の形（MOTIF）を置く：
+     gallery 回廊：壁ぎわの一辺が高い。階段で上がる     pit 沈んだ床：縁と十字の土手道を残し、四隅が沈む
+     terrace 段丘：部屋の半分が一段高い。中央に大階段
+   通路は、つながる部屋の高さのあいだを、まっすぐな所で階段にしてつなぐ（曲がり角・分かれ道は平ら）。
+   隣の升と境目で高さがそろわない所は崖（行き来できない）。高い側には手すりか低い壁を立てる */
+const STEP_OK=.35,CLIMB=.6;
+function cellH(i,j,x,z){if(!L||!L.hc)return 0;i=i<0?0:i>=W?W-1:i;j=j<0?0:j>=HH?HH-1:j;const k=j*W+i,h=L.hc[k],a=L.ax[k];if(!a)return h;
+ return a===1?h+L.sl[k]*clamp(x-(i+.5)*C,-C/2,C/2):h+L.sl[k]*clamp(z-(j+.5)*C,-C/2,C/2)}
+function gh(x,z){return cellH(Math.floor(x/C),Math.floor(z/C),x,z)}
+// 壁の升に掛けた物（松明・旗など）は、いちばん近い床の高さに合わせる
+function ghN(x,z){const i=Math.floor(x/C),j=Math.floor(z/C);if(!L||!L.hc)return 0;if(i<0||j<0||i>=W||j>=HH||L.g[j*W+i])return cellH(i,j,x,z);
+ let best=null,bd=1e9;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+dx,nj=j+dy;if(ni<0||nj<0||ni>=W||nj>=HH||!L.g[nj*W+ni])continue;
+  const d=Math.hypot(x-clamp(x,ni*C,(ni+1)*C),z-clamp(z,nj*C,(nj+1)*C));if(d<bd){bd=d;best=[ni,nj]}}
+ return best?cellH(best[0],best[1],x,z):cellH(i,j,x,z)}
+const WALKV=v=>v===1||v===3||v===6;
+function edgeH(i,j,dx,dy){const ex=(i+.5+dx*.5)*C,ez=(j+.5+dy*.5)*C;return[cellH(i,j,ex,ez),cellH(i+dx,j+dy,ex,ez)]}
+function edgeOK(i,j,dx,dy){const[a,b]=edgeH(i,j,dx,dy);return Math.abs(a-b)<STEP_OK}
+// 地形の高さを考えた道のり（行き来できる境目だけをたどる）
+function bfsW(sx,sy,maxD=9999,pass=v=>v===1||v===3){const g=L.g,d=new Int16Array(W*HH).fill(-1);if(sx<0||sy<0||sx>=W||sy>=HH||!pass(g[sy*W+sx]))return d;const q=[sy*W+sx];d[q[0]]=0;
+ for(let h=0;h<q.length;h++){const c=q[h],x=c%W,y=(c/W)|0;if(d[c]>=maxD)continue;for(const[dx,dy]of D4){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=HH)continue;const n=ny*W+nx;if(d[n]>=0||!pass(g[n])||!edgeOK(x,y,dx,dy))continue;d[n]=d[c]+1;q.push(n)}}return d}
+// 歩いてまっすぐ行けるか（升をまたぐたびに境目の高さを見る）
+function walkLine(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/.5);let pi=Math.floor(ax/C),pj=Math.floor(az/C);
+ for(let k=1;k<=n;k++){const t=k/n,i=Math.floor(lerp(ax,bx,t)/C),j=Math.floor(lerp(az,bz,t)/C);if(i===pi&&j===pj)continue;if(solid(i,j))return false;
+  const dx=i-pi,dy=j-pj;if(Math.abs(dx)+Math.abs(dy)===1){if(!edgeOK(pi,pj,dx,dy))return false}
+  else{const a=!solid(pi+dx,pj)&&edgeOK(pi,pj,dx,0)&&edgeOK(pi+dx,pj,0,dy),b=!solid(pi,pj+dy)&&edgeOK(pi,pj,0,dy)&&edgeOK(pi,pj+dy,dx,0);if(!a&&!b)return false}
+  pi=i;pj=j}return true}
+
+// 層ごとの地形の性格：降りる深さ・部屋の段の形の出やすさ・段の高さ
+const TERRAIN=[
+ {drop:9,jit:1.2,p:.85,mot:{pit:.3,gallery:.3,terrace:.2,dais:.2},gh:2.4,ph:2.4},   // 灰の回廊：納骨の竪穴・壁龕の回廊・棺の壇
+ {drop:8,jit:1.2,p:.85,mot:{pit:.45,gallery:.3,terrace:.1,dais:.15},gh:3.2,ph:2.4},   // 沈みの聖堂：水に沈んだ身廊・聖歌隊の桟敷・祭壇
+ {drop:12,jit:1.8,p:.9,mot:{gallery:.45,pit:.15,terrace:.2,dais:.2},gh:3.6,ph:3.6},  // 骨の書庫：書架の回廊が幾重にも・閲覧台
+ {drop:16,jit:2.4,p:.9,mot:{terrace:.35,pit:.35,dais:.2,gallery:.1},gh:3.6,ph:4.8},    // 深淵：崖と裂け目・岩の高台
+];
+function planHeights(gen,X,f,hunt){
+ const TR=TERRAIN[f>>1],g=gen.g,rooms=gen.rooms;
+ const roomOf=new Int16Array(W*HH).fill(-1);rooms.forEach((r,ri)=>{for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++)roomOf[y*W+x]=ri});
+ // 道のり（入口から）で部屋の高さを決める
+ const d0=bfsG(g,gen.start.cx,gen.start.cy,v=>WALKV(v));let dmax=1;rooms.forEach(r=>dmax=Math.max(dmax,d0[r.cy*W+r.cx]));
+ const keep=r=>r.arena||r.hole||(hunt&&(hunt.route.includes(r)||hunt.nest===r))||X.tabs.some(t=>t.r===r);
+ const isDoor=(r,x,y)=>{if(!inRect(r,x,y,0))return false;for(const[dx,dy]of D4){const nx=x+dx,ny=y+dy;if(!inRect(r,nx,ny,0)&&g[ny*W+nx]&&g[ny*W+nx]!==HOLE)return true}return false};
+ // 平らな踊り場（曲がり角・分かれ道）がふたつ以上の部屋に接するなら、その部屋どうしは同じ高さにそろえる（そろえないと踊り場の縁が崖になる）
+ const rgp=rooms.map((_,i)=>i),rfind=a=>{while(rgp[a]!==a)a=rgp[a]=rgp[rgp[a]];return a};
+ {const sec=new Set();if(X.secret){const s=X.secret;for(let y=s.y;y<s.y+s.h;y++)for(let x=s.x;x<s.x+s.w;x++)sec.add(y*W+x)}
+  const ff=new Set();if(X.gate)ff.add(X.gate.y*W+X.gate.x);gen.doors.forEach(d=>ff.add(d.y*W+d.x));if(X.secret)ff.add(X.secret.oy*W+X.secret.ox);
+  const fl=new Uint8Array(W*HH),par=new Int32Array(W*HH).map((_,i)=>i),find=a=>{while(par[a]!==a)a=par[a]=par[par[a]];return a};
+  const wk=(x,y)=>x>=0&&y>=0&&x<W&&y<HH&&WALKV(g[y*W+x]);
+  for(let y=0;y<HH;y++)for(let x=0;x<W;x++){const k=y*W+x;if(roomOf[k]>=0||!WALKV(g[k])||sec.has(k))continue;const nb=D4.filter(([dx,dy])=>wk(x+dx,y+dy));
+   if(!(nb.length===2&&!ff.has(k)&&nb[0][0]===-nb[1][0]&&nb[0][1]===-nb[1][1]))fl[k]=1}
+  for(let y=0;y<HH;y++)for(let x=0;x<W;x++){const k=y*W+x;if(!fl[k])continue;for(const[dx,dy]of[[1,0],[0,1]]){const n=(y+dy)*W+x+dx;if(x+dx<W&&y+dy<HH&&fl[n])par[find(k)]=find(n)}}
+  const touch=new Map();for(let y=0;y<HH;y++)for(let x=0;x<W;x++){const k=y*W+x;if(!fl[k])continue;for(const[dx,dy]of D4){if(!wk(x+dx,y+dy))continue;const ri=roomOf[(y+dy)*W+x+dx];if(ri<0)continue;const c=find(k);if(!touch.has(c))touch.set(c,ri);else rgp[rfind(ri)]=rfind(touch.get(c))}}}
+ const sameLv=LV=>{const sm=new Map();rooms.forEach((r,i)=>{const c=rfind(i);if(!sm.has(c))sm.set(c,[0,0,null]);const q=sm.get(c);q[0]+=LV[i];q[1]++;if(r===gen.start||r.arena)q[2]=LV[i]});rooms.forEach((r,i)=>{const q=sm.get(rfind(i));LV[i]=q[2]!==null?q[2]:Math.round(q[0]/q[1]*4)/4})};
+ for(let attempt=0;attempt<11;attempt++){
+  const R0=rng(5150+f*101+attempt*7),sc=attempt<6?1:attempt<8?.75:attempt<10?.45:0;   // 試しても駄目なら段差を浅くし、最後は平らに戻す
+  const LV=rooms.map(r=>{const t=d0[r.cy*W+r.cx]/dmax;const lv=-TR.drop*t+(r===gen.start||r.arena?0:(Math.floor(R0()*3)-1)*TR.jit);return Math.round(lv*sc*2)/2});sameLv(LV);
+  // 通路の坂が急すぎたら、その通路につながる部屋どうしの高さの差を縮めて、やり直す
+  for(let fix=0;fix<8;fix++){
+  const R=rng(7310+f*131+attempt*17);
+  const hc=new Float32Array(W*HH),ax=new Uint8Array(W*HH),sl=new Float32Array(W*HH),fixed=new Uint8Array(W*HH),motifs=[];
+  rooms.forEach((r,ri)=>{const lv=LV[ri];r.lv=lv;
+   for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){hc[y*W+x]=lv;fixed[y*W+x]=1}});
+  // 部屋の中の段
+  const setRamp=(x,y,axis,e0,e1)=>{const k=y*W+x;hc[k]=(e0+e1)/2;ax[k]=axis;sl[k]=(e1-e0)/C};   // e0：座標の小さい側の縁の高さ
+  // 部屋の形：好みの順にためし、合うものを使う（ほとんどの部屋に何かしらの段がある）
+  const MOT={
+   // 回廊：壁ぞいの高い桟敷。奥行き 10 升以上なら二升幅で高く、広ければ向かいにも
+   gallery(r){const cx=r.cx,cy=r.cy,lv=r.lv;const sides=[[0,-1],[0,1],[-1,0],[1,0]].sort(()=>R()-.5);let got=0;
+    for(const[sx,sy]of sides){const horiz=sy!==0,len=horiz?r.w:r.h,dep=horiz?r.h:r.w;if(len<5||dep<5)continue;const bd=dep>=10?2:1;let H=(bd===2?TR.gh+1.2:TR.gh)*(.9+R()*.2);if(dep<7)H=Math.min(H,2.5);const n=H>2.5?2:1;
+     const band=[];for(let a=0;a<len;a++)for(let b=0;b<bd;b++){const x=horiz?r.x+a:(sx<0?r.x+b:r.x+r.w-1-b),y=horiz?(sy<0?r.y+b:r.y+r.h-1-b):r.y+a;band.push([x,y])}
+     if(band.some(([x,y])=>isDoor(r,x,y)||(x===cx&&y===cy)||hc[y*W+x]!==lv||ax[y*W+x]))continue;
+     const spots=[1,len-2].filter(a=>len>=8||a===1);const stairs=[];let ok=true;
+     for(const a of spots){const cells=[];for(let s=0;s<n;s++){const b=bd+s,x=horiz?r.x+a:(sx<0?r.x+b:r.x+r.w-1-b),y=horiz?(sy<0?r.y+b:r.y+r.h-1-b):r.y+a;if((x===cx&&y===cy)||isDoor(r,x,y)||hc[y*W+x]!==lv||ax[y*W+x])ok=false;cells.push([x,y,s])}stairs.push(cells)}
+     if(!ok)continue;
+     band.forEach(([x,y])=>hc[y*W+x]=lv+H);
+     for(const cells of stairs)for(const[x,y,s]of cells){const hi=lv+H*(1-s/n),lo=lv+H*(1-(s+1)/n);
+      if(horiz)setRamp(x,y,2,sy<0?hi:lo,sy<0?lo:hi);else setRamp(x,y,1,sx<0?hi:lo,sx<0?lo:hi)}
+     motifs.push({r,kind:'gallery',side:[sx,sy],bd,H});got++;if(got>=2||dep<9||R()<.5)break}
+    return got>0},
+   // 沈んだ床：大きな部屋は中の十字の土手道を残して四つの穴、小さな部屋は真ん中をひとつ沈める
+   pit(r){const cx=r.cx,cy=r.cy,lv=r.lv;if(r.w<5||r.h<5)return false;
+    if(r.w<7||r.h<7){let D=Math.min(2.5,TR.ph*(.8+R()*.2));const x0=r.x+1,x1=r.x+r.w-2,y0=r.y+1,y1=r.y+r.h-2;
+     // 坂は内側の縁の升：外の床（lv）から底（lv-D）へ。中心の升は通さない
+     const opts=[[cx,y0,2,1],[cx,y1,2,-1],[x0,cy,1,1],[x1,cy,1,-1]].filter(([x,y])=>!(x===cx&&y===cy)).sort(()=>R()-.5);if(!opts.length)return false;
+     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)hc[y*W+x]=lv-D;
+     const nr=1+(R()<.5?1:0);for(const[x,y,a,dir]of opts.slice(0,nr)){if(dir>0)setRamp(x,y,a,lv,lv-D);else setRamp(x,y,a,lv-D,lv)}
+     motifs.push({r,kind:'pit',D,quads:[[x0,x1,y0,y1]],reach:[0]});return true}
+    const D=(r.w>=9&&r.h>=9?TR.ph+1.2:TR.ph)*(.9+R()*.2),n=D>2.5?2:1;
+    const x0=r.x+1,x1=r.x+r.w-2,y0=r.y+1,y1=r.y+r.h-2,quads=[[x0,cx-1,y0,cy-1],[cx+1,x1,y0,cy-1],[x0,cx-1,cy+1,y1],[cx+1,x1,cy+1,y1]].filter(([a,b,c,d])=>b>=a&&d>=c);
+    if(!quads.length)return false;let reach=0;const qs=[];
+    quads.forEach(([a,b,c,d],qi)=>{for(let y=c;y<=d;y++)for(let x=a;x<=b;x++)hc[y*W+x]=lv-D;
+     const wq=b-a+1,hq=d-c+1,alongX=wq>=hq,need=n+1;if((alongX?wq:hq)<need||(qi>0&&R()<.3&&reach>0))return;
+     const ex=a===x0?a:b,ey=c===y0?c:d;
+     for(let s=0;s<n;s++){if(alongX){const x=a===x0?a+s:b-s,hi=lv-D*s/n,lo=lv-D*(s+1)/n;setRamp(x,ey,1,a===x0?hi:lo,a===x0?lo:hi)}
+      else{const y=c===y0?c+s:d-s,hi=lv-D*s/n,lo=lv-D*(s+1)/n;setRamp(ex,y,2,c===y0?hi:lo,c===y0?lo:hi)}}
+     reach++;qs.push(qi)});
+    motifs.push({r,kind:'pit',D,quads,reach:qs});return true},
+   // 段丘：部屋を二つの高さに割り、大階段でつなぐ
+   terrace(r){const cx=r.cx,cy=r.cy,lv=r.lv;const horiz=R()<.5?r.h>=6:!(r.w>=6);const dep=horiz?r.h:r.w;if(dep<6)return false;let H=TR.gh*(.9+R()*.2);if(dep<8)H=Math.min(H,2.5);const n=H>2.5?2:1;
+    let k=-1;for(let t=0;t<8;t++){const kk=1+n+Math.floor(R()*Math.max(1,dep-2-2*n));if(kk<1+n||kk>dep-1-n)continue;if((horiz?r.y+kk:r.x+kk)!==(horiz?cy:cx)&&(horiz?r.y+kk-1:r.x+kk-1)!==(horiz?cy:cx)){k=kk;break}}if(k<0)return false;
+    const upFirst=R()<.5,cut=horiz?r.y+k:r.x+k;
+    const cols=[horiz?cx:cy];if((horiz?r.w:r.h)>=9){cols.push(horiz?r.x+1:r.y+1,horiz?r.x+r.w-2:r.y+r.h-2)}
+    const set=[];for(const c of cols)for(let s=0;s<n;s++){const p=upFirst?cut+s:cut-1-s,x=horiz?c:p,y=horiz?p:c;if((x===cx&&y===cy)||isDoor(r,x,y))return false;set.push([x,y,s])}
+    for(let y=r.y;y<r.y+r.h;y++)for(let x=r.x;x<r.x+r.w;x++){const back=(horiz?y:x)>=cut;if(back!==upFirst)hc[y*W+x]=lv+H}
+    for(const[x,y,s]of set){const hi=lv+H*(1-s/n),lo=lv+H*(1-(s+1)/n);if(horiz)setRamp(x,y,2,upFirst?hi:lo,upFirst?lo:hi);else setRamp(x,y,1,upFirst?hi:lo,upFirst?lo:hi)}
+    motifs.push({r,kind:'terrace',horiz,cut,upFirst,H});return true},
+   // 壇：部屋の中ほどを持ち上げた祭壇・閲覧台。広い部屋は二段に積む
+   dais(r){const cx=r.cx,cy=r.cy,lv=r.lv;if(r.w<5||r.h<5)return false;
+    const tiers=r.w>=8&&r.h>=8?2:1,H1=Math.min(2.2,TR.gh*(.45+R()*.2)),H2=Math.min(2.2,TR.gh*(.4+R()*.15));
+    // 辺ごとの座標：u は辺にそった位置、v は辺からの深さ（0 が部屋の縁の升）
+    const SD=[[2,1],[2,-1],[1,1],[1,-1]].map(([a,dir])=>({a,dir,cell:(u,v)=>a===2?[u,dir>0?r.y+v:r.y+r.h-1-v]:[dir>0?r.x+v:r.x+r.w-1-v,u],lo:(a===2?r.x:r.y)+1,hi:(a===2?r.x+r.w:r.y+r.h)-2,mid:a===2?cx:cy}));
+    const ramp=(S,u,v,e0,e1)=>{const[x,y]=S.cell(u,v);if(S.dir>0)setRamp(x,y,S.a,e0,e1);else setRamp(x,y,S.a,e1,e0)};
+    const isC=([x,y])=>x===cx&&y===cy;
+    const plans=[];for(const S of SD){let pick=null;
+     if(tiers===1){const cand=[];for(let u=S.lo+1;u<=S.hi-1;u++)cand.push(u);cand.sort((p,q)=>Math.abs(p-S.mid)-Math.abs(q-S.mid));for(const u of cand)if(!isC(S.cell(u,1))&&!isDoor(r,...S.cell(u,1))){pick=[u];break}}
+     else{const u1=R()<.5?S.lo:S.hi;let u2=null;for(const u of[S.mid,S.mid-1,S.mid+1])if(u>S.lo&&u<S.hi&&!isC(S.cell(u,2))){u2=u;break}if(u2!==null&&!isDoor(r,...S.cell(u1,1)))pick=[u1,u2]}
+     if(pick)plans.push([S,pick])}
+    if(!plans.length)return false;plans.sort(()=>R()-.5);
+    for(let y=r.y+1;y<r.y+r.h-1;y++)for(let x=r.x+1;x<r.x+r.w-1;x++)hc[y*W+x]=lv+H1;
+    if(tiers===2)for(let y=r.y+2;y<r.y+r.h-2;y++)for(let x=r.x+2;x<r.x+r.w-2;x++)hc[y*W+x]=lv+H1+H2;
+    const nr=Math.min(plans.length,1+(R()<.6?1:0)+(r.w>=9&&r.h>=9?1:0));
+    for(const[S,pk]of plans.slice(0,nr)){if(tiers===1)ramp(S,pk[0],1,lv,lv+H1);else{ramp(S,pk[0],1,lv,lv+H1);ramp(S,pk[1],2,lv+H1,lv+H1+H2)}}
+    motifs.push({r,kind:'dais',tiers,H1,H2});return true}};
+  if(sc>0)for(const r of rooms){if(keep(r)||R()>TR.p)continue;
+   const order=Object.keys(TR.mot).map(k=>[k,Math.pow(R(),1/TR.mot[k])]).sort((a,b)=>b[1]-a[1]).map(a=>a[0]);   // 重みつきで並べる
+   for(const k of order){const snap=hc.slice(),sa=ax.slice(),ss=sl.slice(),nm=motifs.length;if(MOT[k](r))break;hc.set(snap);ax.set(sa);sl.set(ss);motifs.length=nm}}
+  // 通路：つながる部屋の高さのあいだを、なめらかに（ラプラス方程式を解く）。曲がり角・分かれ道・扉の前は平らな「踊り場」にまとめる
+  const isCor=k=>roomOf[k]<0&&WALKV(g[k]);
+  const nbW=(x,y)=>D4.filter(([dx,dy])=>{const nx=x+dx,ny=y+dy;return nx>=0&&ny>=0&&nx<W&&ny<HH&&WALKV(g[ny*W+nx])});
+  const flat=new Uint8Array(W*HH),rampAx=new Uint8Array(W*HH);
+  const forceFlat=new Set();if(X.gate)forceFlat.add(X.gate.y*W+X.gate.x);gen.doors.forEach(d=>forceFlat.add(d.y*W+d.x));if(X.secret)forceFlat.add(X.secret.oy*W+X.secret.ox);
+  const secretCells=new Set();if(X.secret){const s=X.secret;for(let y=s.y;y<s.y+s.h;y++)for(let x=s.x;x<s.x+s.w;x++)secretCells.add(y*W+x)}
+  for(let y=0;y<HH;y++)for(let x=0;x<W;x++){const k=y*W+x;if(!isCor(k)||secretCells.has(k))continue;const nb=nbW(x,y);
+   if(nb.length===2&&!forceFlat.has(k)&&nb[0][0]===-nb[1][0]&&nb[0][1]===-nb[1][1])rampAx[k]=nb[0][0]?1:2;else flat[k]=1}
+  // 平らな升のまとまり
+  const par=new Int32Array(W*HH).map((_,i)=>i),find=a=>{while(par[a]!==a)a=par[a]=par[par[a]];return a};
+  for(let y=0;y<HH;y++)for(let x=0;x<W;x++){const k=y*W+x;if(!flat[k])continue;for(const[dx,dy]of[[1,0],[0,1]]){const n=(y+dy)*W+x+dx;if(x+dx<W&&y+dy<HH&&flat[n])par[find(k)]=find(n)}}
+  const clFix=new Map();   // まとまり → 隣の部屋の高さ
+  for(let y=0;y<HH;y++)for(let x=0;x<W;x++){const k=y*W+x;if(!flat[k])continue;for(const[dx,dy]of nbW(x,y)){const n=(y+dy)*W+x+dx;if(roomOf[n]>=0){const c=find(k),v=hc[n];if(!clFix.has(c))clFix.set(c,v);else if(Math.abs(clFix.get(c)-v)>.01)clFix.set(c,NaN)}}}
+  const val=new Float32Array(W*HH);for(let k=0;k<W*HH;k++)val[k]=hc[k];
+  const cors=[];for(let k=0;k<W*HH;k++)if(isCor(k)&&!secretCells.has(k))cors.push(k);
+  // 初めの値：近くの部屋の平均
+  {const avg=rooms.reduce((s,r)=>s+r.lv,0)/rooms.length;cors.forEach(k=>val[k]=avg)}
+  const cls=new Map();cors.forEach(k=>{if(flat[k]){const c=find(k);if(!cls.has(c))cls.set(c,[]);cls.get(c).push(k)}});
+  for(let it=0;it<700;it++){
+   for(const k of cors){if(flat[k])continue;const x=k%W,y=(k/W)|0;let s=0,m=0;for(const[dx,dy]of nbW(x,y)){s+=val[(y+dy)*W+x+dx];m++}if(m)val[k]+=(s/m-val[k])*1.6}
+   for(const[c,ks]of cls){const fv=clFix.get(c);if(fv!==undefined&&!isNaN(fv)){ks.forEach(k=>val[k]=fv);continue}let s=0,m=0;for(const k of ks){const x=k%W,y=(k/W)|0;for(const[dx,dy]of nbW(x,y)){const n=(y+dy)*W+x+dx;if(flat[n]&&find(n)===c)continue;s+=val[n];m++}}if(m){const v=val[ks[0]]+(s/m-val[ks[0]])*1.3;ks.forEach(k=>val[k]=v)}}}
+  // 通路の升の形：まっすぐな所は階段、踊り場は平ら
+  const edgeOf=(k,n)=>{// 升 k から見た、隣 n との境目の高さ
+   if(roomOf[n]>=0){const x=n%W,y=(n/W)|0,kx=k%W,ky=(k/W)|0;if(!ax[n])return hc[n];const ex=(x+kx)/2*C+C/2,ez=(y+ky)/2*C+C/2;return ax[n]===1?hc[n]+sl[n]*clamp(ex-(x+.5)*C,-C/2,C/2):hc[n]+sl[n]*clamp(ez-(y+.5)*C,-C/2,C/2)}
+   if(flat[n]||secretCells.has(n))return val[n];return(val[k]+val[n])/2};
+  for(const k of cors){if(flat[k]){hc[k]=val[k];continue}const x=k%W,y=(k/W)|0,a=rampAx[k];const lo=a===1?k-1:k-W,hi=a===1?k+1:k+W;setRamp(x,y,a,edgeOf(k,lo),edgeOf(k,hi))}
+  // 隠し部屋は、入口の前の升と同じ高さ
+  if(X.secret){const s=X.secret,v=hc[s.oy*W+s.ox];secretCells.forEach(k=>hc[k]=v);hc[s.ey*W+s.ex]=v}
+  // 壁・大穴・鉄格子の升の高さ（描くときの足もと）：隣の床のいちばん低い所
+  for(let y=0;y<HH;y++)for(let x=0;x<W;x++){const k=y*W+x;if(WALKV(g[k])||roomOf[k]>=0||secretCells.has(k))continue;let lo=1e9;
+   for(const[dx,dy]of D4){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=HH)continue;const n=ny*W+nx;if(WALKV(g[n])||roomOf[n]>=0||secretCells.has(n))lo=Math.min(lo,hc[n]-(ax[n]?Math.abs(sl[n])*C/2:0))}
+   hc[k]=lo<1e8?lo:0}
+  // 確かめる：急すぎる坂がなく、要の場所へすべて歩いて行けるか
+  const prev=L;L={g,hc,ax,sl};let ok=true,steepK=-1;
+  for(let k=0;k<W*HH;k++)if(ax[k]&&Math.abs(sl[k])>.64){ok=false;steepK=k;(window.__hf=window.__hf||[]).push([f,attempt,'steep',k%W,(k/W)|0,roomOf[k],sl[k]]);break}
+  if(ok){const d=bfsW(gen.start.cx,gen.start.cy,9999,v=>v===1||v===3||v===6);
+   const need=[[gen.end.cx,gen.end.cy],...rooms.map(r=>[r.cx,r.cy])];if(gen.pre)need.push([gen.pre.cx,gen.pre.cy]);
+   if(X.secret)need.push([X.secret.ox,X.secret.oy]);
+   if(X.gate)need.push(X.gate.near,X.gate.far);
+   if(need.some(([x,y])=>d[y*W+x]<0)){ok=false;(window.__hf=window.__hf||[]).push([f,attempt,'reach',JSON.stringify(need.filter(([x,y])=>d[y*W+x]<0))])}
+   // 落とし格子：閉じたままでも裏へ回れる
+   if(ok&&X.gate){const d2=bfsW(gen.start.cx,gen.start.cy,9999,v=>v===1||v===3);if(d2[X.gate.far[1]*W+X.gate.far[0]]<0)ok=false}}
+  L=prev;
+  if(ok||sc===0)return{hc,ax,sl,motifs,roomOf,attempt,fix};
+  if(steepK<0)break;
+  {const seen=new Set([steepK]),q=[steepK],adj=new Set();if(roomOf[steepK]>=0)adj.add(roomOf[steepK]);
+   for(let h=0;h<q.length;h++){const c=q[h],x=c%W,y=(c/W)|0;for(const[dx,dy]of D4){const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=W||ny>=HH)continue;const n=ny*W+nx;if(!WALKV(g[n])||seen.has(n))continue;if(roomOf[n]>=0){adj.add(roomOf[n]);continue}seen.add(n);q.push(n)}}
+   const ids=[...adj];if(ids.length<2)break;const m=ids.reduce((a,i)=>a+LV[i],0)/ids.length;ids.forEach(i=>LV[i]=m+(LV[i]-m)*.55);sameLv(LV)}}}
+}
+
+/* ---- 地形の形：床（平らな敷石と階段）・崖の面・壁（隣の床の高さに合わせて上下に伸ばす）・手すり ---- */
+const isFloorC=v=>v===1||v===3||v===6||v===GRATE;
+function geoBuf(){const P=[],N=[],U=[],Cc=[];return{P,N,U,Cc,
+ tri(a,b,c,n,ua,ub,uc,col){P.push(...a,...b,...c);N.push(...n,...n,...n);U.push(...ua,...ub,...uc);if(col)for(let i=0;i<3;i++)Cc.push(col.r,col.g,col.b)},
+ // 四隅 a,b,c,d（反時計回り）と面の向き n、模様の座標 ua..ud
+ quad(a,b,c,d,n,ua,ub,uc,ud,col){this.tri(a,b,c,n,ua,ub,uc,col);this.tri(a,c,d,n,ua,uc,ud,col)},
+ build(){if(!P.length)return null;const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));
+  if(Cc.length)g.setAttribute('color',new T.Float32BufferAttribute(Cc,3));g.computeBoundingSphere();return g}}}
+// 縦の面：p0→p1 の線分（xz）を、下 y0a/y0b から上 y1a/y1b まで。n は外向き
+function vface(B,x0,z0,x1,z1,y0a,y0b,y1a,y1b,n,s,col){const along=Math.abs(n[0])>.5?[z0,z1]:[x0,x1],k=1/s;
+ B.quad([x0,y0a,z0],[x1,y0b,z1],[x1,y1b,z1],[x0,y1a,z0],n,[along[0]*k,y0a*k],[along[1]*k,y0b*k],[along[1]*k,y1b*k],[along[0]*k,y1a*k],col)}
+function hface(B,x0,z0,x1,z1,y,s,col){const k=1/s;B.quad([x0,y,z1],[x1,y,z1],[x1,y,z0],[x0,y,z0],[0,1,0],[x0*k,z1*k],[x1*k,z1*k],[x1*k,z0*k],[x0*k,z0*k],col)}
+function buildTerrain(R){const S=L.S,TH=THEME[L.f>>1],g=L.g,grp=L.grp,X=L.X;
+ const fs=TH.floorS||4,ws=TH.wallS||4,cs=TH.cliffS||4;
+ const sec=L.X.secret,secK=sec?sec.ey*W+sec.ex:-1;
+ const floorK=k=>isFloorC(g[k])||k===secK||(L.secretCells&&L.secretCells.has(k));
+ // --- 床 ---
+ const F=geoBuf(),Fs=geoBuf();
+ for(let j=0;j<HH;j++)for(let i=0;i<W;i++){const k=j*W+i;if(!floorK(k))continue;const x0=i*C,z0=j*C,x1=x0+C,z1=z0+C,a=L.ax[k],B=k===secK?Fs:F;
+  if(!a){hface(B,x0,z0,x1,z1,L.hc[k],fs);continue}
+  // 階段：段の高さ 0.25m ほど。踏み面は水平、蹴上げは縦
+  const e0=L.hc[k]-L.sl[k]*C/2,e1=L.hc[k]+L.sl[k]*C/2,dh=e1-e0,n=Math.max(3,Math.round(Math.abs(dh)/.26));
+  for(let s=0;s<n;s++){const t0=s/n,t1=(s+1)/n,y=e0+dh*(s+.5)/n;
+   if(a===1){hface(B,x0+C*t0,z0,x0+C*t1,z1,y,fs);if(s<n-1){const yn=e0+dh*(s+1.5)/n,xx=x0+C*t1,up=yn>y;vface(B,xx,up?z1:z0,xx,up?z0:z1,y,y,yn,yn,[up?-1:1,0,0],fs)}}
+   else{hface(B,x0,z0+C*t0,x1,z0+C*t1,y,fs);if(s<n-1){const yn=e0+dh*(s+1.5)/n,zz=z0+C*t1,up=yn>y;vface(B,up?x0:x1,zz,up?x1:x0,zz,y,y,yn,yn,[0,0,up?-1:1],fs)}}}
+  // 段の端と隣の床のすき間（半段）を埋める
+  const yA=e0+dh*.5/n,yB=e1-dh*.5/n;
+  if(a===1){if(Math.abs(yA-e0)>.01)vface(B,x0,yA>e0?z0:z1,x0,yA>e0?z1:z0,Math.min(yA,e0),Math.min(yA,e0),Math.max(yA,e0),Math.max(yA,e0),[yA>e0?-1:1,0,0],fs)}
+  else{if(Math.abs(yA-e0)>.01)vface(B,yA>e0?x1:x0,z0,yA>e0?x0:x1,z0,Math.min(yA,e0),Math.min(yA,e0),Math.max(yA,e0),Math.max(yA,e0),[0,0,yA>e0?-1:1],fs)}
+  void yB}
+ // --- 崖：隣り合う床の高さが食い違う境目 ---
+ const Cl=geoBuf(),rails=[],piers=[];
+ for(let j=0;j<HH;j++)for(let i=0;i<W;i++){const k=j*W+i;if(!floorK(k))continue;
+  for(const[dx,dy]of[[1,0],[0,1],[-1,0],[0,-1]]){const ni=i+dx,nj=j+dy;if(ni<0||nj<0||ni>=W||nj>=HH)continue;const n=nj*W+ni;if(!floorK(n))continue;
+   // 境目の両端
+   const ex0=dx?(i+(dx>0?1:0))*C:i*C,ex1=dx?ex0:(i+1)*C,ez0=dy?(j+(dy>0?1:0))*C:j*C,ez1=dy?ez0:(j+1)*C;
+   const ma=cellH(i,j,ex0,ez0),mb=cellH(i,j,ex1,ez1),oa=cellH(ni,nj,ex0,ez0),ob=cellH(ni,nj,ex1,ez1);
+   // こちらが高い所だけ、こちら向きの面を作る（向こうから見える面）
+   const ra=L.ax[k]?Math.abs(L.sl[k])*C/12:0;   // 階段の横は、段の出っ張りを隠すぶん少し高く（ささら桁）
+   const ta=ma+ra,tb=mb+ra;if(ta-oa<.04&&tb-ob<.04)continue;
+   const nn=[dx,0,dy];   // 外向き＝低い隣の方
+   // 面の向きと点の順：外から見て反時計回り
+   const fx0=dx>0||dy<0?ex1:ex0,fz0=dx>0||dy<0?ez1:ez0,fx1=dx>0||dy<0?ex0:ex1,fz1=dx>0||dy<0?ez0:ez1,lo0=dx>0||dy<0?ob:oa,lo1=dx>0||dy<0?oa:ob,hi0=dx>0||dy<0?tb:ta,hi1=dx>0||dy<0?ta:tb;
+   vface(Cl,fx0,fz0,fx1,fz1,Math.min(lo0,hi0),Math.min(lo1,hi1),hi0,hi1,nn,cs);
+   // 手すり：平らな高い床の縁で、段差が大きい所
+   const drop=Math.min(ma-oa,mb-ob);
+   if(!L.ax[k]&&drop>.9&&g[k]!==GRATE)rails.push({x0:ex0,z0:ez0,x1:ex1,z1:ez1,y:L.hc[k],dx,dy,drop,lo:Math.min(oa,ob)});
+   if(drop>1.4)piers.push({x0:ex0,z0:ez0,x1:ex1,z1:ez1,dx,dy,y0:Math.min(oa,ob),y1:L.hc[k]})}}
+ // --- 壁：床・大穴・鉄格子に接する壁の升。下は隣の床のいちばん低い所、上はいちばん高い所＋壁の高さ ---
+ const Wm=geoBuf(),Ws=geoBuf(),wtop=new Float32Array(W*HH),wbot=new Float32Array(W*HH),isW=new Uint8Array(W*HH),tc=new T.Color();
+ const WH=TH.wallH||7;
+ for(let j=0;j<HH;j++)for(let i=0;i<W;i++){const k=j*W+i;if(g[k]!==0&&k!==secK)continue;let lo=1e9,hi=-1e9;
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const ni=i+dx,nj=j+dy;if(ni<0||nj<0||ni>=W||nj>=HH)continue;const n=nj*W+ni;if(n===k||!(floorK(n)||g[n]===HOLE))continue;
+   const h=L.hc[n],s=L.ax[n]?Math.abs(L.sl[n])*C/2:0;lo=Math.min(lo,h-s);hi=Math.max(hi,h+s)}
+  if(lo>1e8)continue;isW[k]=1;wbot[k]=lo-.25;wtop[k]=hi+WH+(X.tall.has(k)?14:0)}
+ for(let j=0;j<HH;j++)for(let i=0;i<W;i++){const k=j*W+i;if(!isW[k])continue;const B=k===secK?Ws:Wm,x0=i*C,z0=j*C,x1=x0+C,z1=z0+C,b=wbot[k],t=wtop[k];
+  tc.setScalar(.8+R()*.32);
+  hface(B,x0,z0,x1,z1,t,ws,tc);
+  for(const[dx,dy]of D4){const ni=i+dx,nj=j+dy;let nb=-1e9,nt=-1e9;if(ni>=0&&nj>=0&&ni<W&&nj<HH){const n=nj*W+ni;if(isW[n]&&n!==secK&&k!==secK){nb=wbot[n];nt=wtop[n]}}
+   // 隣が壁なら、隣より高い所だけ見せる
+   const y0=nt>-1e8?Math.max(b,nt):b;if(nt>-1e8&&y0>=t-.01)continue;
+   const ex0=dx>0?x1:x0,ez0=dy>0?z1:z0,a0=dx?[ex0,z0]:[x0,ez0],a1=dx?[ex0,z1]:[x1,ez0];
+   const rev=dx>0||dy<0;const p0=rev?a1:a0,p1=rev?a0:a1;vface(B,p0[0],p0[1],p1[0],p1[1],y0,y0,t,t,[dx,0,dy],ws,tc)}}
+ L.wtop=wtop;
+ // --- 床の高さの絵（壁の根元の陰りを、手前の床の高さから測る） ---
+ const fh=new Float32Array(W*HH);for(let k=0;k<W*HH;k++)fh[k]=isW[k]?wbot[k]+.25:L.hc[k];
+ const fht=new T.DataTexture(fh,W,HH,T.RedFormat,T.FloatType);fht.magFilter=fht.minFilter=T.NearestFilter;fht.needsUpdate=true;L.fhT=fht;FH_U.value=fht;
+ return{F:F.build(),Fs:Fs.build(),Cl:Cl.build(),Wm:Wm.build(),Ws:Ws.build(),rails,piers}}
+
+// 地形の材質：写真の質感（読めていれば）か、起動時に描いた質感
+function terrainMats(f){const s=f>>1,S=STRATA[s],TH=THEME[s],A=WORLD[s];
+ const pick=(key,kind,col)=>(A&&A.tex&&A.tex[key])||tex(kind,col);
+ const tint=(m,t)=>{if(A&&A.tex&&t)m.color.setRGB(t[0],t[1],t[2]);return m};
+ const mk=(key,kind,col,o,t)=>{const x=pick(key,kind,col);return tint(worldShade(lam(0xffffff,Object.assign({map:x.map,normalMap:x.normalMap,roughnessMap:x.roughnessMap,roughness:1,normalScale:new T.Vector2(1.2,1.2)},o)),'wall'),t)};
+ return{wall:mk('wall','wall',S.wall,{vertexColors:true},TH.tint),cliff:mk('cliff','wall',S.wall,{},TH.tint),pillar:mk('wall','wall',S.wall,{},TH.tint),
+  trim:mk('cliff','wall',S.wall,{},TH.tint),
+  floorMat:(ao,hole)=>{const x=pick('floor','floor',S.floor);return tint(worldShade(lam(0xffffff,{map:x.map,normalMap:x.normalMap,roughnessMap:x.roughnessMap,roughness:S.water?.7:1,normalScale:new T.Vector2(.9,.9)}),'floor',ao,hole),TH.ftint)}}}
+
+/* ---- 段の縁の飾り：手すり（層ごとに石の胸壁・欄干・木の柵・岩）、崖の面の付け柱、通路のアーチ ---- */
+const BALU_G=(()=>{const g=Gl([[.07,0],[.09,.05],[.06,.12],[.05,.3],[.085,.45],[.05,.6],[.045,.7],[.07,.76],[.07,.8]],7);g.userData.keep=true;return g})();
+function decorTerrain(TG,R){const TH=THEME[L.f>>1],S=L.S,pb=PB(),tr=new T.Color(S.wall),M=levelMats();
+ const stone=c=>new T.Color(c||S.wall);
+ const bal=[];
+ for(const r of TG.rails){const len=Math.hypot(r.x1-r.x0,r.z1-r.z0),ux=(r.x1-r.x0)/len,uz=(r.z1-r.z0)/len,ix=-r.dx*.22,iz=-r.dy*.22,cx=(r.x0+r.x1)/2+ix,cz=(r.z0+r.z1)/2+iz,rot=Math.atan2(ux,uz),y=r.y;
+  if(TH.rail==='parapet'){pb.add('stone',Gb(.34,.86,len+.34),stone().multiplyScalar(.62+R()*.15),cx,y+.43,cz,0,rot,0);pb.add('stone',Gb(.46,.12,len+.46),stone().multiplyScalar(.75),cx,y+.92,cz,0,rot,0)}
+  else if(TH.rail==='balustrade'){pb.add('stone',Gb(.38,.16,len+.38),stone().multiplyScalar(.7),cx,y+.08,cz,0,rot,0);pb.add('stone',Gb(.34,.1,len+.34),stone().multiplyScalar(.82),cx,y+1,cz,0,rot,0);
+   for(let t=.25;t<len;t+=.48)bal.push([r.x0+ux*t+ix,y+.16,r.z0+uz*t+iz]);
+   for(const t of[0,len])pb.add('stone',Gb(.36,1.1,.36),stone().multiplyScalar(.72),r.x0+ux*t+ix,y+.55,r.z0+uz*t+iz)}
+  else if(TH.rail==='wood'){const wd=0x3a2a1c;for(let t=0;t<=len+.01;t+=len/2)pb.add('wood',Gb(.14,1.05,.14),wd,r.x0+ux*t+ix,y+.52,r.z0+uz*t+iz);
+   [.5,.98].forEach(h=>pb.add('wood',Gb(.08,.09,len+.1),wd,cx,y+h,cz,0,rot,0));pb.add('wood',Gb(.3,.06,len+.3),0x2e2116,cx,y+.03,cz,0,rot,0)}
+  else{const n=Math.ceil(len/.7);for(let k=0;k<n;k++){const t=(k+.5)/n*len,s=.28+R()*.3;pb.add('stone',new T.DodecahedronGeometry(s,0),stone().multiplyScalar(.5+R()*.2),r.x0+ux*t+ix+(R()-.5)*.2,y+s*.5,r.z0+uz*t+iz+(R()-.5)*.2,R()*3,R()*3,R()*3,1,.8+R()*.6,1)}}}
+ if(bal.length){const im=new T.InstancedMesh(BALU_G,M.stone,bal.length),dm=new T.Object3D(),c=new T.Color();bal.forEach(([x,y,z],i)=>{dm.position.set(x,y,z);dm.updateMatrix();im.setMatrixAt(i,dm.matrix);im.setColorAt(i,c.copy(stone()).multiplyScalar(.75+R()*.12))});im.castShadow=true;im.userData.abs=true;L.grp.add(im)}
+ // 付け柱：高い段を支える柱（崖の面の角ごと）
+ const seen=new Set();
+ for(const p of TG.piers){for(const[x,z]of[[p.x0,p.z0],[p.x1,p.z1]]){const key=x+','+z;if(seen.has(key))continue;seen.add(key);const ox=x+p.dx*.22,oz=z+p.dy*.22,h=p.y1-p.y0;
+   if(TH.rail==='rocks'){pb.add('stone',new T.DodecahedronGeometry(.6,0),stone().multiplyScalar(.45),ox,p.y0+h*.3,oz,R(),R(),R(),1,h*.5,1);continue}
+   if(TH.rail==='wood'){pb.add('wood',Gb(.32,h,.32),0x34261a,ox,p.y0+h/2,oz);pb.add('wood',Gb(.5,.16,.5),0x2a1e14,ox,p.y1-.08,oz);continue}
+   pb.add('stone',Gb(.56,h,.56),stone().multiplyScalar(.6),ox,p.y0+h/2,oz);pb.add('stone',Gb(.72,.2,.72),stone().multiplyScalar(.68),ox,p.y0+.1,oz);pb.add('stone',Gb(.7,.18,.7),stone().multiplyScalar(.7),ox,p.y1-.09,oz)}}
+ // 通路のアーチ：まっすぐな通路の 2 升ごと（層ごとに、半円の石のアーチ・尖頭アーチ・木の梁・岩の肋）
+ const g=L.g;
+ for(let j=1;j<HH-1;j++)for(let i=1;i<W-1;i++){const k=j*W+i;if(g[k]!==1||L.roomOf[k]>=0)continue;
+  const ew=!g[k-1]&&!g[k+1]&&g[k-W]&&g[k+W],ns=!g[k-W]&&!g[k+W]&&g[k-1]&&g[k+1];if(!ew&&!ns)continue;if(((ew?j:i)+L.f)%2)continue;
+  const x=cc(i),z=cc(j),y=L.hc[k],rot=ew?0:Math.PI/2,ux=ew?1:0,uz=ew?0:1,hw=C/2-.05;
+  const A=TH.arch,h0=TH.wallH>9?5.2:4.2,col=stone().multiplyScalar(.58);
+  if(A==='beam'){for(const s of[-1,1])pb.add('wood',Gb(.3,h0+.6,.3),0x33251a,x+ux*s*(hw-.15),y+(h0+.6)/2,z+uz*s*(hw-.15));pb.add('wood',Gb(C,.32,.34),0x2d2017,x,y+h0+.45,z,0,rot,0);
+   for(const s of[-1,1])pb.add('wood',Gb(.18,1.3,.18),0x2d2017,x+ux*s*(hw-.75),y+h0-.15,z+uz*s*(hw-.75),0,0,ew?s*.75:0)}
+  else if(A==='rib'){for(let q=0;q<7;q++){const a=q/6*Math.PI,px=Math.cos(a)*hw,py=Math.sin(a)*(h0*.9);pb.add('stone',new T.DodecahedronGeometry(.42+R()*.2,0),col,x+ux*px,y+.6+py,z+uz*px,R(),R(),R(),1,1.3,.8)}}
+  else{// 石のアーチ：両脇の柱＋迫石
+   for(const s of[-1,1]){pb.add('stone',Gb(.5,h0,.62),col,x+ux*s*(hw-.25),y+h0/2,z+uz*s*(hw-.25),0,rot,0)}
+   const rr=hw-.25,n=9;for(let q=0;q<n;q++){const a0=q/n*Math.PI,a1=(q+1)/n*Math.PI,am=(a0+a1)/2;let px=Math.cos(am)*rr,py=Math.sin(am)*rr;
+    if(A==='pointed'){py=Math.sin(am)*rr*1.45-(1-Math.abs(Math.cos(am)))*.05}
+    pb.add('stone',Gb(.5,rr*Math.PI/n*1.08,.64),col.clone().multiplyScalar(.95+R()*.1),x+ux*px,y+h0+py-.02,z+uz*px,0,rot,am-Math.PI/2)}}}
+ addParts(L.grp,pb.build(false),M)}
+
 /* ---- 見通し：壁だけが視線を遮る ---- */
 function opaque(i,j){if(i<0||j<0||i>=W||j>=HH)return true;const v=L.g[j*W+i];return v===0||(v===3&&L.seal)}
 function see(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/.6);for(let k=1;k<n;k++){const t=k/n;if(opaque(Math.floor(lerp(ax,bx,t)/C),Math.floor(lerp(az,bz,t)/C)))return false}return true}
@@ -1011,7 +1325,7 @@ function buildExplore(X,R){const pb=L.pb,S=L.S;
   L.shaftList.push(lightShaft(cx-C*.6,cz+C*.4,40,1.2,3.2,[.08,-.12],0xb8c8d8,.42));
   // 立ちのぼる火の粉
   const n=70,ge=new T.BufferGeometry(),pp=new Float32Array(n*3);for(let i=0;i<n;i++)pp.set([cx+(Math.random()-.5)*wx,-30+Math.random()*36,cz+(Math.random()-.5)*wz],i*3);ge.setAttribute('position',new T.BufferAttribute(pp,3));
-  const pts=new T.Points(ge,new T.PointsMaterial({color:new T.Color(S.flame).multiplyScalar(2.4),size:.16,map:softTex(),transparent:true,depthWrite:false,blending:T.AdditiveBlending}));L.grp.add(pts);L.abyss={pts,cx,cz,wx,wz,glow};
+  const pts=new T.Points(ge,new T.PointsMaterial({color:new T.Color(S.flame).multiplyScalar(2.4),size:.16,map:softTex(),transparent:true,depthWrite:false,blending:T.AdditiveBlending}));L.grp.add(pts);pts.position.y=gh(cx,cz);L.abyss={pts,cx,cz,wx,wz,glow};
   // 深い階では、底から何かがこちらを見上げている
   if(L.f>=3){const eg=new T.Group();eg.position.set(cx+(R()-.5)*wx*.3,-24,cz+(R()-.5)*wz*.3);L.grp.add(eg);const em=new T.MeshBasicMaterial({color:new T.Color(S.flame).lerp(new T.Color(0xffffff),.3).multiplyScalar(3),fog:false,transparent:true,opacity:.0,depthWrite:false,blending:T.AdditiveBlending});
    [-1,1].forEach(s=>{const e=mesh(geo('eyeB',()=>new T.SphereGeometry(.55,12,8)),em,s*2.1,0,0,eg);e.scale.set(1,.45,1)});L.abyss.eyes={g:eg,m:em,blink:3}}
@@ -1071,7 +1385,7 @@ function buildExplore(X,R){const pb=L.pb,S=L.S;
    L.circles.push({x:tx-len/4,z:tz,r:len/4+.4},{x:tx+len/4,z:tz,r:len/4+.4})}}}
 
 /* ---- 先を行く者：遠くに灯を提げた影が見え、近づくと消える ---- */
-function pathCells(from,to){const d=bfsG(L.g,to[0],to[1],v=>v===1||v===3);if(d[from[1]*W+from[0]]<0)return null;const out=[from];let[x,y]=from;
+function pathCells(from,to){const d=bfsW(to[0],to[1]);if(d[from[1]*W+from[0]]<0)return null;const out=[from];let[x,y]=from;
  for(let k=0;k<400&&(x!==to[0]||y!==to[1]);k++){let b=null;for(const[dx,dy]of D4){const n=(y+dy)*W+x+dx;if(d[n]>=0&&d[n]<d[y*W+x]){b=[x+dx,y+dy];break}}if(!b)break;[x,y]=b;out.push(b)}return out}
 let shade=null;
 function mkShade(){const h=RIG.tpl?mkHeroRig():mkPlayer();const dark=new T.MeshBasicMaterial({color:0x050404,transparent:true,opacity:0,depthWrite:true});
@@ -1096,7 +1410,7 @@ function updShade(dt){const F=L&&L.shade;if(!F||F.st==='none'||F.st==='done'||!s
  else if(F.st==='fall'){F.face+=adiff(L.X.hole.horiz?0:Math.PI/2,F.face)*Math.min(1,dt*2);F.a=Math.max(0,1-F.t*.5)}
  else F.a=Math.max(0,F.a-dt*1.6);
  if((F.st==='fade'||F.st==='wall'||F.st==='fall')&&F.a<=0){F.st='done';H.g.visible=false;F.snd=false}
- H.g.position.set(F.x,0,F.z);H.g.rotation.y=F.face;const s=Math.sin(F.walk||0),mv=F.st==='walk'||F.st==='wall'?1:0;H.legL.rotation.x=s*.5*mv;H.legR.rotation.x=-s*.5*mv;H.lamp.rotation.z=Math.sin(F.walk||0)*.1*mv;
+ H.g.position.set(F.x,gh(F.x,F.z),F.z);H.g.rotation.y=F.face;const s=Math.sin(F.walk||0),mv=F.st==='walk'||F.st==='wall'?1:0;H.legL.rotation.x=s*.5*mv;H.legR.rotation.x=-s*.5*mv;H.lamp.rotation.z=Math.sin(F.walk||0)*.1*mv;
  H.dark.opacity=F.a*.92;H.g.traverse(o=>{if(o.userData.glow)o.material.opacity=F.a});H.b.position.y=.85+(H.rig?0:Math.abs(s)*.03*mv);
  if(H.rig){F.gph=(F.gph||0)+dt*(mv?1.9:0)/locoLen(1.9);rigPose(H.rig,rigLoco(mv?1.9:0,F.gph),null,'loco',dt)}
  L.shadeSnd=F.snd&&F.a>0?{x:F.x,z:F.z,a:F.a}:null}
@@ -1121,11 +1435,11 @@ function panner(x,y,z,ref,roll){const p=ac.createPanner();p.panningModel='equalp
 function startAmb(){if(!ac||!L)return;stopAmb();amb={nodes:[],next:0,bell:8+Math.random()*6,one:4};const N=amb.nodes;
  for(const s of L.sounds){
   if(s.kind==='wind'){const src=ac.createBufferSource();src.buffer=noiseBuf;src.loop=true;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=380;bp.Q.value=.8;const g=ac.createGain();g.gain.value=.5;
-   const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=.09;lg.gain.value=.35;lfo.connect(lg);lg.connect(g.gain);const p=panner(s.x,s.y,s.z,5,1.1);src.connect(bp);bp.connect(g);g.connect(p);src.start();lfo.start();N.push(src,lfo,bp,g,p)}
+   const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=.09;lg.gain.value=.35;lfo.connect(lg);lg.connect(g.gain);const p=panner(s.x,s.y+ghN(s.x,s.z),s.z,5,1.1);src.connect(bp);bp.connect(g);g.connect(p);src.start();lfo.start();N.push(src,lfo,bp,g,p)}
   else if(s.kind==='draft'){const src=ac.createBufferSource();src.buffer=noiseBuf;src.loop=true;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=1500;bp.Q.value=9;const g=ac.createGain();g.gain.value=.7;
-   const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=.23;lg.gain.value=.6;lfo.connect(lg);lg.connect(g.gain);const p=panner(s.x,s.y,s.z,1.2,2.2);src.connect(bp);bp.connect(g);g.connect(p);src.start();lfo.start();N.push(src,lfo,bp,g,p)}
+   const lfo=ac.createOscillator(),lg=ac.createGain();lfo.frequency.value=.23;lg.gain.value=.6;lfo.connect(lg);lg.connect(g.gain);const p=panner(s.x,s.y+ghN(s.x,s.z),s.z,1.2,2.2);src.connect(bp);bp.connect(g);g.connect(p);src.start();lfo.start();N.push(src,lfo,bp,g,p)}
   else if(s.kind==='chant'){const g=ac.createGain();g.gain.value=.08;const f1=ac.createBiquadFilter(),f2=ac.createBiquadFilter();f1.type=f2.type='bandpass';f1.frequency.value=480;f2.frequency.value=850;f1.Q.value=f2.Q.value=6;
-   const p=panner(s.x,s.y,s.z,3,1.5);[110,130.8,164.8,98].forEach((fr,i)=>{const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=fr;const v=ac.createOscillator(),vg=ac.createGain();v.frequency.value=4.5+i*.4;vg.gain.value=1.2;v.connect(vg);vg.connect(o.frequency);o.connect(f1);o.connect(f2);o.start();v.start();N.push(o,v,vg)});
+   const p=panner(s.x,s.y+ghN(s.x,s.z),s.z,3,1.5);[110,130.8,164.8,98].forEach((fr,i)=>{const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=fr;const v=ac.createOscillator(),vg=ac.createGain();v.frequency.value=4.5+i*.4;vg.gain.value=1.2;v.connect(vg);vg.connect(o.frequency);o.connect(f1);o.connect(f2);o.start();v.start();N.push(o,v,vg)});
    const sw=ac.createOscillator(),sg=ac.createGain();sw.frequency.value=.07;sg.gain.value=.035;sw.connect(sg);sg.connect(g.gain);sw.start();f1.connect(g);f2.connect(g);g.connect(p);N.push(sw,sg,f1,f2,g,p)}}
  // 影の歌（近くにいる間だけ聞こえる）
  const hg=ac.createGain();hg.gain.value=0;const hp=panner(0,1.6,0,4,1.2);const hf=ac.createBiquadFilter();hf.type='lowpass';hf.frequency.value=1400;hf.connect(hg);hg.connect(hp);amb.hum={g:hg,p:hp,f:hf,t:0,n:0};N.push(hg,hp,hf)}
@@ -1155,7 +1469,7 @@ function updWorld(dt){
   A.glow.material.uniforms.uT.value=wt;
   const E=A.eyes;if(E){const d=Math.hypot(A.cx-P.x,A.cz-P.z);E.blink-=dt;if(E.blink<-.18)E.blink=3+Math.random()*5;const open=E.blink>0?1:.08;
    E.g.rotation.y+=adiff(Math.atan2(P.x-E.g.position.x,P.z-E.g.position.z),E.g.rotation.y)*Math.min(1,dt*.4);E.g.children.forEach(c=>c.scale.y=.45*open);E.m.opacity+=((d<26?.5:0)-E.m.opacity)*Math.min(1,dt*.5)}}
- const D=L.draft;draftPts.visible=!!D&&Math.hypot(D.x-P.x,D.z-P.z)<16;if(draftPts.visible){const fx0=D.x+D.dx*C/2,fz0=D.z+D.dy*C/2,px=-D.dy,pz=D.dx;
+ const D=L.draft;draftPts.visible=!!D&&Math.hypot(D.x-P.x,D.z-P.z)<16;if(draftPts.visible){draftPts.position.y=ghN(D.x,D.z);const fx0=D.x+D.dx*C/2,fz0=D.z+D.dy*C/2,px=-D.dy,pz=D.dx;
   for(let i=0;i<DFN;i++){dfl[i]+=dt*.22;if(dfl[i]>1)dfl[i]-=1;const k=dfl[i],h=((i*37)%10)/10,w=((i*53)%10)/10-.5,dist=(1-k)*3.2;
    dfp[i*3]=fx0-D.dx*dist+px*w*3+Math.sin(wt*2+i)*.05;dfp[i*3+1]=.3+h*2.4+Math.sin(wt*1.3+i)*.05;dfp[i*3+2]=fz0-D.dy*dist+pz*w*3}dfg.attributes.position.needsUpdate=true;draftPts.material.opacity=.5}
  if(state==='title'){if(amb)stopAmb()}else updAmb(dt)}
@@ -1507,12 +1821,12 @@ function censerSim(M,e,dt){const R=M.rig,t=R.tpl;if(!(t.ci>=0))return;const bn=R
  if(M.cm.y<.35&&sp>2&&Math.random()<dt*25)burst(M.cm.x,.2,M.cm.z,0xffb060,3,3,2)}
 // 技の始まり（振りの瞬間）の、司祭ならではの効果
 function priestFx(e,h){const M=e.m,c=M.cm||new T.Vector3(e.x,1.5,e.z);
- if(h==='aoe'){burst(e.sx,.4,e.sz,0x9a948a,22,7,5,6);burst(e.sx,.4,e.sz,0xff8a3d,12,6,7);burst(c.x,c.y,c.z,0xffc070,8,5,4)}   // 香炉が地を打ち、灰が爆ぜる
- else if(h==='orbs'){burst(c.x,c.y,c.z,0xff8a3d,14,5,3)}
+ if(h==='aoe'){burst(e.sx,.4,e.sz,0x9a948a,22,7,5,6);burst(e.sx,.4,e.sz,0xff8a3d,12,6,7);burstA(c.x,c.y,c.z,0xffc070,8,5,4)}   // 香炉が地を打ち、灰が爆ぜる
+ else if(h==='orbs'){burstA(c.x,c.y,c.z,0xff8a3d,14,5,3)}
  else if(h==='nova'){for(let i=0;i<10;i++){const a=i/10*6.28;burst(e.x+Math.sin(a)*1.6,.3,e.z+Math.cos(a)*1.6,0x9a948a,3,6,3,4)}burst(e.x,.5,e.z,0xff8a3d,14,6,8)}
  else if(h==='wave'){burst(c.x,.3,c.z,0xffb060,12,5,4)}
- else if(h==='arc'){burst(c.x,c.y,c.z,0xff8a3d,6,4,2)}
- else if(h==='lunge'){burst(c.x,c.y,c.z,0xff8a3d,5,5,2)}
+ else if(h==='arc'){burstA(c.x,c.y,c.z,0xff8a3d,6,4,2)}
+ else if(h==='lunge'){burstA(c.x,c.y,c.z,0xff8a3d,5,5,2)}
  else if(h==='leap'){burst(e.x,.3,e.z,0x9a948a,18,6,4,5);burst(e.x,.3,e.z,0xff8a3d,8,5,5)}}   // 跳ぶ：足もとの灰が舞う
 function swapPriest(){enemies.forEach(e=>{if(e.dead||!e.boss||e.m.rig||!isPriest(e.d))return;const o=e.m;entGroup.remove(o.g);o.mats.forEach(m=>m.dispose());o.em.dispose();
  e.m=mkPriestRig(e.d);e.m.g.position.copy(o.g.position);e.m.g.rotation.y=e.face;entGroup.add(e.m.g)})}
@@ -1630,7 +1944,7 @@ function addEnemy(type,x,z,boss,summoned){
  const d=boss?Object.assign({kind:'hum',s:2.1,bulk:1.3,r:.6,poise:140,sight:40},BOSSES[L.f>>1]):ED[type];
  const m=boss?1:1+.18*L.f,model=d.kind==='hound'?mkHound(d):d.kind==='wraith'?mkWraith(d):!boss&&HOL.tpl&&isHollow(d)?mkHollowRig(d):boss&&PRI.tpl&&isPriest(d)?mkPriestRig(d):mkHum(d);entGroup.add(model.g);
  const e={d,type,boss,summoned,x,z,hx:x,hz:z,face:Math.random()*6.28,hp:d.hp*m,max:d.hp*m,dmg:d.dmg*(boss?1:m),echo:Math.round(d.echo*(boss?1:1+.3*L.f)),
-  st:'idle',t:0,cd:1,alert:false,m:model,poiseD:0,poiseT:0,hitId:-1,flash:0,dead:false,deadT:0,phase:1,a:null,done:false,wx:x,wz:z,wt:0,r:d.r*(d.s||1),sc:d.s||1,walk:0,vx:0,vz:0,kx:0,kz:0,lastX:x,lastZ:z,hover:Math.random()*6,showT:0,dmgAcc:0,dmgT:0,stunDur:2};
+  y:gh(x,z),st:'idle',t:0,cd:1,alert:false,m:model,poiseD:0,poiseT:0,hitId:-1,flash:0,dead:false,deadT:0,phase:1,a:null,done:false,wx:x,wz:z,wt:0,r:d.r*(d.s||1),sc:d.s||1,walk:0,vx:0,vz:0,kx:0,kz:0,lastX:x,lastZ:z,hover:Math.random()*6,showT:0,dmgAcc:0,dmgT:0,stunDur:2};
  enemies.push(e);return e}
 function spawnEnemies(){clearEnemies();for(const s of L.spawns)addEnemy(s.type,s.x,s.z);
  L.bossE=null;if(L.boss&&!SV.bosses.includes(L.f)){const a=L.arena;L.bossE=addEnemy(null,cc(a.cx),cc(a.cy),true)}
@@ -1638,11 +1952,11 @@ function spawnEnemies(){clearEnemies();for(const s of L.spawns)addEnemy(s.type,s
  if(L.hunt&&!addBeast()&&!L.carcass){placeCarcass();L.carcass=true}}
 const projs=[];
 function clearProj(){projs.forEach(p=>scene.remove(p.m));projs.length=0}
-function fireOrb(e,ang,dmg,spd=8,o={}){const c=e.m.cm&&Math.hypot(e.m.cm.x-e.x,e.m.cm.z-e.z)<4?e.m.cm:null,ox=c?c.x:e.x,oz=c?c.z:e.z,oy=c?clamp(c.y,.6,3):1.4*Math.min(e.sc,1.4);   // 司祭の火の玉は香炉から
+function fireOrb(e,ang,dmg,spd=8,o={}){const c=e.m.cm&&Math.hypot(e.m.cm.x-e.x,e.m.cm.z-e.z)<4?e.m.cm:null,ox=c?c.x:e.x,oz=c?c.z:e.z,oy=e.y+(c?clamp(c.y-e.y,.6,3):1.4*Math.min(e.sc,1.4));   // 司祭の火の玉は香炉から
  const m=mesh(geo('orb',()=>new T.SphereGeometry(.22,8,6)),e.m.em,ox,oy,oz,scene);if(o.big)m.scale.setScalar(1.6);
  projs.push(Object.assign({m,x:ox,z:oz,y:oy,vx:Math.sin(ang)*spd,vz:Math.cos(ang)*spd,spd,life:3.5,dmg,r:.6,kind:'orb'},o))}
-function fireWave(e,ang,dmg){const m=mesh(geo('wave',()=>new T.BoxGeometry(2.6,.5,.35)),e.m.em,e.x,.3,e.z,scene);m.rotation.y=ang;
- projs.push({m,x:e.x+Math.sin(ang)*1.2,z:e.z+Math.cos(ang)*1.2,y:.3,vx:Math.sin(ang)*10,vz:Math.cos(ang)*10,spd:10,life:2.6,dmg,r:1.25,kind:'aoe',wave:true})}
+function fireWave(e,ang,dmg){const m=mesh(geo('wave',()=>new T.BoxGeometry(2.6,.5,.35)),e.m.em,e.x,e.y+.3,e.z,scene);m.rotation.y=ang;
+ projs.push({m,x:e.x+Math.sin(ang)*1.2,z:e.z+Math.cos(ang)*1.2,vx:Math.sin(ang)*10,vz:Math.cos(ang)*10,spd:10,life:2.6,dmg,r:1.25,kind:'aoe',wave:true,y:e.y+.3,gy:e.y})}
 const ring=mesh(new T.RingGeometry(2.9,3.2,48),hdr(0xff3020,2.5,{transparent:true,opacity:0,depthWrite:false}),0,.06,0,scene);ring.rotation.x=-Math.PI/2;
 
 /* ================= 獣：灰喰らい ================= */
@@ -1771,7 +2085,7 @@ const nearFire=(x,z,r)=>L.bonfires.some(b=>Math.hypot(b.x-x,b.z-z)<r);
 function losWide(ax,az,bx,bz,w){if(!los(ax,az,bx,bz))return false;const d=Math.hypot(bx-ax,bz-az)||1,px=-(bz-az)/d*w,pz=(bx-ax)/d*w;return los(ax+px,az+pz,bx+px,bz+pz)&&los(ax-px,az-pz,bx-px,bz-pz)}
 // 道をたどって目的地へ（升ごとの距離を数え、低い方へ進む）
 function beastGo(e,tx,tz,spd,dt){const ti=Math.floor(tx/C),tj=Math.floor(tz/C),key=tj*W+ti;e.fieldT-=dt;
- if(e.fieldKey!==key||e.fieldT<=0){e.field=bfsG(L.g,ti,tj,WALK);e.fieldKey=key;e.fieldT=2}
+ if(e.fieldKey!==key||e.fieldT<=0){e.field=bfsW(ti,tj,9999,WALK);e.fieldKey=key;e.fieldT=2}
  const dd=Math.hypot(tx-e.x,tz-e.z);if(dd<.3)return[0,0];let dir=null;
  if(dd<14&&losWide(e.x,e.z,tx,tz,1.2))dir=[(tx-e.x)/dd,(tz-e.z)/dd];
  else{const i=Math.floor(e.x/C),j=Math.floor(e.z/C),cur=e.field[j*W+i];let best=null,bd=cur<0?1e9:cur;
@@ -1919,7 +2233,7 @@ function beastStrike(e,dt,d,toP,sp){const A=BATK[e.a],S=e.bs,fw=[Math.sin(e.face
   if(e.tired>0&&Math.random()<.4&&e.a!=='bite'){stun(e);e.stunDur=2.6}}}
 // 体の動き
 function poseBeast(e,dt,mv){const M=e.m,Q=M.pose,st=e.st,t=e.t,k=Math.min(1,dt*7);
- M.g.position.set(e.x,0,e.z);M.g.rotation.y=e.face;
+ e.y=gh(e.x,e.z);M.g.position.set(e.x,e.y,e.z);M.g.rotation.y=e.face;
  const run=mv>3.5;e.walk+=dt*mv*(run?.85:1.15);const s=Math.sin(e.walk),a=Math.min(1,mv/2),limp=st==='flee';
  let by=Math.abs(Math.sin(e.walk))*.08*a,bx=run?.08:0,bz=limp?Math.sin(e.walk)*.08:0,hx=Math.sin(e.walk*2)*.05*a+(limp?.25:0),hy=0,jx=.05,tx=0,ty=Math.sin(wt*1.4+e.x)*.22;
  let legs=[s*.5*a,-s*.5*a,-s*.45*a,s*.45*a*(limp?.2:1)],kn=[Math.max(0,s)*.7*a,Math.max(0,-s)*.7*a,-Math.max(0,-s)*.5*a,-Math.max(0,s)*.5*a*(limp?.2:1)];
@@ -1956,7 +2270,7 @@ function damageBeast(e,dmg,poise,nx,nz,hp){if(e.under||e.dead)return;const B=e.b
  const mul=e.st==='sleep'?2.5:e.st==='eat'||e.st==='eatDrop'?1.5:1,good=!S.broken.includes(part)&&B.parts[part].type===wt2;
  const dd=dmg*mul;e.hp-=dd;S.hp=Math.max(1,e.hp);e.flash=.1;e.dmgAcc=(e.dmgT>0?e.dmgAcc:0)+dd;e.dmgT=3;
  hitstop=good?.09:.06;cam.shake=Math.max(cam.shake,good?.2:.13);SFX.hit();
- {const hd=hp&&hp.dir||[nx,0,nz],hy=hp?clamp(hp.y,.8,2.6):1.6;let bx=hd[0]*.7+nx*.5,by=hd[1]*.4+.2,bz=hd[2]*.7+nz*.5;const bl=Math.hypot(bx,by,bz)||1;bleed(hp?hp.x:q.x,hy,hp?hp.z:q.z,bx/bl,by/bl,bz/bl,clamp(dd/30,1,2.4),bloodCol(e))}
+ {const hd=hp&&hp.dir||[nx,0,nz],hy=(e.y||0)+(hp?clamp(hp.y-(e.y||0),.8,2.6):1.6);let bx=hd[0]*.7+nx*.5,by=hd[1]*.4+.2,bz=hd[2]*.7+nz*.5;const bl=Math.hypot(bx,by,bz)||1;bleed(hp?hp.x:q.x,hy,hp?hp.z:q.z,bx/bl,by/bl,bz/bl,clamp(dd/30,1,2.4),bloodCol(e))}
  if(!S.broken.includes(part)){S.pd[part]=(S.pd[part]||0)+dd*(good?1.5:.6);const col=FLAMES[part].col;burst(q.x,1.7,q.z,col,good?9:3,good?6:3,3);if(S.pd[part]>=B.parts[part].hp)breakPart(e,part)}
  const lc=fx('leech');if(lc)P.hp=Math.min(maxHp(),P.hp+lc);
  // 気づかれていなければ、目を覚ます
@@ -1966,7 +2280,7 @@ function damageBeast(e,dmg,poise,nx,nz,hp){if(e.under||e.dead)return;const B=e.b
  e.poiseD+=poise;e.poiseT=3;if(e.poiseD>=B.poise&&!['stun','held','stag'].includes(e.st)){e.poiseD=0;if(e.st==='wind'||e.st==='strike')ring.material.opacity=0;e.after=e.st==='flee'?'flee':null;e.st='stag';e.t=0;e.vx=e.vz=0}
  if(e.hp<=0){e.hp=0;killEnemy(e)}}
 function breakPart(e,part){const S=e.bs;S.broken.push(part);const M=e.m,g=M.gl[part];const v=new T.Vector3();g.getWorldPosition(v);
- beastLook(e);burst(v.x,v.y,v.z,FLAMES[part].col,24,6,5,6);burst(v.x,v.y,v.z,0x6a645c,14,4,3);SFX.crit();bsnd(e.x,e.z,'roar',1.1);cam.shake=.5;hitstop=.18;
+ beastLook(e);burstA(v.x,v.y,v.z,FLAMES[part].col,24,6,5,6);burstA(v.x,v.y,v.z,0x6a645c,14,4,3);SFX.crit();bsnd(e.x,e.z,'roar',1.1);cam.shake=.5;hitstop=.18;
  if(!['stun','held'].includes(e.st)){e.after=e.st==='flee'?'flee':null;e.st='stag';e.t=-.6;e.vx=e.vz=0;ring.material.opacity=0}
  dropFlame(part,v.x,v.z);save()}
 // 名を宿した火：拾い、残り火で継ぐか弔うか選ぶ
@@ -2000,18 +2314,19 @@ function placeCarcass(){const H=L.hunt;if(!H)return;const S=beastSV(H.B.id);if(!
 // 柱が崩れる
 function crumble(p){p.down=true;const key=L.f+':'+p.i;if(!SV.ruin.includes(key))SV.ruin.push(key);ruinPillar(p);SFX.slam();burst(p.x,2.5,p.z,0x6a645c,30,7,6);
  for(let i=0;i<7;i++){const a=Math.random()*TAU,r=1+Math.random()*1.8,c=mesh(geo('rub'+(i%3),()=>new T.DodecahedronGeometry(.35+(i%3)*.15,0)),L.wallMat,p.x+Math.cos(a)*r,.2,p.z+Math.sin(a)*r,L.grp);c.rotation.set(Math.random()*3,Math.random()*3,0);c.scale.y=.6;c.castShadow=true}}
-function ruinPillar(p){const dm=new T.Object3D();dm.position.set(p.x,0,p.z);dm.rotation.y=p.i;dm.scale.set(1,.2,1);dm.updateMatrix();L.pillarM.setMatrixAt(p.i,dm.matrix);L.pillarM.instanceMatrix.needsUpdate=true}
+function ruinPillar(p){const dm=new T.Object3D();dm.position.set(p.x,gh(p.x+.1,p.z+.1),p.z);dm.rotation.y=p.i;dm.scale.set(1,.2,1);dm.updateMatrix();L.pillarM.setMatrixAt(p.i,dm.matrix);L.pillarM.instanceMatrix.needsUpdate=true}
 
 /* ================= 主人公 ================= */
 const hero=mkPlayer();
-const P={x:0,z:0,face:0,vx:0,vz:0,hp:100,st:90,flask:3,act:null,actT:0,dur:0,buf:null,bufT:0,combo:0,sinceAtk:9,swing:0,stDelay:0,iframe:false,lock:null,dead:false,kx:0,kz:0,healed:false,rx:0,rz:0,walk:0,mx:0,mz:0,lockLos:0,lampDown:false,lampK:0};
+const P={x:0,y:0,z:0,face:0,vx:0,vz:0,hp:100,st:90,flask:3,act:null,actT:0,dur:0,buf:null,bufT:0,combo:0,sinceAtk:9,swing:0,stDelay:0,iframe:false,lock:null,dead:false,kx:0,kz:0,healed:false,rx:0,rz:0,walk:0,mx:0,mz:0,lockLos:0,lampDown:false,lampK:0};
 // 自キャラの近くから（距離 3.1m）。見る点は回る中心より少し上：主人公は画面の下寄りに、行く手と敵は頭の上に見える
 const cam={yaw:0,pitch:.28,dist:3.1,tx:0,ty:1.5,tz:0,lift:.35,shake:0};
 let state='boot',hitstop=0,lastFlow=0,revealT=0,lightT=0,hurtFx=0;
 
 /* ================= 粒子 ================= */
 const parts=[];{const pg=new T.BoxGeometry(.09,.09,.09);for(let i=0;i<140;i++){const m=new T.Mesh(pg,basic(0xffffff,{transparent:true}));m.visible=false;scene.add(m);parts.push({m,life:0,max:1,vx:0,vy:0,vz:0,g:0})}}
-let pk=0;function burst(x,y,z,col,n,spd=4,up=3,g=9){for(let i=0;i<n;i++){const p=parts[pk++%parts.length];p.m.visible=true;p.m.position.set(x,y,z);p.m.material.color.set(col);{const c=p.m.material.color;if(c.r+c.g+c.b>1.6)c.multiplyScalar(2.6)}p.life=p.max=.4+Math.random()*.5;const a=Math.random()*6.28,s=(.3+Math.random()*.7)*spd;p.vx=Math.cos(a)*s;p.vz=Math.sin(a)*s;p.vy=(.2+Math.random())*up;p.g=g}}
+let pk=0;function burst(x,y,z,...a){burstA(x,y+gh(x,z),z,...a)}   // y は床からの高さ
+function burstA(x,y,z,col,n,spd=4,up=3,g=9){const gy=gh(x,z);for(let i=0;i<n;i++){const p=parts[pk++%parts.length];p.gy=gy;p.m.visible=true;p.m.position.set(x,y,z);p.m.material.color.set(col);{const c=p.m.material.color;if(c.r+c.g+c.b>1.6)c.multiplyScalar(2.6)}p.life=p.max=.4+Math.random()*.5;const a=Math.random()*6.28,s=(.3+Math.random()*.7)*spd;p.vx=Math.cos(a)*s;p.vz=Math.sin(a)*s;p.vy=(.2+Math.random())*up;p.g=g}}
 /* ---- 効果：風切り・回復の光・血・砂ぼこり。絵は Kenney「Particle Pack」（CC0）の 16 枚を tools/fx/fx_atlas.py で灰色 1 枚（512×512）にまとめたもの ----
    升目：0 筋（trace_07）・1 丸い光（circle_05）・2 光の輪（light_01）・3 細い輪（light_03）・4 星の光（magic_05）・5〜7 しぶき（dirt_01〜03）・8〜11 煙（smoke_04/07/05/01）・12 揺らぐ筋（trace_04）・13 渦（twirl_02）・14 尖った風（muzzle_04）・15 細い筋（trace_01）
    光るもの（風切り・回復）は灰色を色付きで足し算して重ね、血と砂ぼこりは灰色を不透明度（alphaMap）にして暗い赤／灰色で塗る */
@@ -2083,10 +2398,10 @@ function bleed(x,y,z,dx,dy,dz,amt,col){const B=bloodInit(),c=new T.Color(col);
  {const p=B.spr[B.k++%B.spr.length];p.m.visible=true;p.m.position.set(x,y,z);p.m.material.alphaMap=fxCell(1);p.m.material.needsUpdate=true;p.m.material.color.copy(c).multiplyScalar(.8);p.m.material.rotation=0;p.m.material.opacity=1;p.vx=dx*.6;p.vy=dy*.6;p.vz=dz*.6;p.life=p.max=.12;p.s0=.25*Math.min(amt,2);p.s1=.6*Math.min(amt,2);p.m.scale.setScalar(p.s0);p.blob=1}
  const pa=B.drops.geometry.attributes.position.array,ca=B.drops.geometry.attributes.color,nd=Math.round(14*Math.min(amt,2.4));
  for(let i=0;i<nd;i++){const k=B.kd++%B.dv.length,d=B.dv[k],v=2+Math.random()*3.5;
-  d.life=1.4;d.vx=dx*v+(Math.random()-.5)*2.2;d.vz=dz*v+(Math.random()-.5)*2.2;d.vy=dy*v+.8+Math.random()*2.4;d.c=i<2+(amt>1.4?1:0);d.col=c;
+  d.life=1.4;d.gy=gh(x,z);d.vx=dx*v+(Math.random()-.5)*2.2;d.vz=dz*v+(Math.random()-.5)*2.2;d.vy=dy*v+.8+Math.random()*2.4;d.c=i<2+(amt>1.4?1:0);d.col=c;
   pa[k*3]=x+(Math.random()-.5)*.1;pa[k*3+1]=y+(Math.random()-.5)*.1;pa[k*3+2]=z+(Math.random()-.5)*.1;ca.setXYZ(k,c.r*1.5,c.g*1.5,c.b*1.5)}
  ca.needsUpdate=true}
-function bloodPool(x,z,s,c){const B=bloodInit(),q=B.dec[B.kc++%B.dec.length],m=q.m;m.visible=true;m.position.set(x,.02+.001*(B.kc%7),z);m.rotation.y=Math.random()*6.28;
+function bloodPool(x,z,s,c){const B=bloodInit(),q=B.dec[B.kc++%B.dec.length],m=q.m;m.visible=true;m.position.set(x,gh(x,z)+.02+.001*(B.kc%7),z);m.rotation.y=Math.random()*6.28;
  m.material.color.copy(c).multiplyScalar(.55);q.s=s;q.grow=0;q.life=14;m.scale.setScalar(s*.4)}
 function bloodClear(){if(!BLD)return;for(const p of BLD.spr){p.life=0;p.m.visible=false}for(const d of BLD.dv)d.life=0;BLD.drops.geometry.attributes.position.array.fill(-99);BLD.drops.geometry.attributes.position.needsUpdate=true;for(const q of BLD.dec){q.life=0;q.m.visible=false}}
 
@@ -2101,7 +2416,7 @@ function healInit(){const g=new T.Group(),mat=(i,c)=>new T.SpriteMaterial({map:f
  g.visible=false;scene.add(g);return{g,glow,halo,ring,motes,t:0,on:false}}
 function healFx(){const H=HEALF||(HEALF=healInit());H.t=0;H.on=true;H.g.visible=true;H.motes.forEach((m,i)=>{m.d=i/H.motes.length*.75+Math.random()*.08;m.a=Math.random()*6.28;m.r=.22+Math.random()*.32;m.sp=.8+Math.random()*.6})}
 function healUpd(dt){const H=HEALF;if(!H||!H.on)return;H.t+=dt;const t=H.t,D=1.9;if(t>=D||P.dead){H.on=false;H.g.visible=false;return}
- H.g.position.set(P.x,0,P.z);const k=t/D,inn=Math.min(1,t/.12);
+ H.g.position.set(P.x,P.y,P.z);const k=t/D,inn=Math.min(1,t/.12);
  H.glow.scale.setScalar(1.3+1.1*Math.sqrt(k));H.glow.material.opacity=.55*inn*(1-k);
  H.halo.scale.setScalar(1.8+1.6*Math.sqrt(k));H.halo.material.opacity=.32*inn*(1-k)*(1-k);H.halo.material.rotation=t*.6;
  const rk=1-Math.pow(1-Math.min(1,t/1.1),3);H.ring.scale.setScalar(.7+2.6*rk);H.ring.material.opacity=.55*inn*Math.pow(1-Math.min(1,t/1.3),1.5);
@@ -2124,7 +2439,7 @@ function dustInit(){if(DST)return DST;DST=[];DST.k=0;
 // x,y,z：出る所／vx,vy,vz：初めの速さ／s0→s1：大きさ／life：秒／op：いちばん濃い時の濃さ／g：重さ（砂つぶ）／c：升目（8〜11 煙、5〜7 砂つぶ）
 function dustPuff(x,y,z,vx,vy,vz,s0,s1,life,op,g=0,c=-1,col=DST_COL){const D=dustInit(),p=D[D.k++%D.length],M=p.m.material;
  if(c<0)c=8+Math.floor(Math.random()*4);if(p.c!==c){p.c=c;M.alphaMap=fxCell(c);M.needsUpdate=true}M.color.setHex(col);
- p.m.visible=true;p.y=Math.max(.05,y);p.m.position.set(x,Math.max(p.y,s0*DUST_LIFT),z);p.vx=vx;p.vy=vy;p.vz=vz;p.s0=s0;p.s1=s1;p.life=p.max=life;p.op=op;p.g=g;
+ p.m.visible=true;p.gy=gh(x,z);p.y=p.gy+Math.max(.05,y);p.m.position.set(x,Math.max(p.y,p.gy+s0*DUST_LIFT),z);p.vx=vx;p.vy=vy;p.vz=vz;p.s0=s0;p.s1=s1;p.life=p.max=life;p.op=op;p.g=g;
  M.rotation=Math.random()*6.28;p.rs=(Math.random()-.5)*(g?8:1.1);M.opacity=0;p.m.scale.setScalar(s0)}
 const DR=(a,b)=>a+Math.random()*(b-a);
 // 槍の跳び突きの速さ：r＝[蹴る（秒）, 蹴った直後の速さ m/s, 宙での落ち方, 着く（秒）, 止まる（秒）]。蹴った瞬間に最高速（0.03 秒で立ち上がる）、
@@ -2147,9 +2462,9 @@ function slamDust(x,z,fx,fz){cam.shake=Math.max(cam.shake,.3);if(window.__slamLo
  for(let i=0;i<10;i++){const a=DR(0,6.28),v=DR(1.8,4);dustPuff(x,.2,z,Math.sin(a)*v,DR(2.5,4.5),Math.cos(a)*v,.1,.16,DR(.55,.8),.95,10,5+i%3,GRIT_COL)}}
 function dustUpd(dt){if(!DST)return;const dr=Math.exp(-dt*3.2);
  for(const p of DST){if(p.life<=0)continue;p.life-=dt;if(p.life<=0){p.m.visible=false;continue}const k=1-p.life/p.max,o=p.m.position,M=p.m.material;
-  if(p.g){p.vy-=p.g*dt;o.x+=p.vx*dt;p.y+=p.vy*dt;o.z+=p.vz*dt;if(p.y<.04){p.y=.04;p.vy=0;p.vx*=.5;p.vz*=.5}}
+  if(p.g){p.vy-=p.g*dt;o.x+=p.vx*dt;p.y+=p.vy*dt;o.z+=p.vz*dt;if(p.y<p.gy+.04){p.y=p.gy+.04;p.vy=0;p.vx*=.5;p.vz*=.5}}
   else{p.vx*=dr;p.vz*=dr;p.vy=p.vy*dr+.12*dt;o.x+=p.vx*dt;p.y+=p.vy*dt;o.z+=p.vz*dt}
-  const sc=p.s0+(p.s1-p.s0)*(1-Math.pow(1-k,2.5));M.rotation+=p.rs*dt;p.m.scale.setScalar(sc);o.y=Math.max(p.y,sc*DUST_LIFT);
+  const sc=p.s0+(p.s1-p.s0)*(1-Math.pow(1-k,2.5));M.rotation+=p.rs*dt;p.m.scale.setScalar(sc);o.y=Math.max(p.y,p.gy+sc*DUST_LIFT);
   M.opacity=p.op*Math.min(1,k/.08)*Math.pow(1-k,p.g?1:1.6)}}
 function dustClear(){if(DST)for(const p of DST){p.life=0;p.m.visible=false}}
 // --- 跳び突きの風：穂先を先頭に、円錐に広がって後ろへ流れる風（槍の強攻撃） ---
@@ -2201,7 +2516,7 @@ function fxUpd(dt){
    p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;p.m.scale.setScalar(lerp(p.s0,p.s1,Math.sqrt(k)));p.m.material.opacity=1-k*k}
   const pa=BLD.drops.geometry.attributes.position.array;let any=false;
   for(let i=0;i<BLD.dv.length;i++){const d=BLD.dv[i];if(d.life<=0)continue;any=true;d.life-=dt;d.vy-=14*dt;pa[i*3]+=d.vx*dt;pa[i*3+1]+=d.vy*dt;pa[i*3+2]+=d.vz*dt;
-   if(pa[i*3+1]<=.03||d.life<=0){if(d.c&&d.life>0)bloodPool(pa[i*3],pa[i*3+2],.35+Math.random()*.4,d.col);d.life=0;pa[i*3+1]=-99}}
+   if(pa[i*3+1]<=(d.gy||0)+.03||d.life<=0){if(d.c&&d.life>0)bloodPool(pa[i*3],pa[i*3+2],.35+Math.random()*.4,d.col);d.life=0;pa[i*3+1]=-99}}
   if(any)BLD.drops.geometry.attributes.position.needsUpdate=true;
   for(const q of BLD.dec){if(q.life<=0)continue;q.life-=dt;const m=q.m;if(q.grow<1){q.grow=Math.min(1,q.grow+dt*7);m.scale.setScalar(q.s*(.4+.6*Math.sqrt(q.grow)))}
    m.material.opacity=.9*Math.min(1,q.life/3);if(q.life<=0)m.visible=false}}
@@ -2589,9 +2904,11 @@ function hud(){const mh=maxHp(),ms=maxSt();
  $('#flaskN').textContent=P.flask;$('#echoN').textContent=SV.echoes;
  const b=L&&L.fight&&L.bossE;$('#bossbar').classList.toggle('on',!!b);document.body.classList.toggle('bossOn',!!b);if(b){$('#bossName').textContent=b.d.name;const w=clamp(b.hp/b.max*100,0,100)+'%';$('#bossbar i').style.width=w;$('#bossbar b').style.width=w}}
 const mctx=$('#mini').getContext('2d');
+// 地図は高い所ほど明るく（高低差がひと目でわかる）
+function mapCol(h){const lo=L.hlo??(L.hlo=Math.min(...L.hc.filter((_,k)=>L.g[k]===1))),hi=L.hhi??(L.hhi=Math.max(...L.hc.filter((_,k)=>L.g[k]===1))),t=hi-lo>.5?(h-lo)/(hi-lo):.6,f=.45+.75*t;return`rgba(${200*f|0},${190*f|0},${170*f|0},.62)`}
 function drawMap(c,S,full){const ctx=c.getContext('2d');ctx.clearRect(0,0,S,S);ctx.save();
  const cs=full?S/W:6,ox=full?0:S/2-P.x/C*cs,oz=full?0:S/2-P.z/C*cs;
- for(let j=0;j<HH;j++)for(let i=0;i<W;i++){const v=L.g[j*W+i];if(!v||!L.explored[j*W+i])continue;ctx.fillStyle=v===3?'#8a5a3a':v===4?'rgba(8,6,5,.9)':v===5?'#7a7a80':v===6?'#a0703a':'rgba(200,190,170,.55)';ctx.fillRect(ox+i*cs,oz+j*cs,cs+.5,cs+.5)}
+ for(let j=0;j<HH;j++)for(let i=0;i<W;i++){const v=L.g[j*W+i];if(!v||!L.explored[j*W+i])continue;ctx.fillStyle=v===3?'#8a5a3a':v===4?'rgba(8,6,5,.9)':v===5?'#7a7a80':v===6?'#a0703a':mapCol(L.hc?L.hc[j*W+i]:0);ctx.fillRect(ox+i*cs,oz+j*cs,cs+.5,cs+.5)}
  ctx.fillStyle='rgba(230,223,207,.9)';
  for(let j=0;j<HH;j++)for(let i=0;i<W;i++){if(L.g[j*W+i])continue;let n=false;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const k=(j+dy)*W+i+dx;if(i+dx>=0&&i+dx<W&&j+dy>=0&&j+dy<HH&&L.g[k]&&L.explored[k])n=true}if(n)ctx.fillRect(ox+i*cs+cs*.2,oz+j*cs+cs*.2,cs*.6,cs*.6)}
  const pt=(x,z)=>[ox+x/C*cs,oz+z/C*cs];
@@ -2697,18 +3014,18 @@ function bladeHit(dt){const H=hero;if(!H.rig||!H.blades)return;H.g.updateMatrixW
     {const q=clamp((rel-1.2)/3,0,1);w=m.multi?1:q*q*(3-2*q)}   // 風切りの濃さ：当たる速さになったところから見え始め、速いほど濃い
     const K=clamp(Math.ceil(mv/.1),1,12),hd=[(tp[0]-tq[0])/(mv||1),(tp[1]-tq[1])/(mv||1),(tp[2]-tq[2])/(mv||1)];
     for(const e of enemies){if(e.dead||e.under)continue;if(e.hitId===P.swing&&!(m.multi&&P.actT-e.hitT>=m.multi))continue;const top=hurtTop(e);let hp=null;   // 突き通す技は、槍が体に入っている間 multi 秒ごとに当たり直す
-     for(let k=1;k<=K&&!hp;k++){const s=k/K;for(let i=0;i<N;i++){const x=lerp(pv[i][0],cur[i][0],s),y=lerp(pv[i][1],cur[i][1],s),z=lerp(pv[i][2],cur[i][2],s);if(y<-.3||y>top)continue;
+     for(let k=1;k<=K&&!hp;k++){const s=k/K;for(let i=0;i<N;i++){const x=lerp(pv[i][0],cur[i][0],s),y=lerp(pv[i][1],cur[i][1],s),z=lerp(pv[i][2],cur[i][2],s),yy=y-(e.y||0);if(yy<-.3||yy>top)continue;
        if(e.beast){const q=bnear(e,x,z);if(Math.hypot(x-q.x,z-q.z)<1.2+B.r){hp={x,y,z};break}}
        else if(Math.hypot(x-e.x,z-e.z)<e.r+B.r){hp={x,y,z};break}}}
      if(hp){e.hitId=P.swing;e.hitT=P.actT;hp.dir=hd;if(window.__hitLog){window.__hitLog(e,hp);continue}const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz)||1;damageEnemy(e,P.hitDmg,m.poise,dx/d,dz/d,hp);
       if(m.multi)hitstop=Math.min(hitstop,.03)}}}}   // 当たり直すたびに長く止めると跳ぶ勢いが途切れるので、止めは短く
   if(P.slamQ===P.swing&&B===H.blades[0]){let lo=0;for(let i=1;i<N;i++)if(cur[i][1]<cur[lo][1])lo=i;   // 大剣の叩きつけ：刃のいちばん低い所が床に着いたこまに、そこから砂ぼこり
-   if(cur[lo][1]<SLAM_Y){P.slamQ=-1;slamDust(cur[lo][0],cur[lo][2],Math.sin(P.face),Math.cos(P.face))}}
+   if(cur[lo][1]-gh(cur[lo][0],cur[lo][2])<SLAM_Y){P.slamQ=-1;slamDust(cur[lo][0],cur[lo][2],Math.sin(P.face),Math.cos(P.face))}}
   B.cur=cur;trailPush(B,cur,w,kd)}
  windUpd(dt);trailDraw()}
 var SLAM_Y=.3;
 function swingHit(range,arc,dmg,poise){let any=false;
- for(const e of enemies){if(e.dead||e.hitId===P.swing)continue;
+ for(const e of enemies){if(e.dead||e.hitId===P.swing||Math.abs((e.y||0)-P.y)>1.6)continue;
   if(e.beast){if(e.under)continue;const q=bnear(e,P.x,P.z),qx=q.x-P.x,qz=q.z-P.z,qd=Math.hypot(qx,qz)-1.2;if(qd>range)continue;if(qd>.5&&Math.abs(adiff(Math.atan2(qx,qz),P.face))>arc/2)continue;e.hitId=P.swing;damageEnemy(e,dmg,poise,qx/(qd+1.2),qz/(qd+1.2));any=true;continue}const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);if(d>range+e.r)continue;
   if(d>e.r+.5&&Math.abs(adiff(Math.atan2(dx,dz),P.face))>arc/2)continue;e.hitId=P.swing;damageEnemy(e,dmg,poise,dx/(d||1),dz/(d||1));any=true}
  return any}
@@ -2717,9 +3034,9 @@ function damageEnemy(e,dmg,poise,nx,nz,hp){
  if(e.st==='roar'){e.flash=.08;SFX.block();burst(e.x,1.4*Math.min(e.sc,1.5),e.z,0xffd8a0,6,5,2);return}
  e.hp-=dmg;e.showT=7;e.dmgAcc=(e.dmgT>0?e.dmgAcc:0)+dmg;e.dmgT=1.8;e.flash=.12;e.alert=true;e.poiseD+=poise*(!e.boss&&(e.st==='strike'||e.st==='wind'&&e.t>((ATK[e.a]||e.d).wind||.8)*.4)?.35:1);e.poiseT=2.5;hitstop=.07;   // 雑兵も、振り始めたら軽い一撃では止まらない（連打で押し切れない）
  cam.shake=Math.max(cam.shake,.15);SFX.hit();
- {const y0=1.2*Math.min(e.sc,1.5),hx=hp?hp.x:e.x-nx*e.r*.7,hy=hp?clamp(hp.y,.5,hurtTop(e)-.25):y0,hz=hp?hp.z:e.z-nz*e.r*.7,hd=hp&&hp.dir||[0,0,0];   // 斬った所から、刃の進む向き＋奥へ
+ {const y0=1.2*Math.min(e.sc,1.5),hx=hp?hp.x:e.x-nx*e.r*.7,hy=e.y+(hp?clamp(hp.y-e.y,.5,hurtTop(e)-.25):y0),hz=hp?hp.z:e.z-nz*e.r*.7,hd=hp&&hp.dir||[0,0,0];   // 斬った所から、刃の進む向き＋奥へ
   let bx=hd[0]*.75+nx*.55,by=hd[1]*.4+.15,bz=hd[2]*.75+nz*.55;const bl=Math.hypot(bx,by,bz)||1;bleed(hx,hy,hz,bx/bl,by/bl,bz/bl,clamp(dmg/30,.7,2.2)*(e.boss?1.25:1),bloodCol(e))}
- if(e.type==='knight')sparkFx(hp?hp.x:e.x,hp?hp.y:1.2,hp?hp.z:e.z);   // 鎧に刃が当たる火花（星の光の絵を一瞬）
+ if(e.type==='knight')sparkFx(hp?hp.x:e.x,hp?hp.y:e.y+1.2,hp?hp.z:e.z);   // 鎧に刃が当たる火花（星の光の絵を一瞬）
  const lc=fx('leech');if(lc)P.hp=Math.min(maxHp(),P.hp+lc);
  if(e.poiseD>=e.d.poise&&e.st!=='held'&&e.st!=='stun'){e.poiseD=0;e.t=0;ring.material.opacity=0;e.vx=e.vz=0;if(e.boss||e.type==='knight'){stun(e)}else{e.st='stag';e.kx=nx*6;e.kz=nz*6}}
  if(e.hp<=0)killEnemy(e)}
@@ -2727,11 +3044,11 @@ function stun(e){e.st='stun';e.t=0;e.stunDur=e.boss?2.6:2.2;e.vx=e.vz=0;ring.mat
 function killEnemy(e){e.dead=true;e.deadT=0;SFX.kill();burst(e.x,1,e.z,0x8a8070,16,3,4,4);if(P.lock===e){P.lock=null;const n=pickTarget(12);if(n&&n!==e){P.lock=n;P.lockLos=0}}
  if(!e.summoned){SV.echoes+=e.echo}
  if(e.boss)bossDown(e);if(e.beast)beastDown(e)}
-function hurtPlayer(dmg,sx,sz,kb=7,src=null,kind='melee'){if(P.dead||P.iframe||state!=='play')return false;
+function hurtPlayer(dmg,sx,sz,kb=7,src=null,kind='melee'){if(P.dead||P.iframe||state!=='play')return false;if(src&&src.y!==undefined&&Math.abs(src.y-P.y)>1.9)return false;   // 段の上と下では、刃は届かない
  const front=Math.abs(adiff(Math.atan2(sx-P.x,sz-P.z),P.face))<1.7;
- P.hp-=dmg*(1-fx('def'));hurtFx=1;cam.shake=.35;hitstop=.08;SFX.hurt();{const dx=P.x-sx,dz=P.z-sz,d=Math.hypot(dx,dz)||1;bleed(P.x-dx/d*.25,1.2,P.z-dz/d*.25,dx/d*.8,.35,dz/d*.8,clamp(dmg/30,.6,1.6),0x9a1010)}
+ P.hp-=dmg*(1-fx('def'));hurtFx=1;cam.shake=.35;hitstop=.08;SFX.hurt();{const dx=P.x-sx,dz=P.z-sz,d=Math.hypot(dx,dz)||1;bleed(P.x-dx/d*.25,P.y+1.2,P.z-dz/d*.25,dx/d*.8,.35,dz/d*.8,clamp(dmg/30,.6,1.6),0x9a1010)}
  const dx=P.x-sx,dz=P.z-sz,d=Math.hypot(dx,dz)||1;if(P.armor){P.kx=dx/d*kb*.15;P.kz=dz/d*kb*.15}else{P.kx=dx/d*kb;P.kz=dz/d*kb;P.act='stag';P.actT=0;P.dur=.4;P.buf=null}
- if(kind==='grab'){P.act='stag';P.actT=0;P.dur=1.1;P.buf=null;SFX.crit();bleed(P.x,1.3,P.z,Math.sin(P.face),.5,Math.cos(P.face),2,0x9a1010)}
+ if(kind==='grab'){P.act='stag';P.actT=0;P.dur=1.1;P.buf=null;SFX.crit();bleed(P.x,P.y+1.3,P.z,Math.sin(P.face),.5,Math.cos(P.face),2,0x9a1010)}
  if(P.hp<=0)die();return true}
 function die(){P.dead=true;P.hp=0;P.act='death';P.actT=0;P.dur=99;P.lock=null;SV.deaths++;SFX.die();
  SV.drop=SV.echoes>0?{f:L.f,x:P.x,z:P.z,amt:SV.echoes}:null;SV.echoes=0;
@@ -2741,7 +3058,7 @@ function die(){P.dead=true;P.hp=0;P.act='death';P.actT=0;P.dur=99;P.lock=null;SV
  setTimeout(()=>{$('#died').classList.remove('on');respawn();$('#fade').classList.remove('on');state='play'},4200)}
 function respawn(){L.fight=false;L.seal=false;P.dead=false;P.act=null;placeAtBonfire(SV.cp);refill();tickHunter();tickStory();spawnEnemies();clearProj();placeDrop();ring.material.opacity=0}
 function refill(){P.hp=maxHp();P.st=maxSt();P.flask=maxFlask()}
-function placeAtBonfire(i){const b=L.bonfires[i]||L.bonfires[0];P.x=b.x;P.z=b.z+2;const o={x:P.x,z:P.z};collide(o,.4);P.x=o.x;P.z=o.z;P.face=0;P.vx=P.vz=P.kx=P.kz=0;cam.yaw=Math.PI;cam.tx=P.x;cam.tz=P.z;P.lock=null}
+function placeAtBonfire(i){const b=L.bonfires[i]||L.bonfires[0];P.x=b.x;P.z=b.z+2;const o={x:P.x,z:P.z};collide(o,.4);P.x=o.x;P.z=o.z;P.y=gh(P.x,P.z);cam.ty=P.y+1.5;P.face=0;P.vx=P.vz=P.kx=P.kz=0;cam.yaw=Math.PI;cam.tx=P.x;cam.tz=P.z;P.lock=null}
 let nearIt=null;
 function interact(){const it=nearIt;if(!it)return;
  if(it.type==='bonfire')return rest(it.i);
@@ -2816,7 +3133,7 @@ function updPlayer(dt){
  const kk=1-Math.exp(-dt*(P.act==='roll'?30:14));P.vx+=(tvx-P.vx)*kk;P.vz+=(tvz-P.vz)*kk;
  if(face&&!P.dead){if(P.lock){const tf=Math.atan2(P.lock.x-P.x,P.lock.z-P.z);P.face+=adiff(tf,P.face)*Math.min(1,dt*12)}else if(mag>.1){P.face+=adiff(Math.atan2(P.mx,P.mz),P.face)*Math.min(1,dt*14)}}
  P.x+=(P.vx+P.kx)*dt;P.z+=(P.vz+P.kz)*dt;const kd=Math.exp(-dt*8);P.kx*=kd;P.kz*=kd;
- collide(P,.4);
+ collide(P,.4);P.y=gh(P.x,P.z);
  if(!P.act||P.act==='heal'){if(P.stDelay<=0)P.st=Math.min(maxSt(),P.st+(P.act==='heal'?20:50)*dt)}
  if(P.st<=0&&P.stEmpty!==true){P.stEmpty=true;const sb=$('#stb');sb.classList.remove('empty');void sb.offsetWidth;sb.classList.add('empty')}else if(P.st>0)P.stEmpty=false;
  P.walk+=dt*Math.hypot(P.vx,P.vz)*2.2;
@@ -2830,7 +3147,7 @@ function updEnemy(e,dt){
  if(e.beast)return updBeast(e,dt);
  const M=e.m;
  if(e.dead){e.deadT+=dt;let s=e.deadT;if(M.rig){M.anim(M,e,dt,0,0,0,0,0);s=Math.max(0,e.deadT-M.deathLen)}   // 骨入りは倒れきってから沈む
-  M.g.position.y=-s*.8;M.g.scale.setScalar(e.sc*Math.max(.01,1-s*.5));if(s>1.6)M.g.visible=false;return}
+  M.g.position.y=e.y-s*.8;M.g.scale.setScalar(e.sc*Math.max(.01,1-s*.5));if(s>1.6)M.g.visible=false;return}
  const dx=P.x-e.x,dz=P.z-e.z,d=Math.hypot(dx,dz),toP=Math.atan2(dx,dz),D=e.d;
  e.t+=dt;e.cd-=dt;e.flash-=dt;e.poiseT-=dt;if(e.poiseT<=0)e.poiseD=0;
  if(d>45&&!e.alert){M.g.visible=false;return}M.g.visible=!M.rig||d<36;   // 骨入りは、霧に溶けて見えない遠さでは描かず動かさない（軽くするため）
@@ -2838,7 +3155,8 @@ function updEnemy(e,dt){
  if(!e.alert&&!e.boss&&!P.dead){if(d<D.sight*(1-fx('sight'))*(P.lampDown?.55:1)&&(d<2.5||los(e.x,e.z,P.x,P.z))&&Math.abs(adiff(toP,e.face))<2.2||d<2){e.alert=true;e.cd=.4+Math.random()*.6;SFX.alert()}}
  if(e.alert&&!e.boss&&(d>D.sight*2.6||P.dead)){e.alert=false;e.st='idle'}
  if(e.boss&&!L.fight){e.alert=false;e.st='idle';e.hp=e.max}
- const see=e.alert&&los(e.x,e.z,P.x,P.z);
+ // 見える（sight）と、歩いて行ける（see）を分ける。上の回廊の敵は、こちらを見つけても、道をまわらないと降りて来られない
+ const sight=e.alert&&los(e.x,e.z,P.x,P.z),see=sight&&Math.abs(e.y-P.y)<1.5&&walkLine(e.x,e.z,P.x,P.z),shoot=see||sight&&D.ranged;
  if(e.st==='idle'){
   if(!e.alert){e.wt-=dt;if(e.wt<=0){e.wt=2+Math.random()*3;const a=Math.random()*6.28,r=Math.random()*3;e.wx=e.hx+Math.cos(a)*r;e.wz=e.hz+Math.sin(a)*r}
    const wx=e.wx-e.x,wz=e.wz-e.z,wl=Math.hypot(wx,wz);if(wl>.4&&!e.boss){mvx=wx/wl*.9;mvz=wz/wl*.9}}
@@ -2846,14 +3164,14 @@ function updEnemy(e,dt){
  if(e.st==='move'){
   let a=null;
   if(e.boss){a=bossPick(e,d,dt)}
-  else if(see&&e.cd<=0){const pool=D.moves.filter(m=>d>=m[1]&&d<=m[2]*e.sc);let tw=0;pool.forEach(m=>tw+=m[3]);let r=Math.random()*tw;for(const m of pool){r-=m[3];if(r<=0){a=m[0];break}}}
+  else if(shoot&&e.cd<=0){const pool=D.moves.filter(m=>d>=m[1]&&d<=m[2]*e.sc&&(see||m[1]>=2.5));let tw=0;pool.forEach(m=>tw+=m[3]);let r=Math.random()*tw;for(const m of pool){r-=m[3];if(r<=0){a=m[0];break}}}
   if(a){e.a=a;e.lastA=a;e.st='wind';e.t=0;e.done=false;e.chainN=0;e.wv=wvar(a);setAoe(e,toP,d);if(e.boss)SFX.tell(a)}
   else if(e.boss){const ai=BAI[L.f>>1],pf=ai.pref;let f=d>pf+.6?1:d<pf-1.2?-.6:0;e.strT=(e.strT||0)-dt;if(e.strT<=0){e.strT=1.6+Math.random()*1.6;e.strD=Math.random()<.5?1:-1}
    const sd=f===0||Math.abs(d-pf)<1.5?.45*e.strD:0;mvx=(dx/d*f-dz/d*sd)*spd;mvz=(dz/d*f+dx/d*sd)*spd}
   else{let dir=null;
-   if(D.ranged&&see&&d<5){dir=[-dx/d,-dz/d]}else if(see){dir=d>(e.boss?2.2:1.1)?[dx/d,dz/d]:null}else dir=flowDir(e);
+   if(D.ranged&&see&&d<5){dir=[-dx/d,-dz/d]}else if(D.ranged&&shoot&&!see&&d<D.range){dir=null}else if(see){dir=d>(e.boss?2.2:1.1)?[dx/d,dz/d]:null}else dir=flowDir(e);
    if(dir){mvx=dir[0]*spd;mvz=dir[1]*spd}
-   if(D.ranged&&see&&d>=5&&d<D.range){const s=Math.sin(e.hover*.7)>0?1:-1;mvx=-dz/d*1.2*s;mvz=dx/d*1.2*s}}}
+   if(D.ranged&&shoot&&d>=5&&d<D.range){const s=Math.sin(e.hover*.7)>0?1:-1;mvx=-dz/d*1.2*s;mvz=dx/d*1.2*s}}}
  const A=ATK[e.a]||null,wind=(A?A.wind:D.wind)*(e.wv||1)*(e.phase>1?(e.boss?.9:.8):1)*(e.boss?BAI[L.f>>1].wm||1:1),act=A?A.act:D.act,rec=e.boss&&A?(e.nextA?(A.lk||.12):A.rec+(e.bonk?1.2:0)):(A?A.rec:D.rec)*(e.phase>1?.85:1);
  if(e.st==='wind'){const tr=e.boss?(A.trk||2.6)*(e.phase>1?1.1:1):4;if(!e.boss||e.t<wind-(A.lock||.22))e.face+=clamp(adiff(toP,e.face),-dt*tr,dt*tr);
   if(A&&A.hit==='nova'){const k=clamp(e.t/wind,0,1);ringAt(e.x,e.z,1.5+5*k,.1+.45*k)}
@@ -2876,14 +3194,14 @@ function updEnemy(e,dt){
  e.x+=(mvx+e.vx+e.kx)*dt;e.z+=(mvz+e.vz+e.kz)*dt;
  for(const o of enemies){if(o===e||o.dead)continue;const ox=e.x-o.x,oz=e.z-o.z,m=e.r+o.r,od=Math.hypot(ox,oz);if(od<m&&od>1e-4){const k=(m-od)/od*.5;e.x+=ox*k;e.z+=oz*k}}
  if(d<e.r+.4&&d>1e-4&&!P.dead){const k=(e.r+.4-d)/d;e.x-=dx*k*.5;e.z-=dz*k*.5;P.x+=dx*k*.5;P.z+=dz*k*.5}
- collide(e,e.r);
+ collide(e,e.r);e.y=gh(e.x,e.z);
  if(e.boss&&e.phase===1&&e.hp<e.max*BAI[L.f>>1].ph&&e.st!=='held'&&e.st!=='stun'){e.phase=2;SFX.roar();cam.shake=.5;e.st='roar';e.t=0;e.roared=false;e.a=null;e.nextA=null;e.vx=e.vz=0;ring.material.opacity=0;e.m.em.color.offsetHSL(0,0,.15)}
  // 見た目
  const mv=Math.hypot(mvx,mvz);e.walk+=dt*mv*2.5;e.hover+=dt;
- M.g.position.set(e.x,(D.kind==='wraith'?.25+Math.sin(e.hover*2)*.12:0)+(e.st==='strike'&&e.jy||0),e.z);M.g.rotation.y=e.face;
+ M.g.position.set(e.x,e.y+(D.kind==='wraith'?.25+Math.sin(e.hover*2)*.12:0)+(e.st==='strike'&&e.jy||0),e.z);M.g.rotation.y=e.face;
  if(M.legL){const sw=Math.sin(e.walk)*Math.min(1,mv/2)*.6;M.legL.rotation.x=sw;M.legR.rotation.x=-sw;if(M.legs){M.legs[2].rotation.x=-sw;M.legs[3].rotation.x=sw}}
  const stage=e.st==='wind'?1:e.st==='strike'?2:e.st==='rec'?3:0,k=stage===1?clamp(e.t/wind,0,1):stage===2?clamp(e.t/act,0,1):stage===3?clamp(e.t/rec,0,1):0;
- if(M.anim)M.anim(M,e,dt,mvx+e.vx,mvz+e.vz,mv,stage,k);if(M.blob)M.blob.position.y=(.03-M.g.position.y)/e.sc;
+ if(M.anim)M.anim(M,e,dt,mvx+e.vx,mvz+e.vz,mv,stage,k);if(M.blob)M.blob.position.y=(e.y+.03-M.g.position.y)/e.sc;
  const kp=stage===1&&A&&A.delay?Math.min(1,e.t/(wind*.3)):k;
  if(e.st==='roar'){M.arm.rotation.y=0;M.arm.rotation.x=-2.2*Math.min(1,e.t*3)}else swingPose(M.arm,A?A.style:M.style,stage,kp);
  M.b.rotation.x=e.st==='roar'?-.4*Math.min(1,e.t*3):e.st==='stag'?-.25:e.st==='stun'||e.st==='held'?.5:stage===1&&e.a==='charge'?-.3:0;M.b.position.y=(e.st==='stun'||e.st==='held')&&D.kind!=='wraith'?-.35:0;
@@ -2908,7 +3226,7 @@ function bossPick(e,d,dt){const ai=BAI[L.f>>1],p2=e.phase>1;
 function wvar(k){const v=ATK[k]&&ATK[k].wvar;return v?v[0]+Math.random()*(v[1]-v[0]):1}
 function bossNext(e,A){if((e.chainN||0)>=3)return null;const N=(e.phase>1&&A.next2)||A.next;if(!N)return null;let r=Math.random();for(const [k,p] of N){if(r<p)return k;r-=p}return null}
 function setAoe(e,toP,d){const p=ATK[e.a];if(p&&p.hit==='aoe'){const f=Math.min(p.fwd*e.sc/2,d);e.sx=e.x+Math.sin(toP)*f;e.sz=e.z+Math.cos(toP)*f}}
-function ringAt(x,z,rad,op){ring.position.set(x,.06,z);ring.scale.setScalar(rad/3.05);ring.material.opacity=op}
+function ringAt(x,z,rad,op){ring.position.set(x,gh(x,z)+.06,z);ring.scale.setScalar(rad/3.05);ring.material.opacity=op}
 function atkDmg(e){const A=ATK[e.a];return e.dmg*(A?A.mul:1)}
 function inArc(e,d,range,arc){return d<range+.2&&Math.abs(adiff(Math.atan2(P.x-e.x,P.z-e.z),e.face))<arc/2}
 function quake(e,x,z,rad,dmg){SFX.slam();cam.shake=.4;burst(x,.3,z,0x8a8070,18,6,4);if(Math.hypot(P.x-x,P.z-z)<rad+.3)hurtPlayer(dmg,x,z,10,e,'aoe');ringAt(x,z,rad+.3,.7)}
@@ -2944,10 +3262,13 @@ function strike(e,dt,d){const D=e.d,A=ATK[e.a],dmg=atkDmg(e),h=A&&A.hit,act=A?A.
 function updProj(dt){for(let i=projs.length-1;i>=0;i--){const p=projs[i];p.life-=dt;
  if(p.homing&&!P.dead){const a=Math.atan2(p.vx,p.vz),t=Math.atan2(P.x-p.x,P.z-p.z),na=a+clamp(adiff(t,a),-p.homing*dt,p.homing*dt);p.vx=Math.sin(na)*p.spd;p.vz=Math.cos(na)*p.spd}
  if(p.wave&&Math.random()<.5)burst(p.x,.2,p.z,p.m.material.color.getHex(),1,1.5,1.5);
- p.x+=p.vx*dt;p.z+=p.vz*dt;p.m.position.set(p.x,p.y,p.z);
- const hitWall=opaque(Math.floor(p.x/C),Math.floor(p.z/C));let hit=false;
- if(Math.hypot(P.x-p.x,P.z-p.z)<p.r&&!P.dead){if(!P.iframe){hurtPlayer(p.dmg,p.x-p.vx*.05,p.z-p.vz*.05,p.wave?8:4,null,p.kind);hit=true}}
- if(hit||hitWall||p.life<=0){burst(p.x,p.y,p.z,p.m.material.color.getHex(),6,2,2);scene.remove(p.m);projs.splice(i,1)}}}
+ p.x+=p.vx*dt;p.z+=p.vz*dt;
+ // 高さ：火の玉は主人公の胸の高さへゆっくり寄っていく（上の回廊から撃ち下ろす）。地を這う波は床に沿い、段差で消える
+ let hitWall=opaque(Math.floor(p.x/C),Math.floor(p.z/C));const g=gh(p.x,p.z);
+ if(p.wave){if(Math.abs(g-p.gy)>.6)hitWall=true;p.gy=g;p.y=g+.3}else{p.y+=clamp(P.y+1.1-p.y,-2.5*dt,2.5*dt);if(p.y<g+.1)hitWall=true}
+ p.m.position.set(p.x,p.y,p.z);let hit=false;
+ if(Math.hypot(P.x-p.x,P.z-p.z)<p.r&&Math.abs(P.y+(p.wave?.3:1.1)-p.y)<(p.wave?.7:1.3)&&!P.dead){if(!P.iframe){hurtPlayer(p.dmg,p.x-p.vx*.05,p.z-p.vz*.05,p.wave?8:4,null,p.kind);hit=true}}
+ if(hit||hitWall||p.life<=0){burstA(p.x,p.y,p.z,p.m.material.color.getHex(),6,2,2);scene.remove(p.m);projs.splice(i,1)}}}
 
 /* ================= 画面の切り替え ================= */
 function show(id,on){$(id).classList.toggle('show',on)}
@@ -2994,7 +3315,7 @@ function update(rdt){
   updProj(dt);
   revealT-=rdt;if(revealT<=0){revealT=.2;reveal()}
   // 近くの調べられるもの
-  nearIt=null;let nd=2.6;for(const it of L.inter){if(it.off)continue;const d=Math.hypot(it.x-P.x,it.z-P.z);if(d<nd){nd=d;nearIt=it}}
+  nearIt=null;let nd=2.6;for(const it of L.inter){if(it.off)continue;const d=Math.hypot(it.x-P.x,it.z-P.z);if(d<nd){if(it.gy===undefined)it.gy=ghN(it.x,it.z);if(Math.abs(it.gy-P.y)>1.6)continue;nd=d;nearIt=it}}
   if(state!=='play')nearIt=null;
   const pr=$('#prompt');pr.classList.toggle('on',!!nearIt);if(nearIt)pr.innerHTML='<kbd>E</kbd>'+nearIt.label;
   const bu=$('#bUse');bu.classList.toggle('show',!!nearIt);if(nearIt)bu.textContent=nearIt.label;
@@ -3002,7 +3323,7 @@ function update(rdt){
  // 宝箱のふた
  for(const it of L.inter)if(it.type==='chest'&&it.off&&it.lid.rotation.x>-1.8)it.lid.rotation.x=Math.max(-1.8,it.lid.rotation.x-rdt*4);
  // 主人公の見た目
- const H=hero,k=P.dur?clamp(P.actT/P.dur,0,1):0;H.g.position.set(P.x,0,P.z);H.g.rotation.y=P.face;
+ const H=hero,k=P.dur?clamp(P.actT/P.dur,0,1):0;H.g.position.set(P.x,P.y,P.z);H.g.rotation.y=P.face;
  const Wd=WEAPONS[SV.weapon];let spinY=0,lean=0;
  H.arm.position.z=0;swingPose(H.arm,'h',0,0);H.arm.rotation.x=Wd.rest;H.arm2.rotation.set(wkind(SV.weapon)==='daggers'?.6:.9,0,0);
  if((P.act==='atk'||P.act==='heavy')&&P.mv){const m=P.mv,t=P.actT,a0=m.wind,a1=a0+m.act,st=t<a0?1:t<a1?2:3,kk=st===1?t/a0:st===2?(t-a0)/m.act:clamp((t-a1)/(P.dur-a1),0,1);
@@ -3023,30 +3344,30 @@ function update(rdt){
  // 灯と燭台
  const fl=.9+Math.sin(wt*17)*.04+Math.sin(wt*7.3)*.06;
  P.lampK+=((P.lampDown?1:0)-P.lampK)*Math.min(1,rdt*6);const lk=P.lampK;
- lantern.position.set(P.x+Math.sin(P.face+1.2)*.4,lerp(1.6,.9,lk),P.z+Math.cos(P.face+1.2)*.4);lantern.intensity=(P.dead?5:lerp(20,3.2,lk))*fl;lantern.distance=lerp(22,8,lk);
+ lantern.position.set(P.x+Math.sin(P.face+1.2)*.4,P.y+lerp(1.6,.9,lk),P.z+Math.cos(P.face+1.2)*.4);lantern.intensity=(P.dead?5:lerp(20,3.2,lk))*fl;lantern.distance=lerp(22,8,lk);
  H.lamp.position.y=lerp(H.lp[0],H.lp[1],lk);H.lamp.position.z=lerp(H.lp[2],H.lp[3],lk);if(H.rig){heroRigUpd(H,k,rdt);bladeHit(state==='play'?dt:0)}H.core.color.copy(LAMPC).multiplyScalar(lerp(5,1.3,lk)*fl);
  lightT-=rdt;if(lightT<=0&&L){lightT=.3;const ls=L.lights.slice().sort((a,b)=>((a.x-P.x)**2+(a.z-P.z)**2)-((b.x-P.x)**2+(b.z-P.z)**2));
-  torchL.forEach((l,i)=>{const s=ls[i];if(s){l.position.set(s.x,s.y,s.z);l.color.set(s.col);l.userData.b=s.base}else l.userData.b=0})}
- {const be=L&&L.bossE,on=be&&!be.dead&&Math.hypot(be.x-P.x,be.z-P.z)<30;if(on){bossL.color.set(L.S.flame).lerp(new T.Color(0xffffff),.45);bossL.position.set(lerp(be.x,P.x,.35),7.5,lerp(be.z,P.z,.35))}
-  const bb=L&&L.beastE,bon=!on&&bb&&!bb.dead&&!bb.under&&Math.hypot(bb.x-P.x,bb.z-P.z)<45;if(bon){bossL.color.set(bb.rage>0?0xff4a28:0xff9a50);bossL.position.set(bb.x,3.6,bb.z)}
+  torchL.forEach((l,i)=>{const s=ls[i];if(s){if(s.gy===undefined)s.gy=ghN(s.x,s.z);l.position.set(s.x,s.y+s.gy,s.z);l.color.set(s.col);l.userData.b=s.base}else l.userData.b=0})}
+ {const be=L&&L.bossE,on=be&&!be.dead&&Math.hypot(be.x-P.x,be.z-P.z)<30;if(on){bossL.color.set(L.S.flame).lerp(new T.Color(0xffffff),.45);bossL.position.set(lerp(be.x,P.x,.35),be.y+7.5,lerp(be.z,P.z,.35))}
+  const bb=L&&L.beastE,bon=!on&&bb&&!bb.dead&&!bb.under&&Math.hypot(bb.x-P.x,bb.z-P.z)<45;if(bon){bossL.color.set(bb.rage>0?0xff4a28:0xff9a50);bossL.position.set(bb.x,gh(bb.x,bb.z)+3.6,bb.z)}
   bossL.intensity+=((on?(L.fight?42:24):bon?(bb.st==='sleep'?4:10):0)-bossL.intensity)*Math.min(1,rdt*2)}
  if(L&&L.ashF>0){L.ashF-=rdt;scene.fog.density=L.S.dens+.045*Math.min(1,L.ashF/4);if(L.ashF<=0)scene.fog.density=L.S.dens}
  torchL.forEach((l,i)=>l.intensity=(l.userData.b||0)*(.85+Math.sin(wt*(11+i*2.3))*.08+Math.sin(wt*(5+i))*.07));
  FX_T.value=wt;CLOTH_T.value=wt;
  if(L)L.flames.forEach((f,i)=>{const s=1+Math.sin(wt*13+i*1.7)*.06+Math.sin(wt*7.1+i)*.04;f.scale.y=s*(f.userData.sy||(f.userData.sy=f.scale.y))});
- if(L&&L.water){L.water.position.y=.14+Math.sin(wt*.7)*.02;L.waterN.offset.set(wt*.012,wt*.007)}
+ if(L&&L.waters){for(const w of L.waters)w.position.y=w.userData.y0+Math.sin(wt*.7)*.02;L.waterN.offset.set(wt*.012,wt*.007)}
  if(L)L.fogs.forEach((m,i)=>m.material.uniforms.uO.value=.75+Math.sin(wt*2+i)*.15+(L.seal?.6:0));
  if(L&&L.dropM){L.dropM.children[0].position.y=.6+Math.sin(wt*3)*.1}
  if(L)updWorld(rdt);
  for(const it of L?L.inter:[])if(it.type==='lore'&&it.g)it.g.children[1].position.y=1.15+Math.sin(wt*2)*.04;
  // 粒子
  fxUpd(dt);   // 血・回復の光（風切りは bladeHit の中で刃と同じこまに描く）
- for(const p of parts){if(p.life<=0)continue;p.life-=rdt;if(p.life<=0){p.m.visible=false;continue}p.vy-=p.g*rdt;p.m.position.x+=p.vx*rdt;p.m.position.y=Math.max(.05,p.m.position.y+p.vy*rdt);p.m.position.z+=p.vz*rdt;p.m.material.opacity=p.life/p.max}
- const ep=emb.attributes.position;for(let i=0;i<EN;i++){let x=ep.getX(i),y=ep.getY(i)+rdt*(.25+(i%5)*.08),z=ep.getZ(i);if(y>7)y=0;if(x-P.x>20)x-=40;if(P.x-x>20)x+=40;if(z-P.z>20)z-=40;if(P.z-z>20)z+=40;ep.setXYZ(i,x+Math.sin(wt+i)*.004,y,z)}ep.needsUpdate=true;
+ for(const p of parts){if(p.life<=0)continue;p.life-=rdt;if(p.life<=0){p.m.visible=false;continue}p.vy-=p.g*rdt;p.m.position.x+=p.vx*rdt;p.m.position.y=Math.max((p.gy||0)+.05,p.m.position.y+p.vy*rdt);p.m.position.z+=p.vz*rdt;p.m.material.opacity=p.life/p.max}
+ const ep=emb.attributes.position;for(let i=0;i<EN;i++){let x=ep.getX(i),y=ep.getY(i)+rdt*(.25+(i%5)*.08),z=ep.getZ(i);if(y>P.y+7)y=P.y-1;if(y<P.y-3)y+=8;if(x-P.x>20)x-=40;if(P.x-x>20)x+=40;if(z-P.z>20)z-=40;if(P.z-z>20)z+=40;ep.setXYZ(i,x+Math.sin(wt+i)*.004,y,z)}ep.needsUpdate=true;
  if(L)embers.material.color.set(L.S.flame).multiplyScalar(2.2);
- {const dp=dust.attributes.position;for(let i=0;i<DN;i++){let x=dp.getX(i)+Math.sin(wt*.3+i)*.003,y=dp.getY(i)+Math.sin(wt*.5+i*1.7)*.002,z=dp.getZ(i)+Math.cos(wt*.27+i)*.003;if(x-P.x>12)x-=24;if(P.x-x>12)x+=24;if(z-P.z>12)z-=24;if(P.z-z>12)z+=24;dp.setXYZ(i,x,y,z)}dp.needsUpdate=true}
+ {const dp=dust.attributes.position;for(let i=0;i<DN;i++){let x=dp.getX(i)+Math.sin(wt*.3+i)*.003,y=dp.getY(i)+Math.sin(wt*.5+i*1.7)*.002,z=dp.getZ(i)+Math.cos(wt*.27+i)*.003;if(x-P.x>12)x-=24;if(P.x-x>12)x+=24;if(z-P.z>12)z-=24;if(P.z-z>12)z+=24;if(y-P.y>5)y-=6;if(P.y-y>1)y+=6;dp.setXYZ(i,x,y,z)}dp.needsUpdate=true}
  // カメラ
- if(state==='title'){const a=wt*.08;camera.position.set(P.x+Math.sin(a)*5,3,P.z+Math.cos(a)*5);camera.lookAt(P.x,1.2,P.z)}
+ if(state==='title'){const a=wt*.08;camera.position.set(P.x+Math.sin(a)*5,P.y+3,P.z+Math.cos(a)*5);camera.lookAt(P.x,P.y+1.2,P.z)}
  else{const moving=Math.hypot(P.vx,P.vz)>1.5;let gx=P.x,gz=P.z,wantD=cam.dist;
   if(P.lock){const e=P.lock,a=Math.atan2(e.x-P.x,e.z-P.z)+Math.PI;cam.yaw+=adiff(a,cam.yaw)*Math.min(1,rdt*7);cam.pitch+=((e.boss||e.beast?.26:.32)-cam.pitch)*Math.min(1,rdt*3);gx=lerp(P.x,e.x,.25);gz=lerp(P.z,e.z,.25);if(e.boss)wantD=cam.dist+1.6;if(e.beast)wantD=cam.dist+2.4}
   else if(cam.recenter>0){cam.recenter-=rdt;cam.yaw+=adiff(P.face+Math.PI,cam.yaw)*Math.min(1,rdt*14)}
@@ -3054,9 +3375,10 @@ function update(rdt){
   if(state==='play'&&wt-lastLook>2&&!P.lock)cam.pitch+=(.28-cam.pitch)*Math.min(1,rdt*.8);
   if(P.act==='crit')wantD=Math.min(wantD,4.2);
   cam.cd=cam.cd||cam.dist;cam.cd+=(wantD-cam.cd)*Math.min(1,rdt*3);
-  const kk=1-Math.exp(-rdt*12);cam.tx+=(gx-cam.tx)*kk;cam.tz+=(gz-cam.tz)*kk;
+  const kk=1-Math.exp(-rdt*12);cam.tx+=(gx-cam.tx)*kk;cam.tz+=(gz-cam.tz)*kk;cam.ty+=(P.y+1.5-cam.ty)*(1-Math.exp(-rdt*8));
   const cp=Math.cos(cam.pitch);let dist=cam.cd;const dx=Math.sin(cam.yaw)*cp,dz=Math.cos(cam.yaw)*cp,dy=Math.sin(cam.pitch);
-  for(let s=.3;s<=cam.cd;s+=.25){if(opaque(Math.floor((cam.tx+dx*s)/C),Math.floor((cam.tz+dz*s)/C))&&cam.ty+dy*s<7.2){dist=Math.max(1.2,s-.35);break}}
+  for(let s=.3;s<=cam.cd;s+=.25){const qx=cam.tx+dx*s,qz=cam.tz+dz*s,qi=Math.floor(qx/C),qj=Math.floor(qz/C),qy=cam.ty+dy*s;   // 壁（の高さまで）と、見上げた先の高い床に当たったら寄る
+   if(opaque(qi,qj)&&(qi<0||qj<0||qi>=W||qj>=HH||!L.wtop||qy<L.wtop[qj*W+qi])||!opaque(qi,qj)&&qy<gh(qx,qz)+.35){dist=Math.max(1.2,s-.35);break}}
   cam.shake=Math.max(0,cam.shake-rdt);const sh=cam.shake*.35;
   camera.position.set(cam.tx+dx*dist+(Math.random()-.5)*sh,cam.ty+dy*dist+(Math.random()-.5)*sh,cam.tz+dz*dist+(Math.random()-.5)*sh);
   camera.lookAt(cam.tx,cam.ty+cam.lift,cam.tz)}
@@ -3066,13 +3388,13 @@ function update(rdt){
  hurtFx=Math.max(0,hurtFx-rdt*1.6);$('#hurt').style.opacity=hurtFx;
  updTalk(rdt);updStory(rdt);
  if(areaT>0){areaT-=rdt;if(areaT<=0)$('#area').classList.remove('on')}
- if(P.lock&&!P.lock.dead&&state==='play'){const e=P.lock;v3.set(e.x,1.1*Math.min(e.sc,1.6),e.z).project(camera);const sx=(v3.x*.5+.5)*innerWidth,sy=(-v3.y*.5+.5)*innerHeight;
+ if(P.lock&&!P.lock.dead&&state==='play'){const e=P.lock;v3.set(e.x,(e.y||0)+1.1*Math.min(e.sc,1.6),e.z).project(camera);const sx=(v3.x*.5+.5)*innerWidth,sy=(-v3.y*.5+.5)*innerHeight;
   lockEl.style.display=v3.z<1?'block':'none';lockEl.style.left=sx+'px';lockEl.style.top=sy+'px';lockEl.classList.toggle('stun',e.st==='stun')}
  else lockEl.style.display='none';
  // 敵の体力バー
  for(const e of enemies){e.showT-=rdt;e.dmgT-=rdt}
  const shown=state==='play'?enemies.filter(e=>!e.dead&&!e.boss&&!e.beast&&e.m.g.visible&&(e.showT>0||e===P.lock)).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z)).slice(0,EHP.length):[];
- EHP.forEach((el,i)=>{const e=shown[i];if(!e){el.style.display='none';return}v3.set(e.x,(e.d.kind==='hound'?1.4:2.2)*e.sc+.15,e.z).project(camera);if(v3.z>1){el.style.display='none';return}
+ EHP.forEach((el,i)=>{const e=shown[i];if(!e){el.style.display='none';return}v3.set(e.x,(e.y||0)+(e.d.kind==='hound'?1.4:2.2)*e.sc+.15,e.z).project(camera);if(v3.z>1){el.style.display='none';return}
   el.style.display='block';el.style.left=((v3.x*.5+.5)*innerWidth)+'px';el.style.top=((-v3.y*.5+.5)*innerHeight)+'px';const w=clamp(e.hp/e.max*100,0,100)+'%';el.children[0].style.width=w;el.children[1].style.width=w;
   el.children[2].textContent=e.dmgT>0?Math.round(e.dmgAcc):'';el.classList.toggle('stun',e.st==='stun')});
  const be=L&&L.bossE;$('#bossDmg').textContent=be&&be.dmgT>0?Math.round(be.dmgAcc):'';
@@ -3086,7 +3408,7 @@ addEventListener('resize',resize);applyGfx();
 loadRig();loadGear();loadHollow();loadPriest();
 state='title';$('#load').remove();requestAnimationFrame(loop);
 window.__ri=()=>{renderer.info.autoReset=false;renderer.info.reset();renderer.render(scene,camera);const i=renderer.info.render;const o={calls:i.calls,tris:i.triangles,progs:renderer.info.programs.length,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures};renderer.info.autoReset=true;return o};
-window.__dbg={P,addEnemy,get DST(){return DST},dustPuff:(...a)=>dustPuff(...a),RIG,GEAR,HOL,PRI,stick,WEAPONS,WSRC,bossDown,beastDown,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
+window.__dbg={P,addEnemy,get scene(){return scene},camera,T,get ren(){return renderer},gh,ghN,cellH,walkLine,bfsW,tp:(x,z)=>{P.x=x;P.z=z;P.y=gh(x,z);cam.tx=x;cam.tz=z;cam.ty=P.y+1.5},get DST(){return DST},dustPuff:(...a)=>dustPuff(...a),RIG,GEAR,HOL,PRI,stick,WEAPONS,WSRC,bossDown,beastDown,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame()};
 })();
 </script>
 </body>
