@@ -277,6 +277,7 @@ body.touch .pc,body:not(.touch) .mob{display:none}
   <button class="btn" id="pMap">地図</button>
   <button class="btn" id="pSound">音：あり</button>
   <button class="btn" id="pGfx">画質：高</button>
+  <button class="btn" id="pBri">明るさ：標準</button>
   </div>
   <button class="btn" id="pTitle">タイトルへ（最後に休んだ残り火から再開）</button>
 </div></div>
@@ -318,10 +319,10 @@ if(isTouch)document.body.classList.add('touch');
 
 /* ================= 世界のデータ ================= */
 const STRATA=[
- {name:'灰の回廊',sub:'王都の地下墓所',wall:'#6b625a',floor:'#4a443e',fog:0x0b0908,dens:.052,amb:[0x5a4a3c,0x0a0807],flame:0xff8a3d,decor:'coffin',foes:['hollow','hollow','hound']},
- {name:'沈みの聖堂',sub:'水に沈んだ大聖堂',wall:'#56646a',floor:'#33434a',fog:0x060c10,dens:.056,amb:[0x3c5864,0x05090a],flame:0x9fd8ff,decor:'pew',water:true,foes:['hollow','wraith','hound','hollow']},
- {name:'骨の書庫',sub:'骨に記された記録庫',wall:'#706a55',floor:'#45412e',fog:0x0a0a06,dens:.056,amb:[0x4c4c30,0x080805],flame:0xb8ff7a,decor:'shelf',foes:['knight','wraith','hollow','hound']},
- {name:'深淵',sub:'最初の火の眠る底',wall:'#433746',floor:'#251d28',fog:0x090409,dens:.062,amb:[0x4c2c48,0x050205],flame:0xff4a3a,decor:'crystal',foes:['knight','wraith','hound','knight','hollow']},
+ {name:'灰の回廊',sub:'王都の地下墓所',wall:'#6b625a',floor:'#4a443e',fog:0x1a1410,dens:.037,amb:[0x8a7460,0x1a1410],flame:0xff8a3d,decor:'coffin',foes:['hollow','hollow','hound']},
+ {name:'沈みの聖堂',sub:'水に沈んだ大聖堂',wall:'#56646a',floor:'#33434a',fog:0x0c181e,dens:.039,amb:[0x5a8494,0x0c1618],flame:0x9fd8ff,decor:'pew',water:true,foes:['hollow','wraith','hound','hollow']},
+ {name:'骨の書庫',sub:'骨に記された記録庫',wall:'#706a55',floor:'#45412e',fog:0x16150c,dens:.039,amb:[0x7a7650,0x16140a],flame:0xb8ff7a,decor:'shelf',foes:['knight','wraith','hollow','hound']},
+ {name:'深淵',sub:'最初の火の眠る底',wall:'#433746',floor:'#251d28',fog:0x180b18,dens:.043,amb:[0x744468,0x180816],flame:0xff4a3a,decor:'crystal',foes:['knight','wraith','hound','knight','hollow']},
 ];
 /* 層ごとの見た目：壁の高さ・模様の大きさ（m）・段の縁の手すり・写真の質感（Poly Haven、CC0）。
    質感は models/world_N.glb にまとめてある（tools/world/world.py）。読めないときは、起動時に描く質感のまま */
@@ -526,7 +527,7 @@ const lvCost=()=>{const n=SV.lv.vit+SV.lv.end+SV.lv.str;return Math.round(50+n*3
 /* ================= 描画の準備 ================= */
 const canvas=$('#c');
 const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'});
-renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.32;
 renderer.shadowMap.type=T.PCFSoftShadowMap;
 // 画質：高＝影・ぼかし・多重サンプル／中＝ぼかしのみ／低＝後処理なし
 const GQ={high:{pr:2,post:true,msaa:4,shadow:true,tex:512,name:'高'},mid:{pr:1.3,post:true,msaa:0,shadow:false,tex:512,name:'中'},low:{pr:1,post:false,msaa:0,shadow:false,tex:256,name:'低'}};
@@ -534,10 +535,10 @@ let gq=localStorage.getItem('hainoido-gfx');if(!GQ[gq])gq=isTouch?'mid':'high';
 let rScale=1;
 const scene=new T.Scene();scene.background=new T.Color(0);scene.fog=new T.FogExp2(0,.05);
 const camera=new T.PerspectiveCamera(62,1,.1,75);   // 霧の向こう（約 45m 先）は見えないので、遠くの飾りの区画は描かない
-const hemi=new T.HemisphereLight(0x444444,0x111111,1.6);scene.add(hemi);
+const hemi=new T.HemisphereLight(0x444444,0x111111,2.1);scene.add(hemi);
 const lantern=new T.PointLight(0xffb066,20,22,1.25);scene.add(lantern);
 const bossL=new T.PointLight(0xffd0a0,0,34,1.1);scene.add(bossL);
-const torchL=[];for(let i=0;i<5;i++){const l=new T.PointLight(0xff8a3d,0,16,1.3);scene.add(l);torchL.push(l)}
+const torchL=[];for(let i=0;i<5;i++){const l=new T.PointLight(0xff8a3d,0,18,1.3);scene.add(l);torchL.push(l)}
 {const s=torchL[0].shadow;s.mapSize.set(512,512);s.bias=-.004;s.normalBias=.04;s.camera.near=.3;s.camera.far=16}
 const GEO={};const geo=(k,f)=>{if(!GEO[k]){GEO[k]=f();GEO[k].userData.keep=true}return GEO[k]};
 geo('eye',()=>new T.SphereGeometry(.036,6,4));geo('head',()=>new T.SphereGeometry(.21,10,8));geo('hand',()=>new T.SphereGeometry(.08,6,5));geo('flame',()=>new T.ConeGeometry(.26,.75,6));geo('glow',()=>new T.RingGeometry(1.6,2.1,24));
@@ -595,15 +596,16 @@ function softTex(){if(texCache.soft)return texCache.soft;const c=document.create
 
 /* ---- 世界座標で陰りを足す（壁の根元・上の闇・床の隅の暗がり・汚れ） ---- */
 const SHN='float hn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5),b=fract(sin(dot(i+vec2(1,0),vec2(127.1,311.7)))*43758.5),c=fract(sin(dot(i+vec2(0,1),vec2(127.1,311.7)))*43758.5),d=fract(sin(dot(i+vec2(1,1),vec2(127.1,311.7)))*43758.5);return mix(mix(a,b,f.x),mix(c,d,f.x),f.y);}';
-const FH_U={value:null};   // 升ごとの床の高さ（壁・崖の根元の陰りを、手前の床から測る）
+const FH_U={value:null};
+const LM_U={value:null},LMK_U={value:3};   // 焼き込んだ灯の明かり（bakeLights）   // 升ごとの床の高さ（壁・崖の根元の陰りを、手前の床から測る）
 function worldShade(mat,kind,aoTex,holeTex){
- mat.onBeforeCompile=sh=>{sh.uniforms.uAO={value:aoTex||null};sh.uniforms.uHole={value:holeTex||null};sh.uniforms.uAOS={value:new T.Vector2(1/(W*C),1/(HH*C))};sh.uniforms.uFH=FH_U;
+ mat.onBeforeCompile=sh=>{sh.uniforms.uAO={value:aoTex||null};sh.uniforms.uHole={value:holeTex||null};sh.uniforms.uAOS={value:new T.Vector2(1/(W*C),1/(HH*C))};sh.uniforms.uFH=FH_U;sh.uniforms.uLM=LM_U;sh.uniforms.uLMK=LMK_U;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP,vWN;').replace('#include <project_vertex>','#include <project_vertex>\n{vec4 w=vec4(transformed,1.);vec3 wn=objectNormal;\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;wn=mat3(instanceMatrix)*wn;\n#endif\nvWP=(modelMatrix*w).xyz;vWN=normalize(mat3(modelMatrix)*wn);}');
   const RY='float ry=vWP.y-texture2D(uFH,(vWP.xz+vWN.xz*.6)*uAOS).r;';
   const code=kind==='deep'?RY+'diffuseColor.rgb*=(.75+.4*hn(vWP.xz*.17+vWP.y*.11))*mix(.5,.3,smoothstep(-2.,-20.,ry));':kind==='water'?'if(texture2D(uHole,vWP.xz*uAOS).r>.5)discard;':kind==='floor'?'if(texture2D(uHole,vWP.xz*uAOS).r>.5)discard;diffuseColor.rgb*=texture2D(uAO,vWP.xz*uAOS).r*(.78+.38*hn(vWP.xz*.21))*(.9+.15*hn(vWP.xz*1.3));'
    :RY+'diffuseColor.rgb*=mix(.45,1.,smoothstep(0.,1.6,ry))*(1.-.45*smoothstep(3.5,9.,ry))*(.75+.4*hn(vWP.xz*.17+vWP.y*.11))*(.92+.12*hn(vec2(vWP.x+vWP.z,vWP.y)*.9));';
-  sh.uniforms.uDeep={value:mat.userData.deep||new T.Color(0)};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP,vWN;uniform sampler2D uAO,uHole,uFH;uniform vec2 uAOS;uniform vec3 uDeep;\n'+SHN).replace('#include <map_fragment>','#include <map_fragment>\n'+code)
-  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+(kind==='deep'?'totalEmissiveRadiance+=uDeep*diffuseColor.rgb*smoothstep(-1.5,-16.,ry)*(.6+.4*hn(vWP.xz*.5+vWP.y*.3));':''))};
+  sh.uniforms.uDeep={value:mat.userData.deep||new T.Color(0)};sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP,vWN;uniform sampler2D uAO,uHole,uFH,uLM;uniform vec2 uAOS;uniform vec3 uDeep;uniform float uLMK;\n'+SHN).replace('#include <map_fragment>','#include <map_fragment>\n'+code)
+  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+(kind==='floor'?'totalEmissiveRadiance+=diffuseColor.rgb*texture2D(uLM,vWP.xz*uAOS).rgb*uLMK;':kind==='water'?'':'totalEmissiveRadiance+=diffuseColor.rgb*texture2D(uLM,(vWP.xz+vWN.xz*.6)*uAOS).rgb*uLMK*(1.-.85*smoothstep(1.,7.5,ry));')+(kind==='deep'?'totalEmissiveRadiance+=uDeep*diffuseColor.rgb*smoothstep(-1.5,-16.,ry)*(.6+.4*hn(vWP.xz*.5+vWP.y*.3));':''))};
  mat.customProgramCacheKey=()=>'ws_'+kind;return mat}
 
 /* ---- 揺れる布（外套・法衣・旗） ---- */
@@ -679,18 +681,18 @@ const post={};
  post.pre=sm('uniform sampler2D tD;uniform vec2 uTx;uniform float uTh;varying vec2 vUv;vec3 s(vec2 o){return texture2D(tD,vUv+o*uTx).rgb;}void main(){vec3 c=(s(vec2(-1,-1))+s(vec2(1,-1))+s(vec2(-1,1))+s(vec2(1,1)))*.25;float br=max(c.r,max(c.g,c.b));float sf=clamp(br-uTh+.6,0.,1.2);sf=sf*sf*.42;float w=max(sf,br-uTh)/max(br,1e-4);gl_FragColor=vec4(min(c*w,vec3(30.)),1.);}',{tD:{value:null},uTx:{value:new T.Vector2()},uTh:{value:1}});
  post.down=sm('uniform sampler2D tD;uniform vec2 uTx;varying vec2 vUv;void main(){vec3 c=texture2D(tD,vUv).rgb*4.;c+=texture2D(tD,vUv+vec2(-1,-1)*uTx).rgb+texture2D(tD,vUv+vec2(1,1)*uTx).rgb+texture2D(tD,vUv+vec2(1,-1)*uTx).rgb+texture2D(tD,vUv+vec2(-1,1)*uTx).rgb;gl_FragColor=vec4(c/8.,1.);}',{tD:{value:null},uTx:{value:new T.Vector2()}});
  post.up=sm('uniform sampler2D tLo,tCur;uniform vec2 uTx;uniform float uR;varying vec2 vUv;vec3 s(vec2 o){return texture2D(tLo,vUv+o*uTx).rgb;}void main(){vec3 t=s(vec2(-1,-1))+2.*s(vec2(0,-1))+s(vec2(1,-1))+2.*s(vec2(-1,0))+4.*s(vec2(0,0))+2.*s(vec2(1,0))+s(vec2(-1,1))+2.*s(vec2(0,1))+s(vec2(1,1));gl_FragColor=vec4(texture2D(tCur,vUv).rgb+t/16.*uR,1.);}',{tLo:{value:null},tCur:{value:null},uTx:{value:new T.Vector2()},uR:{value:1}});
- post.comp=sm(`uniform sampler2D tS,tB;uniform float uBl,uExp,uT,uVig,uGr,uCA,uHurt;varying vec2 vUv;
+ post.comp=sm(`uniform sampler2D tS,tB;uniform float uBl,uExp,uT,uVig,uGr,uCA,uHurt,uSat;uniform vec3 uSh,uHi;varying vec2 vUv;
 vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 void main(){vec2 d=vUv-.5;float r2=dot(d,d);vec3 c;
  if(uCA>0.){vec2 o=d*uCA*r2*4.;c=vec3(texture2D(tS,vUv+o).r,texture2D(tS,vUv).g,texture2D(tS,vUv-o).b);}else c=texture2D(tS,vUv).rgb;
  c+=texture2D(tB,vUv).rgb*uBl;c*=uExp;c=aces(c);
- float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,.86);
- c*=mix(vec3(.9,.97,1.08),vec3(1.07,1.,.9),smoothstep(0.,.55,l));
+ float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,uSat);
+ c*=mix(uSh,uHi,smoothstep(0.,.55,l));
  c=mix(c,c*vec3(1.35,.55,.5)+vec3(.05,0,0),uHurt*smoothstep(.05,.5,r2*2.));
  c*=1.-uVig*smoothstep(.1,.8,r2*2.3);
  c=pow(max(c,0.),vec3(1./2.2));c+=(h(vUv*vec2(1731.,977.)+fract(uT*7.13))-.5)*uGr;
- gl_FragColor=vec4(c,1.);}`,{tS:{value:null},tB:{value:null},uBl:{value:.85},uExp:{value:1.05},uT:{value:0},uVig:{value:.55},uGr:{value:.035},uCA:{value:.0035},uHurt:{value:0}});
+ gl_FragColor=vec4(c,1.);}`,{tS:{value:null},tB:{value:null},uBl:{value:.85},uExp:{value:1.22},uT:{value:0},uVig:{value:.55},uGr:{value:.035},uCA:{value:.0035},uHurt:{value:0},uSat:{value:.86},uSh:{value:new T.Vector3(.9,.97,1.08)},uHi:{value:new T.Vector3(1.07,1,.9)}});
  post.scene=new T.Scene();post.cam=new T.OrthographicCamera(-1,1,1,-1,0,1);post.quad=new T.Mesh(new T.PlaneGeometry(2,2),post.pre);post.quad.frustumCulled=false;post.scene.add(post.quad);
  const ext=renderer.extensions;post.type=(ext.has('EXT_color_buffer_float')||ext.has('EXT_color_buffer_half_float'))?T.HalfFloatType:T.UnsignedByteType;
  post.lv=[];post.ups=[]}
@@ -699,12 +701,15 @@ function sizePost(){const q=GQ[gq];const s=renderer.getDrawingBufferSize(new T.V
  post.rt=new T.WebGLRenderTarget(w,h,{type:post.type,samples:q.msaa&&renderer.capabilities.isWebGL2?q.msaa:0});
  let lw=w,lh=h;for(let i=0;i<5;i++){lw=Math.max(1,lw>>1);lh=Math.max(1,lh>>1);post.lv.push(new T.WebGLRenderTarget(lw,lh,{type:post.type,depthBuffer:false}));if(i<4)post.ups.push(new T.WebGLRenderTarget(lw,lh,{type:post.type,depthBuffer:false}))}}
 function pass(mat,target){post.quad.material=mat;renderer.setRenderTarget(target);renderer.render(post.scene,post.cam)}
-function renderFrame(){if(!GQ[gq].post||!post.rt){renderer.setRenderTarget(null);renderer.render(scene,camera);return}
+function renderFrame(){if(L)LMK_U.value=3*BRI*[1,.72,1.05,1.15][L.f>>1];if(!GQ[gq].post||!post.rt){renderer.setRenderTarget(null);renderer.render(scene,camera);return}
  renderer.setRenderTarget(post.rt);renderer.render(scene,camera);
  const L0=post.lv,U=post.ups;post.pre.uniforms.tD.value=post.rt.texture;post.pre.uniforms.uTx.value.set(1/post.rt.width,1/post.rt.height);pass(post.pre,L0[0]);
  for(let i=1;i<L0.length;i++){post.down.uniforms.tD.value=L0[i-1].texture;post.down.uniforms.uTx.value.set(1/L0[i-1].width,1/L0[i-1].height);pass(post.down,L0[i])}
  let lo=L0[L0.length-1];for(let i=L0.length-2;i>=0;i--){const u=post.up.uniforms;u.tLo.value=lo.texture;u.tCur.value=L0[i].texture;u.uTx.value.set(1/lo.width,1/lo.height);u.uR.value=1;pass(post.up,U[i]);lo=U[i]}
- const c=post.comp.uniforms;c.tS.value=post.rt.texture;c.tB.value=U[0].texture;c.uT.value=wt;c.uBl.value=.16;c.uHurt.value=hurtFx*.8;pass(post.comp,null)}
+ const c=post.comp.uniforms;c.tS.value=post.rt.texture;c.tB.value=U[0].texture;c.uT.value=wt;c.uBl.value=.16;c.uExp.value=1.22*BRI;if(L){const G=GRADE[L.f>>1];c.uSh.value.set(G[0][0],G[0][1],G[0][2]);c.uHi.value.set(G[1][0],G[1][1],G[1][2]);c.uSat.value=G[2]}c.uHurt.value=hurtFx*.8;pass(post.comp,null)}
+// 明るさ（画面や部屋の明るさに合わせて選ぶ）
+const BRIS=[['暗い',.82],['標準',1],['明るい',1.2],['とても明るい',1.42]];let briI=clamp(+(localStorage.getItem('hainoido-bri')||1),0,3),BRI=1;
+function applyBri(){BRI=BRIS[briI][1];renderer.toneMappingExposure=1.32*BRI;hemi.intensity=2.1*(.5+.5*BRI);localStorage.setItem('hainoido-bri',briI);const b=$('#pBri');if(b)b.textContent='明るさ：'+BRIS[briI][0]}
 function applyGfx(){const q=GQ[gq];renderer.shadowMap.enabled=q.shadow;torchL[0].castShadow=q.shadow;
  scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)});rScale=1;resize();localStorage.setItem('hainoido-gfx',gq);const b=$('#pGfx');if(b)b.textContent='画質：'+q.name}
 
@@ -741,14 +746,17 @@ const WALL_G=(()=>{const g=new T.BoxGeometry(C,7,C),p=g.attributes.position,n=g.
  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i)+3.5,z=p.getZ(i),ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i));uv.setXY(i,(ay>.5?x:ax>.5?z:x)/4+.5,(ay>.5?z/4+.5:y/4))}g.userData.keep=true;return g})();
 const PILLAR_G=(()=>{const g=Gl([[1.28,0],[1.28,.28],[1.12,.36],[1.12,.5],[1.02,.6],[.95,.75],[.9,5.9],[.98,6.05],[1.1,6.25],[1.22,6.5],[1.22,7]],20),p=g.attributes.position,uv=g.attributes.uv;
  for(let i=0;i<p.count;i++)uv.setXY(i,(Math.atan2(p.getX(i),p.getZ(i))+Math.PI)/4,p.getY(i)/4);g.computeVertexNormals();g.userData.keep=true;return g})();
-function levelMats(){return{stone:lam(0xffffff,{vertexColors:true,normalMap:detailNormal(),normalScale:new T.Vector2(.7,.7),roughness:.92}),
+function levelMats(){const o=levelMats0();for(const k of['stone','metal','wood','bone','cloth'])lmShade(o[k]);return o}
+function levelMats0(){return{stone:lam(0xffffff,{vertexColors:true,normalMap:detailNormal(),normalScale:new T.Vector2(.7,.7),roughness:.92}),
  metal:metal(0xffffff,{vertexColors:true,roughness:.55,metalness:.8,normalMap:detailNormal(),normalScale:new T.Vector2(.3,.3)}),
  wood:lam(0xffffff,{vertexColors:true,roughness:.82,normalMap:detailNormal(),normalScale:new T.Vector2(.4,.4)}),bone:lam(0xffffff,{vertexColors:true,roughness:.65}),
  cloth:lam(0xffffff,{vertexColors:true,side:T.DoubleSide,roughness:.96}),glow:new T.MeshBasicMaterial({vertexColors:true}),
  crys:new T.MeshStandardMaterial({vertexColors:true,emissive:0xff2050,emissiveIntensity:1.4,roughness:.12,metalness:.3,envMapIntensity:1.5})}}
 const HOT=(c,k)=>new T.Color(c).multiplyScalar(k);
+// 層ごとの色調：[影の色, 明るい所の色, 彩度]。墓所は琥珀、聖堂は青と金、書庫は褪せた緑と古紙、深淵は紫の影と赤
+const GRADE=[[[.92,.95,1.06],[1.1,1.,.85],.88],[[.86,.98,1.13],[1.07,1.02,.9],.9],[[.94,1.01,.94],[1.08,1.03,.86],.84],[[1.02,.88,1.08],[1.12,.95,.9],.92]];
 function buildLevel(f){
- bloodClear();dustClear();windClear();if(L){scene.remove(L.grp);disposeGroup(L.grp);if(L.ao)L.ao.dispose();if(L.holeT)L.holeT.dispose()}
+ bloodClear();dustClear();windClear();if(L){scene.remove(L.grp);disposeGroup(L.grp);if(L.ao)L.ao.dispose();if(L.lmT){L.lmT.dispose();LM_U.value=null}if(L.holeT)L.holeT.dispose()}
  clearEnemies();clearProj();
  const S=STRATA[f>>1],boss=f%2===1,R=rng(4242+f*7919);
  let gen=null;for(let k=0;k<40&&!gen;k++)gen=genGrid(R,boss);
@@ -825,6 +833,8 @@ function buildLevel(f){
  buildExplore(X,rng(777+f*31));
  buildHunt();
  buildStory();
+ // 壁の灯・壁飾り・床・頭上の飾り
+ dressAmbient();
  // まとめた小物を形にする
  addParts(grp,L.pb.build(false),levelMats());
  if(L.secret&&SV.secrets.includes('s'+f))openSecret(false);
@@ -842,6 +852,7 @@ function buildLevel(f){
   L.water=L.waters[0]||null}
  setFogVisible();
  if(WORLD[f>>1])dressLevel();
+ bakeLights();
  if(SV.drop&&SV.drop.f===f)placeDrop();
  if(L.hunt){const S=beastSV(L.hunt.B.id);S.mode='nest';S.loose.forEach(l=>placeFlame(l.id,l.x,l.z));if(S.ret>0&&S.x!=null)placeRet(S.x-2.4,S.z)}
  updLampColor();
@@ -1293,7 +1304,7 @@ async function worldBuild(G,s){const t=gearTemplate(G),A={tex:{},props:{}};
   if(k.startsWith('tex_')){const m=ms[parts[0].mat];A.tex[k.slice(4)]={map:m.map,normalMap:m.normalMap,roughnessMap:null};continue}
   if(!k.startsWith('prop_'))continue;const b=new T.Box3();
   A.props[k.slice(5)]=parts.map(p=>{p.geo.userData.keep=true;p.geo.computeBoundingBox();b.union(p.geo.boundingBox);const m=ms[p.mat]||{};
-   return{geo:p.geo,mat:new T.MeshStandardMaterial({map:m.map,normalMap:m.normalMap,normalScale:new T.Vector2(1,-1),roughness:.85,metalness:0,envMapIntensity:.4})}});A.props[k.slice(5)].box=b}
+   return{geo:p.geo,mat:lmShade(new T.MeshStandardMaterial({map:m.map,normalMap:m.normalMap,normalScale:new T.Vector2(1,-1),roughness:.85,metalness:0,envMapIntensity:.4}))}});A.props[k.slice(5)].box=b}
  WORLD[s]=A;if(L&&(L.f>>1)===s&&L.tm)worldRefresh()}
 function loadWorld(){if(location.protocol==='file:')return;
  for(let s=0;s<4;s++)getBin(`models/world_${s}.glb`).catch(()=>getBin(`models/world_${s}.glb.json`)).then(b=>worldBuild(parseGLB(b),s)).catch(e=>console.warn(`models/world_${s}.glb を読めないため、手続きの絵で遊ぶ：`,e.message))}
@@ -1302,7 +1313,7 @@ function worldRefresh(){const A=WORLD[L.f>>1],TH=THEME[L.f>>1];if(!A)return;
  const up=(m,x,t)=>{if(!m||!x)return;m.map=x.map;m.normalMap=x.normalMap;m.roughnessMap=null;if(m.normalScale)m.normalScale.set(1.1,-1.1);if(t)m.color.setRGB(t[0],t[1],t[2]);m.needsUpdate=true};
  up(L.tm.wall,A.tex.wall,TH.tint);up(L.tm.cliff,A.tex.cliff||A.tex.wall,TH.tint);up(L.tm.pillar,A.tex.wall,TH.tint);up(L.tm.trim,A.tex.cliff||A.tex.wall,TH.tint);up(L.tm.floor,A.tex.floor,TH.ftint);
  if(L.tm.wood&&A.tex.wood)up(L.tm.wood,A.tex.wood,null);
- dressLevel()}
+ dressLevel();bakeLights()}
 
 /* ---- 部屋の飾りつけ：層の名前から決めた主題にそって、道具を並べる ----
    灰の回廊（王都の地下墓所）：壁ぞいに骨壺の列、台座の胸像、蝋燭の群れ。壇は棺の祭壇、沈んだ床は納骨の穴
@@ -1368,6 +1379,7 @@ function dressLevel(){const A=WORLD[L.f>>1];if(!A||!L.hc||L.dress)return;
  // 小部屋の置き物（buildVaults が決めたもの）
  for(const[x,z,w,h,ry]of L.dressPed||[])pedestal(x,z,w,h,ry);
  for(const p of L.vprops||[])put(...p);
+ for(const p of L.amb||[])put(...p);
  // 深淵：手すり・付け柱・肋の手続きの石を、写真から起こした岩に置き換える
  if(s===3&&L.rocks&&L.rocks.length&&A.props.rockb){L.rocks.forEach(([x,y,z,sc,sy,ry],i)=>{if(i%2&&sc<.5)return;E.set(0,ry,0);Q.setFromEuler(E);M4.compose(V.set(x,y-sc*.55*sy,z),Q,SC.set(sc*2.1,sc*2.1*sy*1.5,sc*2.1));(inst.rockb=inst.rockb||[]).push(M4.clone())});if(L.rockProc)L.rockProc.visible=false}
  // 実体にする
@@ -1444,6 +1456,9 @@ function corpse(pb,x,z,rot,pose,col,y=0){pb.at(x,y,z,rot);const cl=col||0x2e2824
  else if(pose==='lie'){pb.add('cloth',Gc(.2,.26,.9,8),cl,0,.18,0,Math.PI/2);pb.add('bone',Gs(.12,8,6),bn,0,.16,.6);[-1,1].forEach(s=>pb.add('cloth',Gc(.07,.07,.7,6),cl,s*.13,.1,-.75,Math.PI/2))}
  else{pb.add('cloth',Gc(.2,.28,.6,8),cl,0,.75,0,.7);pb.add('bone',Gs(.12,8,6),bn,0,.92,.42);[-1,1].forEach(s=>pb.add('cloth',Gc(.05,.05,.5,6),cl,s*.25,.9,.38,1.4))}
  pb.at()}
+// 飾りの鎖（遠くから見るだけなので、輪の面を少なく）
+const CHL=new T.TorusGeometry(.5,.13,3,6);CHL.userData.keep=true;
+function chainLite(pb,x,y0,y1,z,s,col){for(let y=y0,i=0;y<y1;y+=s*1.3,i++)pb.add('metal',CHL,col,x,y,z,0,i%2?Math.PI/2:0,0,s,s*1.5,s)}
 function chainLinks(pb,x,y0,y1,z,s,col){for(let y=y0,i=0;y<y1;y+=s*1.3,i++)pb.add('metal',Gt(s*.5,s*.13,5,10),col,x,y,z,0,i%2?Math.PI/2:0,0,1,1.5,1)}
 function buildExplore(X,R){const pb=L.pb,S=L.S;
  const wt=tex('wall',S.wall),deepM=lam(0xffffff,{map:wt.map,normalMap:wt.normalMap,roughnessMap:wt.roughnessMap,roughness:1,normalScale:new T.Vector2(1.3,1.3)});deepM.userData.deep=new T.Color(S.flame).multiplyScalar(2.2);const deep=worldShade(deepM,'deep');
@@ -3208,6 +3223,149 @@ function trapShot(t,T0){const y=gh(t.x,t.z)+1.15,tx=P.x+P.vx*.15,tz=P.z+P.vz*.15
  if(T0.kind==='dart')noise(.15,4000,1500,.2,3);else if(T0.kind==='water'){noise(.6,900,300,.35,.8)}else{noise(.5,600,150,.35,.6);tone('sawtooth',120,60,.4,.05)}
  burstA(t.sx,y,t.sz,T0.col,8,2,1)}
 
+/* ================= 灯の焼き込みと、部屋の飾り =================
+   ・bakeLights：置いてある灯（L.lights）の明かりを、床と壁と小物に焼き込む。
+     実際に照らす灯（torchL）は近い5つだけなので、遠くの部屋は真っ暗だった。焼き込んだ明かりで、どの部屋も形が見える
+   ・dressAmbient：層ごとの壁の灯・壁飾り・床・頭上の飾り。WORLD の道具は L.amb に積み、dressLevel が置く */
+function bakeLights(){if(!L||!L.hc)return;const S=8,w=W*S,h=HH*S,a=new Float32Array(w*h*3),col=new T.Color();
+ const open=(i,j)=>i>=0&&j>=0&&i<W&&j<HH&&L.g[j*W+i]!==0;
+ for(const s of L.lights){const b=s.base||3,r=Math.min(13,4+Math.sqrt(b)*2.2),k=Math.min(1.5,.22+b*.07);col.set(s.col);
+  const ci=Math.floor(s.x/C),cj=Math.floor(s.z/C),RR=Math.ceil(r/C)+1,ly=(open(ci,cj)?L.hc[cj*W+ci]:0)+(s.y==null?1:s.y);
+  for(let dj=-RR;dj<=RR;dj++)for(let di=-RR;di<=RR;di++){const i=ci+di,j=cj+dj;if(!open(i,j))continue;
+   let vis=0;for(const[ox,oz]of[[.5,.5],[.2,.2],[.8,.2],[.2,.8],[.8,.8]])if((!di&&!dj)||los(s.x,s.z,(i+ox)*C,(j+oz)*C))vis+=.2;if(!vis)continue;
+   const hc=L.hc[j*W+i],hf=hc>ly-.4?Math.max(0,1-(hc-ly+.4)*.45):1;if(hf<=0)continue;   // 灯より高い床には届きにくい
+   const kk=k*vis*hf;
+   for(let y=0;y<S;y++)for(let x=0;x<S;x++){const px=(i+(x+.5)/S)*C,pz=(j+(y+.5)/S)*C,d=Math.hypot(px-s.x,pz-s.z,(ly-hc)*.35);if(d>=r)continue;
+    let f=1-d/r;f=f*f*kk;const o=((j*S+y)*w+i*S+x)*3;a[o]+=col.r*f;a[o+1]+=col.g*f;a[o+2]+=col.b*f}}}
+ // ぼかして（壁の升にもにじませる：壁は手前の床の明かりを読む）
+ const tmp=new Float32Array(a.length),blur=(src,dst,rad,hor)=>{for(let y=0;y<h;y++)for(let x=0;x<w;x++){let r0=0,g0=0,b0=0;for(let q=-rad;q<=rad;q++){const xx=hor?Math.min(w-1,Math.max(0,x+q)):x,yy=hor?y:Math.min(h-1,Math.max(0,y+q)),o=(yy*w+xx)*3;r0+=src[o];g0+=src[o+1];b0+=src[o+2]}const o=(y*w+x)*3,n=rad*2+1;dst[o]=r0/n;dst[o+1]=g0/n;dst[o+2]=b0/n}};
+ blur(a,tmp,2,true);blur(tmp,a,2,false);
+ const d=new Uint8Array(w*h*4);for(let i=0;i<w*h;i++){for(let c=0;c<3;c++)d[i*4+c]=255*(1-Math.exp(-a[i*3+c]*1.35));d[i*4+3]=255}
+ if(L.lmT)L.lmT.dispose();const t=new T.DataTexture(d,w,h);t.magFilter=t.minFilter=T.LinearFilter;t.needsUpdate=true;L.lmT=t;LM_U.value=t}
+// 小物の材質にも焼き込んだ明かりを足す（世界の座標で読む）
+function lmShade(m){const ob=m.onBeforeCompile,ck=m.customProgramCacheKey;
+ m.onBeforeCompile=(sh,r)=>{if(ob)ob.call(m,sh,r);sh.uniforms.uLM=LM_U;sh.uniforms.uLMK=LMK_U;sh.uniforms.uLMS={value:new T.Vector2(1/(W*C),1/(HH*C))};
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLW;').replace('#include <project_vertex>','#include <project_vertex>\n{vec4 lw=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nlw=instanceMatrix*lw;\n#endif\nvLW=(modelMatrix*lw).xyz;}');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLW;uniform sampler2D uLM;uniform float uLMK;uniform vec2 uLMS;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*texture2D(uLM,vLW.xz*uLMS).rgb*uLMK*.85;')};
+ m.customProgramCacheKey=()=>(ck?ck.call(m):'')+'_lm';return m}
+
+function dressAmbient(){const f=L.f,s=f>>1,S=L.S,pb=PB(ghN),R=rng(5150+f*97),TH=THEME[s],wallC=new T.Color(S.wall);L.amb=[];const amb=L.amb;
+ L.decoAt=[];const lit=[],TW=TH.wallH,circ=(x,z,r)=>L.circles.push({x,z,r});
+ const near=(x,z,d)=>L.inter.some(it=>Math.hypot(it.x-x,it.z-z)<d)||L.circles.some(c=>Math.hypot(c.x-x,c.z-z)<c.r+d*.5);
+ const vaultC=new Set();for(const v of L.X.vaults||[]){for(let y=v.y;y<v.y+v.h;y++)for(let x=v.x;x<v.x+v.w;x++)vaultC.add(y*W+x);for(const[px,py]of v.pass)vaultC.add(py*W+px)}
+ const inRoom=(x,y)=>L.rooms.some(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);
+ // 壁の上の点を世界の座標へ（lx：壁にそって、lz：部屋の内へ）
+ const fw=(w,lx,lz)=>[w.x+Math.sin(w.rot)*lz+Math.cos(w.rot)*lx,w.z+Math.cos(w.rot)*lz-Math.sin(w.rot)*lx];
+ const flameAt=(w,lx,y,lz,sc,col,I=2.3)=>{const[x,z]=fw(w,lx,lz);const m=flame(col,x,y,z,sc,L.grp,I,.1);m.frustumCulled=true;L.flames.push(m)};
+ const light=(w,y,base,col,dz=.8)=>{const[x,z]=fw(w,0,dz);L.lights.push({x,y,z,col,base})};
+ // ---- 壁の灯：層ごとの形 ----
+ const SCONCE=[
+  w=>{// 墓所：鉄の腕木に挿した松明。上の壁は煤ける
+   pb.add('metal',Gb(.18,.34,.04),0x2a2622,0,2.25,.02);pb.add('metal',Gb(.05,.05,.34),0x2a2622,0,2.16,.18,-.35);
+   pb.add('metal',Gt(.065,.014,5,12),0x2a2622,0,2.32,.32,Math.PI/2);pb.add('wood',Gc(.035,.045,.62),0x3a2818,0,2.5,.34,-.22);pb.add('stone',Gc(.06,.045,.13,7),0x120c08,0,2.8,.41,-.22);
+   flameAt(w,0,2.86,.43,.36,0xff8a3d,2.5);light(w,2.6,7,0xff9a50)},
+  w=>{// 聖堂：青銅の燭台板と三本の蝋燭
+   pb.add('metal',Gb(.62,.95,.03),0x4a3c22,0,2.35,.02);pb.add('metal',Gt(.2,.025,5,16,Math.PI),0x6a5428,0,2.82,.035);pb.add('metal',Gb(.7,.05,.2),0x6a5428,0,1.92,.12);
+   for(const x of[-.22,0,.22]){const hh=x?.2:.28;pb.add('bone',Gc(.03,.034,hh,8),0xe8e0cc,x,1.95+hh/2,.14);pb.add('bone',Gc(.036,.02,.06,6),0xd8cfb8,x,1.96,.14);if(x)pb.add('glow',Gs(.022,6,4),HOT(S.flame,2.6),x,1.95+hh+.03,.14)}
+   flameAt(w,0,2.27,.14,.2,S.flame,2.2);light(w,2.1,6,S.flame)},
+  w=>{// 書庫：鉄の腕に吊った緑の灯籠
+   pb.add('metal',Gb(.12,.12,.06),0x2a2622,0,2.95,.03);pb.add('metal',Gb(.04,.04,.62),0x2a2622,0,2.95,.33);chainLite(pb,0,2.5,2.9,.6,.08,0x2a2622);
+   pb.at();const[x,z]=fw(w,0,.6);pb.at(x,0,z,w.rot);
+   pb.add('metal',Gc(.13,.15,.05,8),0x3a3228,0,2.08,0);pb.add('metal',Gc(.05,.15,.12,8),0x3a3228,0,2.44,0);for(let q=0;q<4;q++){const t=q/4*TAU+.4;pb.add('metal',Gc(.012,.012,.32,4),0x3a3228,Math.cos(t)*.12,2.25,Math.sin(t)*.12)}
+   pb.add('glow',Gc(.085,.085,.26,8),HOT(S.flame,1.4),0,2.25,0);pb.add('glow',Gc(.03,.03,.1,6),HOT(0xffffd0,2.5),0,2.22,0);pb.at();pb.at(w.x,0,w.z,w.rot);
+   light(w,2.2,6,S.flame,.9)},
+  w=>{// 深淵：壁から生えた赤い結晶と、そこから走る熾火の筋
+   const RR=rng(Math.floor(w.x*13+w.z*7));for(let q=0;q<5;q++){const a=(RR()-.5)*1.2,hh=.4+RR()*.6;pb.add('crys',new T.OctahedronGeometry(.22,0),0x3a1020,(RR()-.5)*.5,1.7+RR()*.7,.1+hh*.25,Math.PI/2-.5+a*.3,RR(),a,.6+RR()*.4,hh*1.5,.6+RR()*.4)}
+   let px=0,py=2.1;for(let q=0;q<9;q++){const an=(RR()<.5?-1:1)*(.3+RR()*1.2)+(q%2?Math.PI/2:0),l=.25+RR()*.35,nx=px+Math.cos(an)*l*.8,ny=py+Math.sin(an)*l;pb.add('glow',Gb(Math.hypot(nx-px,ny-py),.025,.012),HOT(0xff3a1a,1.3+RR()),(px+nx)/2,(py+ny)/2,.01,0,0,Math.atan2(ny-py,nx-px));px=nx;py=ny;if(Math.abs(px)>1.4)px*=.5}
+   light(w,1.9,6,0xff3050)}];
+ // ---- 壁飾り（灯の無い壁） ----
+ const DECO=[
+  (w,q)=>{if(q<.55){// 墓所：壁龕（棚状の墓）。髑髏・骨・封じた板
+    for(let row=0;row<3;row++)for(let c=-1;c<=1;c++){const x=c*.82,y=.62+row*.62,k=R();pb.add('stone',Gb(.66,.42,.014),0x070605,x,y,.008);
+     pb.add('stone',Gb(.76,.07,.1),wallC.clone().multiplyScalar(.95),x,y+.245,.05);pb.add('stone',Gb(.76,.06,.13),wallC.clone().multiplyScalar(.8),x,y-.24,.065);
+     if(k<.45){const sx=x+(R()-.5)*.22;pb.add('bone',Gs(.085,9,7),0xc8bca4,sx,y-.1,.09,0,0,0,1,.9,1.15);pb.add('stone',Gs(.022,5,4),0x050404,sx-.03,y-.09,.17);pb.add('stone',Gs(.022,5,4),0x050404,sx+.03,y-.09,.17);pb.add('bone',Gb(.09,.035,.07),0xb8ad98,sx,y-.17,.12)}
+     else if(k<.75){for(let b=0;b<2+(R()*2|0);b++)pb.add('bone',Gc(.016,.02,.5,5),0xc0b49c,x+(R()-.5)*.1,y-.17+b*.035,.07+R()*.05,0,(R()-.5)*.3,Math.PI/2)}
+     else pb.add('stone',Gb(.6,.36,.03),wallC.clone().multiplyScalar(1.15),x,y,.03)}}
+   else{// 葬送の旗
+    pb.add('metal',Gc(.022,.022,1.5,6),0x2a2622,0,4.1,.14,0,0,Math.PI/2);for(const x of[-.75,.75])pb.add('metal',Gb(.04,.04,.16),0x2a2622,x,4.1,.08);
+    pb.add('cloth',tatter(new T.PlaneGeometry(1.15,2.7,2,7),.1,Math.floor(R()*99)),[0x3e1614,0x4a3a22,0x1c1918][Math.floor(R()*3)],0,2.75,.12);
+    pb.add('metal',Gt(.2,.02,5,16),0x8a6e3a,0,3.35,.125);pb.add('metal',Gb(.03,.38,.01),0x8a6e3a,0,3.35,.125);pb.add('metal',Gb(.26,.03,.01),0x8a6e3a,0,3.42,.125)}},
+  (w,q)=>{if(q<.6){// 聖堂：高い所の色硝子。床に色の光が落ちる
+    const y0=3.3,pal=[0x2a48a0,0x2a48a0,0x8a2228,0xb08838,0x2a7070,0x4a2e80];
+    for(let y=0;y<10;y++)for(let x=-2;x<=2;x++){const px=x*.27,py=y*.3;if(py>2.1&&Math.abs(px)+(py-2.1)*.8>.6)continue;const c=pal[Math.floor(R()*pal.length)];
+     pb.add('stone',Gb(.29,.32,.012),0x08080a,px,y0+py+.15,.018);pb.add('glow',Gb(.22,.25,.02),HOT(c,.28+R()*.22),px,y0+py+.15,.03)}
+    {const cy=y0+3.25;pb.add('stone',Gc(.42,.42,.012,16),0x08080a,0,cy,.018,Math.PI/2);pb.add('glow',Gc(.12,.12,.02,10),HOT(0xd8b060,.7),0,cy,.03,Math.PI/2);
+     for(let q=0;q<8;q++){const t=q/8*TAU;pb.add('glow',Gb(.1,.2,.02),HOT(q%2?0x8a2228:0x2a48a0,.45),Math.cos(t)*.27,cy+Math.sin(t)*.27,.03,0,0,t+Math.PI/2)}
+     pb.add('stone',Gt(.43,.05,5,20),wallC.clone().multiplyScalar(1.2),0,cy,.05)}
+    pb.add('stone',Gb(.14,2.6,.12),wallC.clone().multiplyScalar(1.2),-.74,y0+1.3,.06);pb.add('stone',Gb(.14,2.6,.12),wallC.clone().multiplyScalar(1.2),.74,y0+1.3,.06);
+    pb.add('stone',Gb(.2,1.35,.12),wallC.clone().multiplyScalar(1.2),-.4,y0+3.05,.06,0,0,-.78);pb.add('stone',Gb(.2,1.35,.12),wallC.clone().multiplyScalar(1.2),.4,y0+3.05,.06,0,0,.78);
+    pb.add('stone',Gb(1.7,.16,.22),wallC.clone().multiplyScalar(1.1),0,y0-.08,.1);
+    const[x,z]=fw(w,0,1.8);L.lights.push({x,y:3,z,col:0x8aa8ff,base:5});return true}
+   else{// 聖堂の旗：青と金
+    pb.add('metal',Gc(.022,.022,1.4,6),0x6a5428,0,4.6,.14,0,0,Math.PI/2);pb.add('cloth',tatter(new T.PlaneGeometry(1.05,3.2,2,8),.05,Math.floor(R()*99)),0x1e3050,0,3.0,.12);
+    for(const x of[-.47,.47])pb.add('cloth',Gb(.06,2.9,.01),0x8a6e3a,x,3.1,.125);pb.add('metal',Gt(.16,.02,5,14),0xb8913a,0,3.6,.13);pb.add('metal',Gb(.02,.5,.01),0xb8913a,0,3.55,.13)}},
+  (w,q)=>{if(q<.55){// 書庫：名札を吊るした紐
+    for(let row=0;row<3;row++){const y=2.5+row*.55;pb.add('cloth',Gb(3,.012,.012),0x5a4a38,0,y,.1);for(let x=-1.4;x<=1.4;x+=.16+R()*.1){if(R()<.15)continue;pb.add('bone',Gb(.08,.14,.01),new T.Color(0xd8d0b8).multiplyScalar(.7+R()*.35),x,y-.1,.105,0,0,(R()-.5)*.3)}}}
+   else{// 釘で留めた写し（羊皮紙）
+    for(let k=0;k<5+(R()*4|0);k++){const x=(R()-.5)*2.6,y=1.6+R()*1.6,ww=.3+R()*.25;pb.add('bone',Gb(ww,ww*1.3,.01),new T.Color(0xd8ccaa).multiplyScalar(.6+R()*.35),x,y,.012+k*.002,0,0,(R()-.5)*.25);pb.add('metal',Gs(.015,5,4),0x2a2622,x,y+ww*.6,.02)}}},
+  (w,q)=>{if(q<.6){// 深淵：上から垂れる鎖と鉤
+    for(let k=0;k<2;k++){const x=(k?.5:-.4)+(R()-.5)*.3,y0=2.1+R()*1.2;pb.add('metal',Gb(.16,.1,.3),0x2a2224,x,4.75,.15);chainLite(pb,x,y0+.15,4.7,.3,.16,0x2a2224);pb.add('metal',Gt(.12,.025,5,12,Math.PI*1.3),0x2a2224,x,y0,.3,0,Math.PI/2,0)}}
+   else{// 壁の熾火の筋
+    let px=(R()-.5),py=.2;for(let k=0;k<14;k++){const an=Math.PI/2+(R()-.5)*1.6,l=.25+R()*.4,nx=px+Math.cos(an)*l,ny=py+Math.sin(an)*l;pb.add('glow',Gb(Math.hypot(nx-px,ny-py),.03,.012),HOT(0xff3a1a,1.2+R()*1.2),(px+nx)/2,(py+ny)/2,.01,0,0,Math.atan2(ny-py,nx-px));px=nx;py=ny;if(py>3.6){px=(R()-.5)*1.6;py=.2}}}}];
+ // ---- 部屋の飾り ----
+ for(const r of L.rooms){if(r.arena)continue;const big=r.w*r.h>=36;
+  const sp=wallSpots(r).map(w=>Object.assign(w,{rot:Math.atan2(w.nx,w.nz)})).filter(w=>{const i=Math.floor((w.x-w.nx*.5)/C),j=Math.floor((w.z-w.nz*.5)/C);return !vaultC.has(j*W+i)&&!(L.X.secret&&Math.abs(i-L.X.secret.ex)+Math.abs(j-L.X.secret.ey)<2)}).sort(()=>R()-.5);
+  const nL=clamp(Math.round((r.w+r.h)/5),1,4),nD=clamp(Math.round((r.w+r.h)/4),1,5);let kL=0,kD=0;
+  for(const w of sp){const[cx,cz]=fw(w,0,1);if(near(cx,cz,1.3)||L.inter.some(it=>Math.hypot(it.x-w.x,it.z-w.z)<2.2))continue;
+   if(kL<nL&&!lit.some(p=>Math.hypot(p[0]-w.x,p[1]-w.z)<6)){pb.at(w.x,0,w.z,w.rot);SCONCE[s](w);L.decoAt.push(['sconce',w.x,w.z,w.rot]);pb.at();lit.push([w.x,w.z]);kL++;continue}
+   if(kD<nD&&!lit.some(p=>Math.hypot(p[0]-w.x,p[1]-w.z)<3)){pb.at(w.x,0,w.z,w.rot);DECO[s](w,R());L.decoAt.push(['deco',w.x,w.z,w.rot]);pb.at();lit.push([w.x,w.z]);kD++}}
+  // 部屋の隅：瓦礫・骨の山（墓所・深淵）、床の蝋燭（墓所・聖堂）、書架の脇（書庫）
+  const corners=[[r.x,r.y,1,1],[r.x+r.w-1,r.y,-1,1],[r.x,r.y+r.h-1,1,-1],[r.x+r.w-1,r.y+r.h-1,-1,-1]].sort(()=>R()-.5);let nc=0;
+  for(const[i,j,dx,dz]of corners){if(nc>=(big?2:1))break;const k=j*W+i;if(L.g[k]!==1||L.ax[k]||L.busy[k]||L.reach[k]<0||vaultC.has(k))continue;
+   const x=(i+.5)*C-dx*.9,z=(j+.5)*C-dz*.9;if(near(x,z,1.4)||!okSpot(x,z,.6))continue;nc++;const ry=Math.atan2(dx,dz);
+   if(s===0||s===3){for(let q=0;q<7;q++){const sc=.12+R()*.3;pb.add('stone',new T.DodecahedronGeometry(sc,0),wallC.clone().multiplyScalar(.55+R()*.3),x+(R()-.5)*1.2,sc*.5,z+(R()-.5)*1.2,R()*3,R()*3,R()*3,1,.7,1)}
+    if(s===0){for(let q=0;q<4;q++)pb.add('bone',Gc(.016,.02,.45,5),0xc0b49c,x+(R()-.5),.04,z+(R()-.5),Math.PI/2,R()*3,0);pb.add('bone',Gs(.09,9,7),0xc8bca4,x+(R()-.5)*.4,.08,z+(R()-.5)*.4,.3,R()*3,0,1,.9,1.15)}
+    else amb.push(['mrock',x+(R()-.5),z+(R()-.5),R()*6,8+R()*6]);circ(x,z,.7)}
+   if(s===0||s===1){const[cx,cz]=[x+dx*.25,z+dz*.25];for(let q=0;q<6;q++){const hh=q?.1+R()*.22:.36,a=R()*TAU,rr=q?.18+R()*.25:0;pb.add('bone',Gc(.035,.04,hh,7),0xe8e0cc,cx+Math.cos(a)*rr,hh/2,cz+Math.sin(a)*rr);pb.add('bone',Gc(.06,.06,.012,8),0xd8cfb8,cx+Math.cos(a)*rr,.006,cz+Math.sin(a)*rr);
+     if(q)pb.add('glow',Gs(.02,5,4),HOT(s?S.flame:0xffa040,2.6),cx+Math.cos(a)*rr,hh+.03,cz+Math.sin(a)*rr)}
+    const m=flame(s?S.flame:0xffa040,cx,.42,cz,.2,L.grp,2.2,0);m.frustumCulled=true;L.flames.push(m);L.lights.push({x:cx,y:.6,z:cz,col:s?S.flame:0xffb060,base:3});circ(cx,cz,.5)}
+   if(s===2){amb.push(['drawers',x,z,ry+Math.PI/4,1.05]);amb.push(['oillamp',x,z,R()*6,.75,1.86*1.05]);pb.add('glow',Gc(.04,.04,.08,6),HOT(S.flame,2),x,1.86*1.05+.25,z);L.lights.push({x,y:2.2,z,col:S.flame,base:3});circ(x,z,.75)}}
+  // 敷物（聖堂・書庫の、平らな広い部屋の真ん中を通す）
+  if((s===1||s===2)&&big){const hz=r.w>=r.h,n=hz?r.w-2:r.h-2,cells=[];for(let t=0;t<n;t++){const i=hz?r.x+1+t:r.cx,j=hz?r.cy:r.y+1+t;cells.push(j*W+i)}
+   const h0=L.hc[cells[0]];if(cells.every(k=>L.g[k]===1&&!L.ax[k]&&!L.busy[k]&&Math.abs(L.hc[k]-h0)<.05)){const len=n*C-1,x=hz?(r.x+1+n/2)*C:(r.cx+.5)*C,z=hz?(r.cy+.5)*C:(r.y+1+n/2)*C;
+    pb.at(x,0,z,hz?Math.PI/2:0);pb.add('cloth',Gb(1.7,.016,len),s===1?0x1a2640:0x3e1a16,0,.008,0);for(const q of[-.78,.78])pb.add('cloth',Gb(.1,.018,len),s===1?0x7a6230:0x6a5a30,q,.01,0);
+    for(let t=0;t<len;t+=1.6)pb.add('cloth',Gb(.5,.019,.5),s===1?0x6a5428:0x5a3a20,0,.011,-len/2+.8+t,0,Math.PI/4,0);pb.at()}}
+  // 頭上：鎖・吊り籠（墓所・深淵）、梁と吊り灯（書庫）、吊り灯籠（聖堂）
+  if(big||R()<.4){const x=(r.cx+.5)*C+(R()-.5)*C,z=(r.cy+.5)*C+(R()-.5)*C,top=Math.max(TW-1.5,6);
+   if(s===0||s===3){for(let q=0;q<(big?3:1);q++){const cx=x+(R()-.5)*r.w*1.4,cz=z+(R()-.5)*r.h*1.4,y0=3.6+R()*1.5;if(!okSpot(cx,cz,.3))continue;chainLite(pb,cx,y0+1.4,TW+.5,cz,.2,0x2a2224);
+     if(R()<.6){pb.add('metal',Gt(.42,.03,5,16),0x2a2224,cx,y0+1.4,cz,Math.PI/2);pb.add('metal',Gt(.42,.03,5,16),0x2a2224,cx,y0,cz,Math.PI/2);pb.add('metal',Gc(.42,.42,.03,12),0x1a1616,cx,y0-.02,cz);
+      for(let b=0;b<9;b++){const t=b/9*TAU;pb.add('metal',Gc(.014,.014,1.4,4),0x2a2224,cx+Math.cos(t)*.42,y0+.7,cz+Math.sin(t)*.42)}
+      if(R()<.6){pb.add('bone',Gs(.09,8,6),0xc8bca4,cx+.1,y0+.12,cz,0,0,0,1,.9,1.1);pb.add('bone',Gc(.02,.02,.5,5),0xc0b49c,cx-.1,y0+.05,cz,Math.PI/2,R()*3,0)}}
+     else pb.add('metal',Gt(.14,.03,5,12,Math.PI*1.3),0x2a2224,cx,y0+1.3,cz,0,R()*3,0)}}
+   else if(s===2){const hz=r.w<r.h,len=(hz?r.w:r.h)*C+.6;for(let t=1;t<(hz?r.h:r.w);t+=2){const bx=hz?(r.x+r.w/2)*C:(r.x+t)*C,bz=hz?(r.y+t)*C:(r.y+r.h/2)*C;
+     let mx=-99;for(let q=0;q<(hz?r.w:r.h);q++){const k=hz?(r.y+t)*W+r.x+q:(r.y+q)*W+r.x+t;mx=Math.max(mx,L.hc[k])}const yy=mx+6.2-ghN(bx,bz);
+     pb.at(bx,yy,bz,hz?Math.PI/2:0);pb.add('wood',Gb(.38,.46,len),0x2a1e14,0,0,0);pb.add('wood',Gb(.3,.3,.9),0x2a1e14,0,-.4,len/2-.45,.6);pb.add('wood',Gb(.3,.3,.9),0x2a1e14,0,-.4,-len/2+.45,-.6);pb.at();
+     if(R()<.5){const ox=(R()-.5)*len*.5,lx=bx+(hz?ox:0),lz=bz+(hz?0:ox),ly=mx+3.9-ghN(lx,lz);if(okSpot(lx,lz,.3)){chainLite(pb,lx,ly+.5,ly+2.1,lz,.09,0x2a2622);
+      pb.add('metal',Gc(.15,.18,.05,8),0x3a3228,lx,ly-.05,lz);pb.add('metal',Gc(.05,.18,.14,8),0x3a3228,lx,ly+.42,lz);pb.add('glow',Gc(.1,.1,.3,8),HOT(S.flame,1.5),lx,ly+.18,lz);L.lights.push({x:lx,y:ly+.2,z:lz,col:S.flame,base:5})}}}}
+   else if(s===1&&!big){const y=4.2;amb.push(['hlantern',x,z,R()*6,1.5,y]);chainLite(pb,x,y+1.3,TW+.5,z,.14,0x4a3c22);pb.add('glow',Gs(.12,8,6),HOT(S.flame,2.2),x,y+.55,z);L.lights.push({x,y:y,z,col:S.flame,base:6})}}
+  // WORLD の道具：層ごとに少し足す
+  if(s===0&&R()<.6){const w=sp.find(w=>!lit.some(p=>Math.hypot(p[0]-w.x,p[1]-w.z)<2.5));if(w){const[x,z]=fw(w,.2,.5);if(okSpot(x,z,.6)){amb.push(['roots',x-w.nx*.6,z-w.nz*.6,w.rot,.55,-.1]);circ(x,z,.5)}}}
+  if(s===0){for(let q=0;q<2;q++){const w=sp[(q*3+1)%Math.max(1,sp.length)];if(!w)break;const[x,z]=fw(w,(R()-.5)*1.6,.4);if(near(x,z,.9)||!okSpot(x,z,.4))continue;for(let a=0;a<3;a++)amb.push(['vase2',x+(R()-.5)*.6,z+(R()-.5)*.6,R()*6,1.8+R()*.8]);circ(x,z,.5)}}
+  if(s===0&&R()<.55){const w=sp[sp.length-1];if(w){const[x,z]=fw(w,(R()-.5)*1.6,.55);if(!near(x,z,1)&&okSpot(x,z,.4)){amb.push(['lantern',x,z,R()*6,1.8]);pb.add('glow',Gc(.05,.05,.14,6),HOT(0xffa040,1.8),x,.42,z);L.lights.push({x,y:.6,z,col:0xffb060,base:2});circ(x,z,.3)}}}
+  if(s===1&&R()<.5){const w=sp[sp.length-1];if(w){const[x,z]=fw(w,(R()-.5)*1.2,1);if(!near(x,z,1.6)&&okSpot(x,z,1)){amb.push(['moss',x,z,R()*6,.28,-.12]);circ(x,z,1)}}}
+  if(s===1){for(const w of sp.slice(0,3)){const[x,z]=fw(w,(R()-.5)*2,.45);if(near(x,z,1)||!okSpot(x,z,.4))continue;if(R()<.5)amb.push(['bvase',x,z,R()*6,1.7]);else amb.push(['goblets',x,z,R()*6,1.6]);circ(x,z,.35)}}
+  if(s===2){for(const w of sp.slice(0,2)){const[x,z]=fw(w,(R()-.5)*1.4,.3);if(near(x,z,1)||!okSpot(x,z,.6))continue;amb.push(['ladder',x,z,w.rot+Math.PI,1.3]);circ(x,z,.5)}}
+  if(s===3){for(const w of sp.slice(0,2)){const[x,z]=fw(w,(R()-.5)*1.4,.6);if(!okSpot(x,z,.5))continue;amb.push(['roots',x-w.nx*.3,z-w.nz*.3,w.rot+R()-.5,.9+R()*.4,.01]);
+    if(R()<.5&&!near(x,z,1.2)){const[lx,lz]=fw(w,(R()-.5)*1.4,.7);amb.push(['lantern',lx,lz,R()*6,1.7]);pb.add('glow',Gc(.05,.05,.12,6),HOT(0xff5030,1.6),lx,.32,lz);L.lights.push({x:lx,y:.5,z:lz,col:0xff5a3a,base:2});circ(lx,lz,.3)}}}}
+ // ---- 長い通路の灯：12m ごとに ----
+ for(let j=1;j<HH-1;j++)for(let i=1;i<W-1;i++){const k=j*W+i;if(L.g[k]!==1||vaultC.has(k)||inRoom(i,j)||L.reach[k]<0)continue;
+  for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){if(L.g[(j+dy)*W+i+dx]!==0)continue;const x=(i+.5+dx*.5)*C,z=(j+.5+dy*.5)*C;
+   if(lit.some(p=>Math.hypot(p[0]-x,p[1]-z)<12)||L.inter.some(it=>Math.hypot(it.x-x,it.z-z)<2.5)||(L.X.secret&&Math.abs(i+dx-L.X.secret.ex)+Math.abs(j+dy-L.X.secret.ey)<2))continue;
+   const w={x,z,nx:-dx,nz:-dy,rot:Math.atan2(-dx,-dy)};pb.at(x,0,z,w.rot);SCONCE[s](w);pb.at();lit.push([x,z]);break}}
+ // 形にする（細かな飾りなので影は落とさない＝影の描き込みを軽く）
+ addParts(L.grp,pb.build(false),levelMats(),false)
+}
+
 function buildStory(){const f=L.f,R=rng(9100+f*37),Rk=rng(9200+f*41),X=L.X;
  const rooms=L.rooms.filter(r=>r!==L.start&&r!==L.pre&&!r.arena&&!r.hole&&!X.tabs.some(t=>t.r===r)&&!(L.hunt&&L.hunt.nest===r));
  const take=()=>rooms.length?rooms.splice(Math.floor(Rk()*rooms.length),1)[0]:null;
@@ -3811,6 +3969,7 @@ function cycleWeapon(){if(P.act||SV.weapons.length<2)return;const i=SV.weapons.i
 $('#pInv').onclick=()=>openInv(null,null,'pause');$('#rWarp').onclick=openWarp;$('#rInv').onclick=()=>openInv(null,null,'rest');
 $('#pMap').onclick=()=>{show('#pause',false);show('#mapov',true);drawMap($('#bigmap'),560,true)};
 $('#pGfx').onclick=()=>{gq=gq==='high'?'mid':gq==='mid'?'low':'high';applyGfx()};
+$('#pBri').onclick=()=>{briI=(briI+1)%BRIS.length;applyBri()};applyBri();
 $('#pSound').onclick=()=>{muted=!muted;if(master)master.gain.value=muted?0:.8;$('#pSound').textContent='音：'+(muted?'なし':'あり')};
 $('#pTitle').onclick=()=>{save();['#pause'].forEach(i=>show(i,false));toTitle()};
 function toTitle(){state='title';setPlaying(false);show('#title',true);$('#contBtn').disabled=!loadSave();unlockMouse()}
@@ -3872,7 +4031,7 @@ function update(rdt){
  // 灯と燭台
  const fl=.9+Math.sin(wt*17)*.04+Math.sin(wt*7.3)*.06;
  P.lampK+=((P.lampDown?1:0)-P.lampK)*Math.min(1,rdt*6);const lk=P.lampK;
- lantern.position.set(P.x+Math.sin(P.face+1.2)*.4,P.y+lerp(1.6,.9,lk),P.z+Math.cos(P.face+1.2)*.4);lantern.intensity=(P.dead?5:lerp(20,3.2,lk))*fl;lantern.distance=lerp(22,8,lk);
+ lantern.position.set(P.x+Math.sin(P.face+1.2)*.4,P.y+lerp(1.6,.9,lk),P.z+Math.cos(P.face+1.2)*.4);lantern.intensity=(P.dead?5:lerp(24,3.2,lk))*fl;lantern.distance=lerp(26,8,lk);
  H.lamp.position.y=lerp(H.lp[0],H.lp[1],lk);H.lamp.position.z=lerp(H.lp[2],H.lp[3],lk);if(H.rig){heroRigUpd(H,k,rdt);bladeHit(state==='play'?dt:0)}H.core.color.copy(LAMPC).multiplyScalar(lerp(5,1.3,lk)*fl);
  lightT-=rdt;if(lightT<=0&&L){lightT=.3;const ls=L.lights.slice().sort((a,b)=>((a.x-P.x)**2+(a.z-P.z)**2)-((b.x-P.x)**2+(b.z-P.z)**2));
   torchL.forEach((l,i)=>{const s=ls[i];if(s){if(s.gy===undefined)s.gy=ghN(s.x,s.z);l.position.set(s.x,s.y+s.gy,s.z);l.color.set(s.col);l.userData.b=s.base}else l.userData.b=0})}
@@ -3882,7 +4041,7 @@ function update(rdt){
  if(L&&L.ashF>0){L.ashF-=rdt;scene.fog.density=L.S.dens+.045*Math.min(1,L.ashF/4);if(L.ashF<=0)scene.fog.density=L.S.dens}
  torchL.forEach((l,i)=>l.intensity=(l.userData.b||0)*(.85+Math.sin(wt*(11+i*2.3))*.08+Math.sin(wt*(5+i))*.07));
  FX_T.value=wt;CLOTH_T.value=wt;
- if(L)L.flames.forEach((f,i)=>{const s=1+Math.sin(wt*13+i*1.7)*.06+Math.sin(wt*7.1+i)*.04;f.scale.y=s*(f.userData.sy||(f.userData.sy=f.scale.y))});
+ if(L)L.flames.forEach((f,i)=>{if(f.parent===L.grp){f.visible=(f.position.x-P.x)**2+(f.position.z-P.z)**2<1900;if(!f.visible)return}const s=1+Math.sin(wt*13+i*1.7)*.06+Math.sin(wt*7.1+i)*.04;f.scale.y=s*(f.userData.sy||(f.userData.sy=f.scale.y))});
  if(L&&L.waters){for(const w of L.waters)w.position.y=w.userData.y0+Math.sin(wt*.7)*.02;L.waterN.offset.set(wt*.012,wt*.007)}
  if(L)L.fogs.forEach((m,i)=>m.material.uniforms.uO.value=.75+Math.sin(wt*2+i)*.15+(L.seal?.6:0));
  if(L&&L.dropM){L.dropM.children[0].position.y=.6+Math.sin(wt*3)*.1}

@@ -27,13 +27,18 @@ TEX = [
 # 層ごとの道具：名前 -> (Poly Haven の id, 残す三角形の数, 彩度, 明るさ)
 PROPS = [
     {'bust': ('marble_bust_01', 1400, .35, .6), 'urn': ('antique_ceramic_vase_01', 500, .5, .7), 'candle': ('wooden_candlestick', 260, .6, .8),
-     'pit': ('stone_fire_pit', 900, .6, .75), 'crate': ('wooden_crate_01', 400, .5, .6)},
+     'pit': ('stone_fire_pit', 900, .6, .75), 'crate': ('wooden_crate_01', 400, .5, .6),
+     'lantern': ('wooden_lantern_01', 700, .6, .8), 'vase2': ('ceramic_vase_03', 450, .45, .65), 'roots': ('root_cluster_01', 1600, .5, .6)},
     {'statue': ('gothic_statue', 2200, .4, .65), 'chand': ('Chandelier_02', 1600, .6, .7), 'candles': ('brass_candleholders', 1000, .6, .75),
-     'urn': ('antique_ceramic_vase_01', 500, .5, .65), 'lion': ('lion_head', 1000, .4, .65)},
+     'urn': ('antique_ceramic_vase_01', 500, .5, .65), 'lion': ('lion_head', 1000, .4, .65),
+     'hlantern': ('lantern_chandelier_01', 1200, .55, .75), 'goblets': ('brass_goblets', 600, .6, .8), 'bvase': ('brass_vase_01', 700, .55, .75),
+     'moss': ('rock_moss_set_01', 1600, .6, .6)},
     {'shelf': ('wooden_bookshelf_worn', 1100, .55, .7), 'books': ('book_encyclopedia_set_01', 500, .55, .7), 'table': ('WoodenTable_03', 500, .55, .7),
-     'cabinet': ('GothicCabinet_01', 1100, .55, .7), 'stool': ('wooden_stool_02', 400, .55, .7), 'candle': ('wooden_candlestick', 260, .6, .8)},
+     'cabinet': ('GothicCabinet_01', 1100, .55, .7), 'stool': ('wooden_stool_02', 400, .55, .7), 'candle': ('wooden_candlestick', 260, .6, .8),
+     'drawers': ('drawer_cabinet', 1200, .5, .65), 'ladder': ('wooden_ladder', 500, .5, .65), 'oillamp': ('vintage_oil_lamp', 700, .6, .8)},
     {'rock': ('rock_07', 300, .5, .6), 'rockb': ('namaqualand_boulder_05', 900, .4, .55), 'slab': ('rock_face_01', 900, .5, .55),
-     'statue': ('gothic_statue', 1800, .3, .45), 'bust': ('marble_bust_01', 1400, .3, .45)},
+     'statue': ('gothic_statue', 1800, .3, .45), 'bust': ('marble_bust_01', 1400, .3, .45),
+     'roots': ('root_cluster_02', 1600, .35, .5), 'mrock': ('moon_rock_03', 700, .3, .45), 'lantern': ('wooden_lantern_01', 700, .45, .7)},
 ]
 RES = {'diff': 1024, 'nor': 512, 'arm': 256}
 

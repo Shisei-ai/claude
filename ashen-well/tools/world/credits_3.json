@@ -40,6 +40,29 @@
    "authors": {
     "Rico Cilliers": "All"
    }
+  },
+  "roots": {
+   "id": "root_cluster_02",
+   "name": "Root Cluster 02",
+   "authors": {
+    "Jenelle van Heerden": "All"
+   }
+  },
+  "mrock": {
+   "id": "moon_rock_03",
+   "name": "Moon Rock 03",
+   "authors": {
+    "Greg Zaal": "Photography",
+    "Rico Cilliers": "Photography",
+    "Jenelle van Heerden": "Processing"
+   }
+  },
+  "lantern": {
+   "id": "wooden_lantern_01",
+   "name": "Wooden Lantern 01",
+   "authors": {
+    "James Ray Cock": "All"
+   }
   }
  }
 }

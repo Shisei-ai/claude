@@ -39,6 +39,34 @@
    "authors": {
     "Tina": "All"
    }
+  },
+  "hlantern": {
+   "id": "lantern_chandelier_01",
+   "name": "Lantern Chandelier 01",
+   "authors": {
+    "Kirill Sannikov": "All"
+   }
+  },
+  "goblets": {
+   "id": "brass_goblets",
+   "name": "Brass Goblets",
+   "authors": {
+    "Tina": "All"
+   }
+  },
+  "bvase": {
+   "id": "brass_vase_01",
+   "name": "Brass Vase 01",
+   "authors": {
+    "Rico Cilliers": "All"
+   }
+  },
+  "moss": {
+   "id": "rock_moss_set_01",
+   "name": "Rock Moss Set 01",
+   "authors": {
+    "Kless Gyzen": "All"
+   }
   }
  }
 }

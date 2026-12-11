@@ -47,6 +47,27 @@
    "authors": {
     "Josh Dean": "All"
    }
+  },
+  "drawers": {
+   "id": "drawer_cabinet",
+   "name": "Drawer Cabinet",
+   "authors": {
+    "Ulan Cabanilla": "All"
+   }
+  },
+  "ladder": {
+   "id": "wooden_ladder",
+   "name": "Wooden Ladder",
+   "authors": {
+    "Miroslav Turura": "All"
+   }
+  },
+  "oillamp": {
+   "id": "vintage_oil_lamp",
+   "name": "Vintage Oil Lamp",
+   "authors": {
+    "Monsta3D": "All"
+   }
   }
  }
 }
