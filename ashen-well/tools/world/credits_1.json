@@ -1,0 +1,44 @@
+{
+ "textures": {
+  "wall": "white_sandstone_bricks",
+  "floor": "seaworn_stone_tiles",
+  "cliff": "mossy_stone_wall"
+ },
+ "props": {
+  "statue": {
+   "id": "gothic_statue",
+   "name": "Gothic Statue",
+   "authors": {
+    "Benny Weimer": "All"
+   }
+  },
+  "chand": {
+   "id": "Chandelier_02",
+   "name": "Chandelier 02",
+   "authors": {
+    "Kirill Sannikov": "All"
+   }
+  },
+  "candles": {
+   "id": "brass_candleholders",
+   "name": "Brass Candleholders",
+   "authors": {
+    "Tina": "All"
+   }
+  },
+  "urn": {
+   "id": "antique_ceramic_vase_01",
+   "name": "Antique Ceramic Vase 01",
+   "authors": {
+    "James Ray Cock": "All"
+   }
+  },
+  "lion": {
+   "id": "lion_head",
+   "name": "Lion Head",
+   "authors": {
+    "Tina": "All"
+   }
+  }
+ }
+}

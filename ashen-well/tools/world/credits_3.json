@@ -1,0 +1,45 @@
+{
+ "textures": {
+  "wall": "rock_face_03",
+  "floor": "slab_tiles",
+  "cliff": "volcanic_rock_tiles"
+ },
+ "props": {
+  "rock": {
+   "id": "rock_07",
+   "name": "Rock 07",
+   "authors": {
+    "Jenelle van Heerden": "All"
+   }
+  },
+  "rockb": {
+   "id": "namaqualand_boulder_05",
+   "name": "Namaqualand Boulder 05",
+   "authors": {
+    "Jenelle van Heerden": "modeling",
+    "Dario Barresi": "Photography"
+   }
+  },
+  "slab": {
+   "id": "rock_face_01",
+   "name": "Rock Face 01",
+   "authors": {
+    "Dario Barresi": "All"
+   }
+  },
+  "statue": {
+   "id": "gothic_statue",
+   "name": "Gothic Statue",
+   "authors": {
+    "Benny Weimer": "All"
+   }
+  },
+  "bust": {
+   "id": "marble_bust_01",
+   "name": "Marble Bust 01",
+   "authors": {
+    "Rico Cilliers": "All"
+   }
+  }
+ }
+}

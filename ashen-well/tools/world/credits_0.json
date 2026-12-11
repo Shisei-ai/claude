@@ -1,0 +1,44 @@
+{
+ "textures": {
+  "wall": "rough_block_wall",
+  "floor": "monastery_stone_floor",
+  "cliff": "castle_wall_slates"
+ },
+ "props": {
+  "bust": {
+   "id": "marble_bust_01",
+   "name": "Marble Bust 01",
+   "authors": {
+    "Rico Cilliers": "All"
+   }
+  },
+  "urn": {
+   "id": "antique_ceramic_vase_01",
+   "name": "Antique Ceramic Vase 01",
+   "authors": {
+    "James Ray Cock": "All"
+   }
+  },
+  "candle": {
+   "id": "wooden_candlestick",
+   "name": "Wooden Candlestick",
+   "authors": {
+    "Josh Dean": "All"
+   }
+  },
+  "pit": {
+   "id": "stone_fire_pit",
+   "name": "Stone Fire Pit",
+   "authors": {
+    "Sebastian Platen": "All"
+   }
+  },
+  "crate": {
+   "id": "wooden_crate_01",
+   "name": "Wooden Crate 01",
+   "authors": {
+    "James Ray Cock": "All"
+   }
+  }
+ }
+}

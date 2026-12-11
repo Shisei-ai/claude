@@ -1,0 +1,52 @@
+{
+ "textures": {
+  "wall": "large_sandstone_blocks_01",
+  "floor": "old_wood_floor",
+  "cliff": "medieval_blocks_05",
+  "wood": "dark_wooden_planks"
+ },
+ "props": {
+  "shelf": {
+   "id": "wooden_bookshelf_worn",
+   "name": "Wooden Bookshelf Worn",
+   "authors": {
+    "Ulan Cabanilla": "All"
+   }
+  },
+  "books": {
+   "id": "book_encyclopedia_set_01",
+   "name": "Book Encyclopedia Set 01",
+   "authors": {
+    "John Malcolm": "All"
+   }
+  },
+  "table": {
+   "id": "WoodenTable_03",
+   "name": "Wooden Table 03",
+   "authors": {
+    "Gabriel Radić": "All"
+   }
+  },
+  "cabinet": {
+   "id": "GothicCabinet_01",
+   "name": "Gothic Cabinet 01",
+   "authors": {
+    "Kirill Sannikov": "All"
+   }
+  },
+  "stool": {
+   "id": "wooden_stool_02",
+   "name": "Wooden Stool 02",
+   "authors": {
+    "Kuutti Siitonen": "All"
+   }
+  },
+  "candle": {
+   "id": "wooden_candlestick",
+   "name": "Wooden Candlestick",
+   "authors": {
+    "Josh Dean": "All"
+   }
+  }
+ }
+}
