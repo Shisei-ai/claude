@@ -125,6 +125,11 @@
     - ④ 蹴った瞬間、穂先に光の輪（light_03）がはじける。
     - **大剣の叩きつけ**（2 撃目）：刃のいちばん低い所が床に着いた**そのこま**に、その場所から床に沿って輪に広がる煙・まん中から立つ煙・跳ねる砂つぶを出し、画面を揺らす（壁ぎわなどで刃が床に届かなかった時は、振り終わりに剣先の前へ出す）。
     - 煙の絵は顔をカメラへ向けた平たい板なので、床にめり込むと床との境がまっすぐな線で切れて四角く見える。板の下の端が床より上に来るよう、高さを「大きさ×0.42」以上に保つ。また、元の絵は四角の縁までごく薄いもやが残っていて重ねると枠が見えるので、まとめる時にごく薄い所を消し、縁へ向かって丸く消えるよう絞っている。
+- **宿敵の技の効果（音と絵）**。すべての技と動きに、重さに見合った目と耳の効果を付けた（詳しくは [DESIGN-boss.md の 5 章](DESIGN-boss.md)）。
+  - 刃の軌跡（宿敵ごとの色）・足音・唱えの光・叩きつけの衝撃の輪と砂ぼこりと床の跡・闘技場を照らす閃光・吠え声の嵐・頁の舞い・倒れる時の閃光。
+  - 合図の言葉はどの宿敵も同じ：**白金のきらめき**＝溜めてから来る／重い技、**赤いきらめき**＝掴み。速い技には何も出さない。
+  - 効果は床すれすれで速く消し、範囲の赤い輪を隠さない。光の源は増やさない（閃光は宿敵を照らす明かりを一瞬強めて借りる）。
+  - 音は CC0 の録音 52 個（約 40 秒）を `tools/fx/sfx_bank.py` で 1 つの束 `models/sfx.json` にまとめ、Web Audio で、鳴る場所から（左右・遠さ付きで）鳴らす。
 
 ## 登場人物の形と動き（Blender）
 - 主人公は Blender で作った、骨と動きと質感の入った形（`models/hero.glb`、約3万6千三角形・骨73本・動き18種・絵3枚、約2.6MB）。iPhone 16e 以降を想定。
@@ -329,8 +334,11 @@ python tools/blender/hero.py models/hero.glb [確かめ用の絵の出力先]
 | `studio.py` | 確かめ用の撮影台 |
 | `hero_v1.py`, `rig.py`, `render_util.py` | 以前の（角ばった）主人公 |
 | `../fx/fx_atlas.py` | 効果の絵（Kenney Particle Pack、CC0）を 1 枚にまとめる（`models/fx_atlas.png`。ページにはその中身を埋め込む） |
+| `../fx/sfx_bank.py` | 宿敵の技の音（CC0 の録音）を取ってきて短く切り、1 つの束にまとめる（`models/sfx.json`） |
 
 素体と体つきの差分は MakeHuman（CC0 1.0）。動きは Quaternius「Universal Animation Library」と「Universal Animation Library 2」の Standard（どちらも CC0 1.0）。武器と灯は Poly Haven（CC0）：antique_estoc・ornate_medieval_dagger・wooden_lantern_01・machete・Lantern_01。聖騎士の巻き貝と吊り灯も Poly Haven（CC0）：lambis_shell・brass_diya_lantern。布・革・錆・汚れの写真は Poly Haven（CC0）：hessian_230・hessian_380・poly_wool_herringbone・knitted_fleece・denim_fabric_05・brown_leather・fabric_leather_02・rust_coarse_01・fine_grained_wood・brushed_concrete_2・blue_plaster_weathered。聖騎士の鎧と布：rusty_metal_02・green_metal_rust・rough_linen・quatrefoil_jacquard_fabric・caban。書庫番の腰の本と背の書物の形は Poly Haven（CC0）の book_encyclopedia_set_01（色は描き直す）、紙と骨の写真は decrepit_wallpaper・clay_plaster。最初の灯持ちの焔の腕の下地と焼けて割れた革の写真は pine_bark・mud_cracked_dry_03、刺繍と型押しの唐草は floral_jacquard。
+
+宿敵の技の音は、すべて CC0 の録音：Kenney「Impact Sounds」「RPG Audio」、OpenGameArt の「150 Combat Sound Effects」(untamedpixels)・「80 CC0 RPG SFX」「80 CC0 creature SFX」「40 CC0 water/splash/slime SFX」「75 CC0 breaking/falling/hit SFX」(rubberduck)・「20 Sword Sound Effects」「Bones Rattle」(StarNinjas)・「Fire Staff Sound Effects」(LEGIT Audio)・「Creepy incoherent chanting」・「Demon voice」・「Deep bone crack/break SFX」・「Metal footsteps on concrete」・「Metal clang, explosions, zing」・「Misc SFX pack」・「Fireball」(Julien Matthey)。使った音の一覧は `tools/fx/sfx_bank.py` にある。
 
 ## 探索の設計（ネタばらしを含む）
 報酬で釣るのではなく、「見えるのに届かない」「何かがいる」「何があったのか」で歩かせる。ゲーム内では説明しない。
