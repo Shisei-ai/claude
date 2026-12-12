@@ -1198,8 +1198,10 @@ def sk_scale(co, ws):
     return out
 
 
-skin.copy(wsrc, sk, allow={'hips', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'}, smooth=4, scale=sk_scale)
-skin.copy(wsrc, coat, allow={'chest', 'spine', 'hips', 'neck', 'shoulder.L', 'shoulder.R', 'thigh.L', 'thigh.R'}, smooth=4,
+FOOT2SHIN = {f'{b}.{L}': f'shin.{L}' for b in ('foot', 'toe') for L in 'LR'}
+LEG2THIGH = {f'{b}.{L}': f'thigh.{L}' for b in ('shin', 'foot', 'toe') for L in 'LR'}
+skin.copy(wsrc, sk, allow={'hips', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'}, smooth=4, scale=sk_scale, remap=FOOT2SHIN)
+skin.copy(wsrc, coat, allow={'chest', 'spine', 'hips', 'neck', 'shoulder.L', 'shoulder.R', 'thigh.L', 'thigh.R'}, smooth=4, remap=LEG2THIGH,
           scale=lambda co, ws: below_hips(co, {b: w * (.4 if b.startswith('thigh') else 1) for b, w in ws.items()}))
 skin.copy(wsrc, col_, allow={'chest', 'neck', 'shoulder.L', 'shoulder.R'}, smooth=3)
 skin.copy(wsrc, pg, allow={'chest', 'neck', 'shoulder.L', 'shoulder.R'}, smooth=3)
@@ -1210,7 +1212,7 @@ for o, how in PARTS:
     elif how == 'belt':
         skin.copy(wsrc, o, allow={'hips', 'spine'}, smooth=3)
     elif how == 'tags':
-        skin.copy(wsrc, o, allow={'hips', 'thigh.L', 'thigh.R'}, smooth=4,
+        skin.copy(wsrc, o, allow={'hips', 'thigh.L', 'thigh.R'}, smooth=4, remap=LEG2THIGH,
                   scale=lambda co, ws: {b: w * (.4 if b.startswith('thigh') else 1) for b, w in ws.items()})
     else:
         skin.rigid(o, how)
@@ -1414,4 +1416,62 @@ if RENDER:
     log('絵')
 if STAGE == 'tex':
     sys.exit(0)
-raise SystemExit('動き（librarian_anim.py）はまだない：STAGE=geo か STAGE=tex で使う')
+
+# ---------- 骨に結び、動きを作る ----------
+# ゲームは「骨入りの形」を一つだけ読むので、衣・肌・骨・書物・大剣・写しの武器・目の火を一つにまとめる（素材は「librarian」と「glow」の二つ）
+import pose as PZ, librarian_anim
+for o in MESHES:
+    for md in [m_ for m_ in o.modifiers if m_.type == 'ARMATURE']:
+        o.modifiers.remove(md)
+    o.parent = None
+for pb in arm.pose.bones:
+    pb.rotation_quaternion = (1, 0, 0, 0)
+    pb.location = (0, 0, 0)
+    pb.scale = (1, 1, 1)
+bpy.ops.object.select_all(action='DESELECT')
+for o in MESHES:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = lb
+bpy.ops.object.join()
+lb = bpy.context.view_layer.objects.active
+lb.name = 'librarian'
+skin.finish(lb)
+skin.bind([lb], arm)
+log('まとめ', [s_.material.name for s_ in lb.material_slots], sum(len(p.vertices) - 2 for p in lb.data.polygons))
+scn = bpy.context.scene
+scn.render.fps = 30
+SOL = PZ.Solver(arm)
+acts = librarian_anim.build(arm, SOL)
+arm['loco'] = json.dumps({k: round(v, 3) for k, v in librarian_anim.LOCO.items()})
+arm.animation_data.action = acts['idle_gs']
+log('動き', len(acts))
+
+bpy.ops.object.select_all(action='DESELECT')
+arm.select_set(True)
+lb.select_set(True)
+os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format='GLB', use_selection=True, export_animations=True,
+                          export_animation_mode='ACTIONS', export_force_sampling=True, export_frame_step=2,
+                          export_optimize_animation_size=True, export_skins=True, export_yup=True, export_apply=False,
+                          export_def_bones=False, export_texcoords=True, export_normals=True, export_vertex_color='NONE',
+                          export_reset_pose_bones=True, export_image_format='WEBP', export_image_quality=80, export_extras=True,
+                          export_tangents=False, export_materials='EXPORT')
+log('書き出し', OUT, os.path.getsize(OUT) // 1024, 'KB')
+
+if RENDER:
+    import studio
+    fs = []
+    for nm_, u, ang, wp in librarian_anim.SHOTS:
+        a = acts[nm_]
+        arm.animation_data.action = a
+        scn.frame_set(int(round(u * a.frame_range[1])))
+        for w_ in librarian_anim.WEAPONS:
+            arm.pose.bones[w_].scale = (1, 1, 1) if w_ == wp else (1e-3,) * 3
+        bpy.context.view_layer.update()
+        fs.append(studio.shoot(os.path.join(RENDER, f'anim_{nm_}_{int(u * 100)}.png'), ang, dist=8.0, h=1.8, tgt=1.4))
+    studio.sheet(fs, 6, os.path.join(RENDER, 'anim.png'))
+    for w_ in librarian_anim.WEAPONS:
+        arm.pose.bones[w_].scale = (1, 1, 1)
+    arm.animation_data.action = acts['idle_gs']
+    scn.frame_set(0)
+    log('絵（動き）')

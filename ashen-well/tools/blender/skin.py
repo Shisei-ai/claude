@@ -59,8 +59,10 @@ def weight_source(H, arm):
     return src
 
 
-def copy(src, dst, allow=None, smooth=0, scale=None, fallback='chest'):
-    """近い頂点の重みを写す。allow：使ってよい骨（ほかの骨の分は、残りに配り直す）"""
+def copy(src, dst, allow=None, smooth=0, scale=None, fallback='chest', remap=None):
+    """近い頂点の重みを写す。allow：使ってよい骨（ほかの骨の分は、残りに配り直す）。
+    remap：骨の読み替え（例：足首の重みを脛へ）。allow で捨てる前に読み替える（床まで届く裾は足の骨の近くにあり、
+    読み替えないと使える骨が一つも残らず、fallback の胸に付いて、体を前へ傾けると裾が後ろへ跳ね上がる）"""
     from mathutils import kdtree
     kd = kdtree.KDTree(len(src.data.vertices))
     for v in src.data.vertices:
@@ -75,7 +77,9 @@ def copy(src, dst, allow=None, smooth=0, scale=None, fallback='chest'):
         for co, i, d in kd.find_n(v.co, 3):    # 近い三つを距離で混ぜる（境目をなめらかに）
             k = 1 / (d + .004)
             for g in src.data.vertices[i].groups:
-                ws[names[g.group]] = ws.get(names[g.group], 0) + g.weight * k
+                nm = names[g.group]
+                nm = remap.get(nm, nm) if remap else nm
+                ws[nm] = ws.get(nm, 0) + g.weight * k
         raw = ws
         if allow:
             ws = {b: w for b, w in ws.items() if b in allow}

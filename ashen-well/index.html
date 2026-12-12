@@ -359,10 +359,23 @@ const BAI=[
   near:{d_combo:4,d_thrust:1,d_combo3:1},mid:{d_thrust:3,d_leap:1,d_charge:1},far:{d_charge:3,d_leap:2,_:1},
   near2:{d_combo:4,d_grab:2,d_spin:1,d_combo3d:1},mid2:{d_thrust:2,d_leap:2,d_charge:1},far2:{d_charge:3,d_leap:2},
   heal:['d_thrust','d_charge','d_leap'],close:[2.4,'d_spin','d_spin']},
- {pref:7,ph:.55,cd:[1.1,1.7],cd2:[.7,1.3],wm:.85,
-  near:{sweep:3,delay:1,nova:2,retreat:1},mid:{orbs:2,wave:2,seek:1,summon:1},far:{orbs:2,wave:1,seek:2,summon:1},
-  near2:{sweep:2,delay:2,nova:2,retreat:1},mid2:{orbs:2,wave:2,seek:1,summon:1},far2:{wave:2,seek:2,orbs:1,summon:1},
-  heal:['seek','wave'],close:[2.4,'nova','nova']},
+ // 書庫番：頁を捲って型（mode）を変える。型ごとに技の表があり、型の中で何手か出すと頁を捲りたくなる（l_flip の重みが増す）。
+ // 捲った先の型は間合いで選ぶ（近ければ剣、遠ければ術や突進）。heal・close も型ごと
+ {pref:4,ph:.55,cd:[.75,1.3],cd2:[.45,.95],wm:.95,flipW:[0,.5,1.4,2.6,4],
+  modes:{
+   gs:{near:{l_cut:4,l_drag:2,l_smash:1},mid:{l_scrape:3,l_cut:1},far:{l_scrape:2,_:1},near2:{l_cut:4,l_drag:2,l_smash:2},mid2:{l_scrape:3,l_cut:1},far2:{l_scrape:3},
+    heal:['l_scrape'],close:'l_smash',open:['l_cut','l_drag']},
+   st:{near:{l_st_sweep:3,l_st_nova:2},mid:{l_st_orbs:3,l_st_sweep:1},far:{l_st_orbs:3,_:1},near2:{l_st_sweep:3,l_st_nova:3},mid2:{l_st_orbs:3,l_st_nova:1},far2:{l_st_orbs:3},
+    heal:['l_st_orbs'],close:'l_st_nova',open:['l_st_sweep','l_st_orbs']},
+   gl:{near:{l_gl_cut:3,l_gl_thrust:2},mid:{l_gl_thrust:3,l_gl_charge:1},far:{l_gl_charge:3,_:1},near2:{l_gl_cut:3,l_gl_thrust:3},mid2:{l_gl_thrust:3,l_gl_charge:2},far2:{l_gl_charge:3},
+    heal:['l_gl_thrust','l_gl_charge'],close:'l_gl_cut',open:['l_gl_thrust','l_gl_cut']},
+   sw:{near:{l_sw_1:4,l_sw_roll:1,l_sw_3:1},mid:{l_sw_roll:3,l_sw_1:1},far:{l_sw_roll:2,_:1},near2:{l_sw_1:4,l_sw_roll:2,l_sw_3:1},mid2:{l_sw_roll:3},far2:{l_sw_roll:3},
+    heal:['l_sw_roll'],close:'l_sw_roll',open:['l_sw_1','l_sw_roll']},
+   mg:{near:{l_retreat:3,l_wave:1},mid:{l_orbs:2,l_wave:2,l_seek:1,l_summon:1},far:{l_orbs:2,l_seek:2,l_wave:1,l_summon:1},
+    near2:{l_retreat:3,l_wave:2},mid2:{l_orbs:2,l_wave:2,l_seek:2,l_summon:1},far2:{l_seek:2,l_wave:2,l_orbs:1,l_summon:1},
+    heal:['l_seek','l_wave'],close:'l_retreat',open:['l_seek','l_wave']}},
+  pick:{near:{gs:3,sw:3,st:2,gl:1,mg:1},mid:{gl:3,st:2,mg:2,gs:1,sw:1},far:{mg:3,gl:2,st:2,sw:1}},
+  heal:[],close:[2.4,null,null]},
  {pref:3.4,ph:.55,cd:[.7,1.2],cd2:[.45,.9],wm:.9,
   near:{combo:4,grab:1,delay:1,spin:1},mid:{thrust:2,leap:2,orbs:1,wave:1},far:{charge:2,leap:2,orbs:1,wave:1},
   near2:{combo:4,grab:2,delay:2,nova:1},mid2:{thrust:2,leap:2,wave:2},far2:{charge:3,leap:2,wave:1},
@@ -415,6 +428,35 @@ const ATK={
  d_charge:{hit:'charge',wind:.75,act:.75,rec:1.25,style:'h',mul:1.1,spd:15,kb:12,min:4,max:30,trk:3,next2:[['d_charge',.35]],lk:.45},
  d_leap:{hit:'leap',wind:.8,act:.85,rec:1.5,aoe:3.4,style:'o',mul:1.4,min:5,max:18,trk:3,ltrk:3},
  d_grab:{hit:'lunge',wind:1,act:.32,rec:1.6,range:2.6,arc:1.6,lunge:9,style:'t',mul:1.6,kind:'grab',kb:4,min:0,max:5,trk:3},
+ // 書庫番だけの技（l_）。型ごとに、書き写した誰かの技を真似る（元の技より少し遅く、少し大きい）
+ // 書庫番の大剣：鉄塊を片手で振り回す。引きずって溜める叩きは遅れて来る
+ l_cut:{hit:'arc',wind:.8,act:.22,rec:1,range:5.6,arc:3.6,kb:10,style:'h',mul:1,min:0,max:6,trk:3,lock:.22,next:[['l_cut2',.55]],next2:[['l_cut2',.7]]},
+ l_cut2:{hit:'arc',wind:.45,act:.2,rec:1.1,range:5.6,arc:3.6,kb:10,style:'h2',mul:.9,trk:3.2,lock:.18,next:[['l_smash',.25]],next2:[['l_smash',.45]]},
+ l_smash:{hit:'aoe',wind:.95,act:.15,rec:1.45,aoe:3.4,fwd:3.6,style:'o',mul:1.35,min:0,max:6,trk:2.6},
+ l_drag:{hit:'aoe',wind:1.7,act:.15,rec:1.35,aoe:3,fwd:3.6,style:'o',mul:1.45,delay:true,wvar:[.75,1.35],min:0,max:6,trk:2.4,lock:.3},
+ l_scrape:{hit:'wave',wind:.85,act:.15,rec:1.1,style:'o',mul:.95,min:3,max:30,trk:2.8},
+ // 司祭の写し：杖の大振り、扇の火の玉、灰の環
+ l_st_sweep:{hit:'arc',wind:.75,act:.2,rec:1.05,range:5.4,arc:3.6,kb:10,style:'h',mul:1,min:0,max:6,trk:3.2,lock:.2,next2:[['l_st_orbs',.35]]},
+ l_st_orbs:{hit:'orbs',wind:.75,act:.1,rec:.95,style:'cast',mul:.5,n:5,min:4,max:40,trk:3.2},
+ l_st_nova:{hit:'nova',wind:1.15,act:.1,rec:1.3,style:'cast',mul:.5,min:0,max:7},
+ // 聖騎士の写し：薙ぎ → 返し → 突き の連なり、踏み込み突き、突進
+ l_gl_cut:{hit:'arc',wind:.68,act:.2,rec:1,range:5.4,arc:3.4,kb:7,style:'h',mul:.85,min:0,max:5.5,trk:3.2,lock:.2,next:[['l_gl_cut2',.75]],next2:[['l_gl_cut2',.9]]},
+ l_gl_cut2:{hit:'arc',wind:.4,act:.2,rec:1,range:5.4,arc:3.4,kb:7,style:'h2',mul:.85,trk:3.2,lock:.16,next:[['l_gl_thrust',.4]],next2:[['l_gl_thrust',.55]]},
+ l_gl_thrust:{hit:'lunge',wind:.58,act:.3,rec:1,range:3.4,arc:1.2,lunge:13,style:'t',mul:.95,min:0,max:8,trk:3.5,lock:.15},
+ l_gl_charge:{hit:'charge',wind:.8,act:.75,rec:1.25,style:'h',mul:1.1,spd:15,kb:12,min:4,max:30,trk:3,next2:[['l_gl_charge',.3]],lk:.45},
+ // 灯持ちの写し：主人公の長剣の連撃（斬り上げ → 薙ぎ → 叩きつけ）と、転がって間合いを詰める
+ l_sw_1:{hit:'arc',wind:.5,act:.18,rec:.9,range:4.8,arc:2.8,kb:6,style:'h',mul:.8,min:0,max:5,trk:3.6,lock:.14,next:[['l_sw_2',.75]],next2:[['l_sw_2',.85]]},
+ l_sw_2:{hit:'arc',wind:.34,act:.18,rec:.95,range:4.8,arc:3.2,kb:6,style:'h2',mul:.8,trk:3.6,lock:.12,next:[['l_sw_3',.45],['l_sw_roll',.15]],next2:[['l_sw_3',.5],['l_sw_roll',.25]]},
+ l_sw_3:{hit:'aoe',wind:.55,act:.15,rec:1.3,aoe:2.6,fwd:3.2,style:'o',mul:1.15,min:0,max:5,trk:3},
+ l_sw_roll:{hit:'roll',wind:.22,act:.5,rec:.2,style:'cast',mul:0,min:0,max:14,trk:6,lock:.05,lk:.08,next:[['l_sw_1',.85]],next2:[['l_sw_1',.9]]},
+ // 術の頁：書物から燃える頁を投げ、亡者を呼び、床を掻いて波を走らせる。近づかれると灰になって退く
+ l_orbs:{hit:'orbs',wind:.8,act:.1,rec:1,style:'cast',mul:.5,n:5,min:4,max:40,trk:3},
+ l_seek:{hit:'seek',wind:.9,act:.1,rec:1.1,style:'cast',mul:1.1,min:4,max:30},
+ l_wave:{hit:'wave',wind:.9,act:.15,rec:1.1,style:'o',mul:.9,min:0,max:30,trk:2.6},
+ l_summon:{hit:'summon',wind:1.2,act:.1,rec:1.2,style:'cast',mul:0,min:0,max:40},
+ l_retreat:{hit:'retreat',wind:.6,act:.1,rec:.2,style:'cast',mul:0,min:0,max:5,lk:.1,next:[['l_orbs',.6],['l_seek',.4]]},
+ // 頁を捲る：得物が墨にほどけ、頁が燃えて、次の型の得物が描き起こされる。この間は無防備（攻め時）
+ l_flip:{hit:'flip',w2:.7,wind:.6,act:.25,rec:.55,style:'cast',mul:0,min:0,max:60,trk:1.5},
  // 雑兵の技
  h_combo:{hit:'arc',wind:.75,act:.2,rec:.3,range:2.2,arc:2.2,style:'h',mul:.9,chain:'h_combo2'},
  h_combo2:{hit:'arc',wind:.6,act:.2,rec:1.15,range:2.4,arc:1.6,style:'o',mul:1.1},
@@ -2070,6 +2112,100 @@ function paladinFx(e,h){const M=e.m;
 function swapPaladin(){enemies.forEach(e=>{if(e.dead||!e.boss||e.m.rig||!isPaladin(e.d))return;const o=e.m;entGroup.remove(o.g);o.mats.forEach(m=>m.dispose());o.em.dispose();
  e.m=mkPaladinRig(e.d);e.m.g.position.copy(o.g.position);e.m.g.rotation.y=e.face;entGroup.add(e.m.g)})}
 
+/* ---- 宿敵「骨の書庫番」（骨入り）：models/librarian.glb。読めなければ手続きの形のまま ----
+   衣・骨の角・書物・大剣・写しの武器（司祭の杖・聖騎士の長柄・主人公の長剣）が一つの形に入っている。
+   得物はそれぞれ右手の子の骨にのり、今の型（e.mode）の得物だけ大きさ 1、ほかは 0 にして隠す。頁を捲る技（l_flip）のあいだは、
+   溜めで古い得物が墨にほどけて縮み、振りの瞬間に型が変わり、戻りで新しい得物が描き起こされる。
+   写しの武器の頂点（その骨に重み 1 で付いた頂点）は、絵の ORM の R（書き写した文字）が金色に光る。
+   後半：咆哮で角に火がつき、背の書物の頁と角（ORM の R）が燃える。倒れると、紙の灰になって崩れる */
+const LIB={tpl:null},LIB_H=4.4,LIB_M=2.5;   // ゲームでの背丈（主人公の約 2.4 倍、縦に長い）／形の背丈（角を含む）
+const isLibrarian=d=>d&&d.name==='骨の書庫番';
+const LWPN={gs:'gsword',st:'ph_staff',gl:'ph_glaive',sw:'ph_sword'};
+function loadLibrarian(){if(location.protocol==='file:')return;getBin('models/librarian.glb').catch(()=>getBin('models/librarian.glb.json'))
+ .then(buf=>rigTextures(rigTemplate(parseGLB(buf)))).then(tpl=>{LIB.tpl=tpl;const fi=n=>tpl.bones.findIndex(b=>b.name===n);
+  tpl.wb={};for(const m in LWPN)tpl.wb[m]=fi(LWPN[m]);tpl.pg=fi('page');tpl.hd=fi('head');tpl.hr=fi('hand_R');swapLibrarian()})
+ .catch(e=>console.warn('models/librarian.glb を読めないため、手続きで作った書庫番で戦う：',e.message))}
+// 写しの文字の光（uGB：写しの武器の骨の番号）と、後半の炎（uBurn 0〜1）
+function libMat(m,U){m.onBeforeCompile=s=>{s.uniforms.uBurn=U.burn;s.uniforms.uTime=U.time;s.uniforms.uGB=U.gb;s.uniforms.uGK=U.gk;
+ s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nuniform vec3 uGB;varying float vGhost;')
+  .replace('#include <begin_vertex>',`#include <begin_vertex>
+ vGhost=0.;
+#ifdef USE_SKINNING
+ if(skinWeight.x>.5&&(abs(skinIndex.x-uGB.x)<.5||abs(skinIndex.x-uGB.y)<.5||abs(skinIndex.x-uGB.z)<.5))vGhost=1.;
+#endif`);
+ s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uBurn;uniform float uTime;uniform float uGK;varying float vGhost;')
+  .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+#ifdef USE_ROUGHNESSMAP
+ {float bm=texture2D(roughnessMap,vRoughnessMapUv).r;vec2 w=vRoughnessMapUv*vec2(23.,61.);
+  if(vGhost>.5){float pl=.7+.3*sin(uTime*3.1-w.y*.6+sin(w.x+uTime)*1.3);
+   totalEmissiveRadiance+=vec3(1.,.6,.22)*smoothstep(.35,.8,bm)*pl*1.7*uGK+vec3(.05,.03,.015)*uGK;}
+  else{float fl=.65+.35*sin(uTime*6.3-w.y*.8+sin(w.x*1.7+uTime*2.)*1.6);
+   totalEmissiveRadiance+=vec3(1.,.42,.1)*smoothstep(.15,.6,bm)*uBurn*fl*2.4;}}
+#endif`)};m.customProgramCacheKey=()=>'librarianInk';return m}
+function mkLibrarianRig(d){const t=LIB.tpl,g=new T.Group(),b=new T.Group();g.add(b);const em=hdr(d.eye,3.2),glowM=hdr(0xff8a3d,3.2),mats=[];
+ const gi=['st','gl','sw'].map(m=>t.wb[m]),U={burn:{value:0},time:{value:0},gb:{value:new T.Vector3(gi[0],gi[1],gi[2])},gk:{value:1}};
+ const matFor=n=>{if(n==='glow')return glowM;const X=n===t.m0?t.tex:t.mtex[n];
+  const m=new T.MeshStandardMaterial({map:X&&X.map||null,normalMap:X&&X.normalMap||null,normalScale:new T.Vector2(1,-1),roughnessMap:X&&X.orm||null,metalnessMap:X&&X.orm||null,
+   roughness:1,metalness:1,side:T.DoubleSide,envMapIntensity:.5});libMat(m,U);mats.push(m);return m};
+ const R=mkRig(t,matFor),ws=LIB_H/LIB_M,sz=new T.Group();sz.scale.setScalar(ws/(d.s||1));sz.add(R.root);g.add(sz);R.ph=0;R.it=0;
+ const sh=blob(g,.6);g.scale.setScalar(d.s||1);const lc=t.loco||{};
+ return{g,b,arm:new T.Group(),mats,em,glowM,style:'h',blob:sh,rig:R,ws,U,faceP:true,ink:0,ember:0,lit:false,deathLen:(lc.death||3.5)+.6,anim:animLibrarianRig,fx:librarianFx}}
+// 技 → 体の動き（同じ体の動きを、型ごとに得物を替えて使い回す。写しは元の持ち主の型の真似）
+const LCLIP={l_cut:'cut1',l_cut2:'cut2',l_smash:'smash',l_drag:'smash',l_scrape:'rise',l_st_sweep:'cut1',l_st_orbs:'throw',l_st_nova:'plant',
+ l_gl_cut:'cut1',l_gl_cut2:'cut2',l_gl_thrust:'thrust',l_gl_charge:'charge',l_sw_1:'rise',l_sw_2:'cut2',l_sw_3:'smash',l_sw_roll:'roll',
+ l_orbs:'cast',l_seek:'cast',l_wave:'slap',l_summon:'summon',l_retreat:'cast',l_flip:'flip'};
+const _lv=new T.Vector3();
+function animLibrarianRig(M,e,dt,vx,vz,mv,stage,k){if(!M.g.visible)return;const R=M.rig,t=R.tpl,lc=t.loco||{},st=e.st,m=e.mode||'gs';let L,key=st,u=0;
+ M.U.time.value+=dt;
+ if(e.dead){L=[['death',clamp(e.deadT/(lc.death||3.5),0,1),1]];key='dead'}
+ else if(st==='roar')L=[['roar',clamp(e.t/(lc.roar||1.9),0,1),1]];
+ else if(stage===3&&e.bonk){L=[['stag',clamp(e.t/.9,0,1),1]];key='bonk'}
+ else if(stage){u=stage===1?.3*k:stage===2?.3+.15*k:.45+.55*k;if(stage===3&&e.nextA&&e.a!=='l_flip')u=.45+.1*k;
+  L=[[LCLIP[e.a]||'cut1',u,1]];key='a'+e.a+(e.chainN||0)}
+ else if(st==='stag')L=[['stag',clamp(e.t/.9,0,1),1]];
+ else if(st==='stun'||st==='held')L=[['stun',clamp(e.t/(st==='held'?2:e.stunDur||2.6),0,1),1]];
+ else{// 型ごとの立ち姿と歩み。横へは歩かず滑るように動き（床までの長衣）、後ろへは歩みを逆に回す
+  const f=e.face,fw=vx*Math.sin(f)+vz*Math.cos(f),sd=vx*Math.cos(f)-vz*Math.sin(f),sp=Math.hypot(fw,sd)||1,w=clamp(mv/.8,0,1);
+  const wf=Math.max(0,fw)/sp,wb=Math.max(0,-fw)/sp,cyc=(lc.walk||2)*M.ws;R.it+=dt;if(mv>.05)R.ph=(R.ph+dt*mv*(wf+wb)/cyc)%1;
+  L=[['idle_'+m,(R.it/(lc.idle||2.5))%1,1-w*(wf+wb)],['walk_'+m,R.ph,w*wf],['walk_'+m,1-R.ph,w*wb]];key='loco'+m}
+ const ch=key!==R.key;rigPose(R,L,null,key,dt);if(ch&&R.fadeT<.2)R.fade=R.fadeT=.2;
+ // 得物：今の型の物だけ見せる。頁を捲る技では、溜めで古い得物が縮んで消え、戻りで新しい得物が伸びて現れる
+ let wsc=1;if(e.a==='l_flip'&&stage&&!e.dead){wsc=stage===1?1-k*k*(3-2*k):stage===2?0:Math.min(1,k/.45)}
+ if(e.dead)wsc=Math.max(0,1-e.deadT/1.2);
+ for(const mm in t.wb){const i=t.wb[mm];if(i>=0)R.bones[i].scale.setScalar(mm===m?Math.max(1e-3,wsc):1e-3)}
+ // 捲った頁は燃えて縮み、新しい頁が元の場所に生える
+ if(t.pg>=0){let ps=1;if(L[0][0]==='flip')ps=u<.78?1:u<.86?1-(u-.78)/.08:clamp((u-.88)/.1,0,1);R.bones[t.pg].scale.setScalar(Math.max(1e-3,ps))}
+ // 墨にほどける：消えていく得物から、黒い墨の滴と金の文字の火の粉がこぼれる
+ const S=M.ws;if(e.a==='l_flip'&&stage===1&&t.wb[m]>=0){M.ink+=dt*40;R.bones[t.wb[m]].getWorldPosition(_lv);
+  while(M.ink>1){M.ink--;const r=Math.random()*1.4*S;const a=Math.random()*6.28;spark(_lv.x+Math.cos(a)*.2,_lv.y+r*.4,_lv.z+Math.sin(a)*.2,Math.random()<.6?0x15121a:0xffb060,(Math.random()-.5)*.8,-.2-Math.random()*.8,(Math.random()-.5)*.8,.6+Math.random()*.4,4)}}
+ // 写しの文字の光：構えで強まり、倒れると消える
+ M.U.gk.value=e.dead?Math.max(0,1-e.deadT):stage===1?1+.8*k:1;
+ // 後半：咆哮の爆ぜる瞬間に角へ火がつき、背の書物と角が燃え続ける（火の粉が昇る）
+ const tb=e.dead?Math.max(0,.8-e.deadT/3):e.phase>1?(st==='roar'?clamp((e.t-.55)/.4,0,1):1):0;M.U.burn.value+=(tb-M.U.burn.value)*Math.min(1,dt*5);
+ if(e.phase>1&&!e.dead&&t.hd>=0){M.ember+=dt*14;R.bones[t.hd].getWorldPosition(_lv);
+  while(M.ember>1){M.ember--;const a=Math.random()*6.28,r=(.1+Math.random()*.5)*S*.5;spark(_lv.x+Math.cos(a)*r,_lv.y+Math.random()*.4*S,_lv.z+Math.sin(a)*r,Math.random()<.7?0xff8a3d:0xffd27a,(Math.random()-.5)*.4,.6+Math.random()*1.2,(Math.random()-.5)*.4,.7+Math.random()*.5,-1)}}
+ if(e.phase>1&&!M.lit&&tb>.5){M.lit=true;R.bones[t.hd].getWorldPosition(_lv);burstA(_lv.x,_lv.y,_lv.z,0xff8a3d,18,4,5)}
+ // 光：目の火。構えで強まり、倒れると消える
+ const A=ATK[e.a];let gl=e.phase>1?1.6:1;if(stage===1)gl*=1+(A&&A.delay?1.5*k*k:.6*k);if(e.dead)gl*=Math.max(0,1-e.deadT/(lc.death||3.5));M.glowM.color.set(0xff8a3d).multiplyScalar(3.2*gl);
+ // 倒れると：紙の灰になって崩れる（白く褪せ、灰が舞い上がる）
+ if(e.dead){const uu=e.deadT/(lc.death||3.5),ak=clamp((uu-.5)/.5,0,1);M.mats.forEach(mt=>mt.emissive.setRGB(.06*ak,.055*ak,.045*ak));
+  M.ink+=dt*30*clamp(uu*1.5,0,1)*clamp(2-uu,0,1);while(M.ink>1){M.ink--;const a=Math.random()*6.28,r=Math.random()*.5*S;
+   spark(e.x+Math.cos(a)*r,(.2+Math.random()*1.4)*S*.5,e.z+Math.sin(a)*r,Math.random()<.7?0xb8ad98:0x4a4238,(Math.random()-.5)*.6,.4+Math.random()*.9,(Math.random()-.5)*.6,1+Math.random()*.6,-.3)}}}
+// 得物の先のあたり（右手から、向いている方へ）
+function libTip(e,f){const M=e.m,R=M.rig,t=R.tpl;if(t.hr>=0)R.bones[t.hr].getWorldPosition(_lv);else _lv.set(e.x,1.6,e.z);
+ _lv.x+=Math.sin(e.face)*f;_lv.z+=Math.cos(e.face)*f;return _lv}
+// 技の始まりの、書庫番ならではの効果：大剣は火花、写しの武器は墨と金の文字、頁は燃えて舞う
+function librarianFx(e,h){const M=e.m,R=M.rig,t=R.tpl,ghost=e.mode&&e.mode!=='gs',ink=ghost?0x15121a:0x8a8070,hot=ghost?0xffb060:0xffd8a0;
+ if(h==='flip'){if(t.pg>=0){R.bones[t.pg].getWorldPosition(_lv);burstA(_lv.x,_lv.y,_lv.z,0xff8a3d,14,3,4);burstA(_lv.x,_lv.y,_lv.z,0xd8ccaa,10,2.5,3);burstA(_lv.x,_lv.y,_lv.z,0x15121a,10,3,2)}}
+ else if(h==='aoe'){burst(e.sx,.4,e.sz,ink,22,7,5,6);burstA(e.sx,.3,e.sz,hot,12,6,5)}
+ else if(h==='arc'){const p=libTip(e,1.8);burstA(p.x,p.y,p.z,hot,8,5,2);if(ghost)burstA(p.x,p.y,p.z,0x15121a,6,4,2)}
+ else if(h==='lunge'){const p=libTip(e,2.6);burstA(p.x,p.y,p.z,hot,7,6,2)}
+ else if(h==='wave'){const p=libTip(e,1.5);burst(p.x,.3,p.z,0x15121a,14,5,3,4)}
+ else if(h==='charge'||h==='roll'){burst(e.x,.3,e.z,0x8a8070,14,5,3,4)}
+ else if(h==='summon'){burst(e.x,.2,e.z,0x15121a,24,4,2,3);burstA(e.x,.3,e.z,0xb8ff7a,10,3,4)}}
+function swapLibrarian(){enemies.forEach(e=>{if(e.dead||!e.boss||e.m.rig||!isLibrarian(e.d))return;const o=e.m;entGroup.remove(o.g);o.mats.forEach(m=>m.dispose());o.em.dispose();
+ e.m=mkLibrarianRig(e.d);e.m.g.position.copy(o.g.position);e.m.g.rotation.y=e.face;entGroup.add(e.m.g)})}
+
 /* ---- 敵の形：種類ごとに一度だけ組み立て、使い回す ---- */
 const TPL={};
 const DN2=()=>({normalMap:detailNormal(),normalScale:new T.Vector2(.55,.55)});
@@ -2181,7 +2317,7 @@ let enemies=[];
 function clearEnemies(){enemies.forEach(e=>{entGroup.remove(e.m.g);e.m.mats.forEach(m=>m.dispose());e.m.em.dispose();if(e.m.glowM)e.m.glowM.dispose()});enemies=[]}
 function addEnemy(type,x,z,boss,summoned){
  const d=boss?Object.assign({kind:'hum',s:2.1,bulk:1.3,r:.6,poise:140,sight:40},BOSSES[L.f>>1]):ED[type];
- const m=boss?1:1+.18*L.f,model=d.kind==='hound'?mkHound(d):d.kind==='wraith'?mkWraith(d):!boss&&HOL.tpl&&isHollow(d)?mkHollowRig(d):boss&&PRI.tpl&&isPriest(d)?mkPriestRig(d):boss&&PAL.tpl&&isPaladin(d)?mkPaladinRig(d):mkHum(d);entGroup.add(model.g);
+ const m=boss?1:1+.18*L.f,model=d.kind==='hound'?mkHound(d):d.kind==='wraith'?mkWraith(d):!boss&&HOL.tpl&&isHollow(d)?mkHollowRig(d):boss&&PRI.tpl&&isPriest(d)?mkPriestRig(d):boss&&PAL.tpl&&isPaladin(d)?mkPaladinRig(d):boss&&LIB.tpl&&isLibrarian(d)?mkLibrarianRig(d):mkHum(d);entGroup.add(model.g);
  const e={d,type,boss,summoned,x,z,hx:x,hz:z,face:Math.random()*6.28,hp:d.hp*m,max:d.hp*m,dmg:d.dmg*(boss?1:m),echo:Math.round(d.echo*(boss?1:1+.3*L.f)),
   y:gh(x,z),st:'idle',t:0,cd:1,alert:false,m:model,poiseD:0,poiseT:0,hitId:-1,flash:0,dead:false,deadT:0,phase:1,a:null,done:false,wx:x,wz:z,wt:0,r:d.r*(d.s||1),sc:d.s||1,walk:0,vx:0,vz:0,kx:0,kz:0,lastX:x,lastZ:z,hover:Math.random()*6,showT:0,dmgAcc:0,dmgT:0,stunDur:2};
  enemies.push(e);return e}
@@ -2627,7 +2763,7 @@ function bloodInit(){if(BLD)return BLD;BLD={spr:[],dv:[],dec:[],k:0,kd:0,kc:0};
  for(let i=0;i<28;i++){const m=new T.Mesh(pg,new T.MeshStandardMaterial({color:0x3a0505,roughness:.3,metalness:0,alphaMap:fxCell(5+i%3),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.visible=false;m.renderOrder=1;scene.add(m);BLD.dec.push({m,life:0,s:1,grow:1})}
  return BLD}
 // 血の色：亡者は古く黒ずんだ血、霊は灰、獣は濃い赤
-function bloodCol(e){if(!e)return 0x9a1010;if(e.beast)return 0x8a1008;const d=e.d;if(d.kind==='wraith')return 0x5a6270;if(isPriest(d))return 0x5a1a10;if(isPaladin(d))return 0x4a1612;if(isHollow(d))return 0x5e140c;return 0x9a1010}
+function bloodCol(e){if(!e)return 0x9a1010;if(e.beast)return 0x8a1008;const d=e.d;if(d.kind==='wraith')return 0x5a6270;if(isPriest(d))return 0x5a1a10;if(isPaladin(d))return 0x4a1612;if(isLibrarian(d))return 0x1a1410;if(isHollow(d))return 0x5e140c;return 0x9a1010}
 // x,y,z：血の出る所／dx,dy,dz：飛ぶ向き（長さ 1）／amt：量（1 が並の一撃）
 function bleed(x,y,z,dx,dy,dz,amt,col){const B=bloodInit(),c=new T.Color(col);
  const ns=amt>1.4?4:3;for(let i=0;i<ns;i++){const p=B.spr[B.k++%B.spr.length],s=(.8+.5*Math.random())*Math.min(amt,2.2);
@@ -2781,7 +2917,8 @@ const SFX={block:()=>{tone('square',700,420,.12,.07);noise(.12,3000,1200,.25,1.5
  die:()=>tone('sawtooth',160,40,1.6,.12),kill:()=>noise(.5,400,80,.25),roar:()=>{tone('sawtooth',70,40,1.4,.18);noise(1.2,300,90,.35,.5)},rest:()=>noise(1,300,900,.15,.5),
  alert:()=>tone('square',90,70,.15,.04),crumble:()=>{tone('sine',70,28,1,.35);noise(1.4,700,70,.55,.6);noise(.5,2400,600,.2,1)},gate:()=>{tone('sawtooth',95,55,1.6,.08);noise(1.6,900,200,.3,1.5);noise(.3,3000,1500,.2,4)},rattle:()=>{noise(.18,2600,1100,.22,3);noise(.22,2200,900,.18,3)},orb:()=>tone('sine',500,200,.4,.06),slam:()=>{tone('sine',90,30,.5,.4);noise(.4,500,60,.4)},win:()=>[262,330,392,523].forEach((f,i)=>tone('triangle',f,f,1.4,.06,i*.3)),
  tick:()=>tone('triangle',1300,1000,.05,.025),
- tell:k=>{const A=ATK[k]||{};if(A.quiet)return;if(A.kind==='grab'){tone('sawtooth',180,520,.5,.07);noise(.4,2600,900,.18,3)}else if(A.delay){noise(.9,200,900,.16,.7)}else if(A.style==='cast'){tone('sine',300,620,.4,.05)}else noise(.25,260,700,.14,.8)},chip:()=>[0,.32,.64].forEach(d=>tone('square',1900,1100,.05,.035,d)),bell:(v=1)=>[[196,.09],[462,.05],[599,.035],[1170,.018]].forEach(([f,a])=>tone('sine',f,f*.996,4.5,a*v))};
+ page:()=>{noise(.5,2400,7000,.12,1.5);noise(.25,900,3000,.08,1,.3)},   // 頁がめくれる乾いた音
+ tell:k=>{const A=ATK[k]||{};if(A.quiet)return;if(A.hit==='flip'){noise(.35,3000,6000,.08,1.2);return}if(A.kind==='grab'){tone('sawtooth',180,520,.5,.07);noise(.4,2600,900,.18,3)}else if(A.delay){noise(.9,200,900,.16,.7)}else if(A.style==='cast'){tone('sine',300,620,.4,.05)}else noise(.25,260,700,.14,.8)},chip:()=>[0,.32,.64].forEach(d=>tone('square',1900,1100,.05,.035,d)),bell:(v=1)=>[[196,.09],[462,.05],[599,.035],[1170,.018]].forEach(([f,a])=>tone('sine',f,f*.996,4.5,a*v))};
 
 /* ================= 人の営み：会話・刻まれた言葉・遺品・持ち物・転移 ================= */
 RELICS.push(
@@ -3936,7 +4073,7 @@ function updEnemy(e,dt){
    if(D.ranged&&see&&d<5){dir=[-dx/d,-dz/d]}else if(D.ranged&&shoot&&!see&&d<D.range){dir=null}else if(see){dir=d>(e.boss?2.2:1.1)?[dx/d,dz/d]:null}else dir=flowDir(e);
    if(dir){mvx=dir[0]*spd;mvz=dir[1]*spd}
    if(D.ranged&&shoot&&d>=5&&d<D.range){const s=Math.sin(e.hover*.7)>0?1:-1;mvx=-dz/d*1.2*s;mvz=dx/d*1.2*s}}}
- const A=ATK[e.a]||null,wind=(A?A.wind:D.wind)*(e.wv||1)*(e.phase>1?(e.boss?.9:.8):1)*(e.boss?BAI[L.f>>1].wm||1:1),act=A?A.act:D.act,rec=e.boss&&A?(e.nextA?(A.lk||.12):A.rec+(e.bonk?1.2:0)):(A?A.rec:D.rec)*(e.phase>1?.85:1);
+ const A=ATK[e.a]||null,wind=(A?A.wind:D.wind)*(e.wv||1)*(e.phase>1?(e.boss?.9:.8):1)*(e.boss?BAI[L.f>>1].wm||1:1)*(e.phase>1&&A&&A.w2||1),act=A?A.act:D.act,rec=e.boss&&A?(e.nextA?(A.lk||.12):A.rec+(e.bonk?1.2:0)):(A?A.rec:D.rec)*(e.phase>1?.85:1);
  if(e.st==='wind'){const tr=e.boss?(A.trk||2.6)*(e.phase>1?1.1:1):4;if(!e.boss||e.t<wind-(A.lock||.22))e.face+=clamp(adiff(toP,e.face),-dt*tr,dt*tr);
   if(A&&A.hit==='nova'){const k=clamp(e.t/wind,0,1);ringAt(e.x,e.z,1.5+5*k,.1+.45*k)}
   if(A&&A.hit==='aoe'){if(e.t<wind*.6)setAoe(e,toP,d);const show=!A.delay||e.t>wind-.45;ringAt(e.sx,e.sz,(A.aoe+.3)*e.sc/2.1,show?.15+.5*(e.t/wind):.08)}
@@ -3973,22 +4110,26 @@ function updEnemy(e,dt){
  const red=stage===1&&A&&A.kind==='grab';M.mats.forEach(m=>{if(e.flash>0)m.emissive.setScalar(.5);else if(red)m.emissive.setRGB(.25+glow*.35,0,0);else if(M.tint)m.emissive.setRGB(glow*.15,glow*.055,glow*.012);else m.emissive.setScalar(glow*.12)});   // 司祭の構えの合図は残り火の色
  if(stage===1&&A&&A.hit==='blink')M.g.scale.setScalar(e.sc*(1-.6*k));else if(M.g.scale.x!==e.sc&&!e.dead)M.g.scale.setScalar(e.sc);
 }
-function bossPick(e,d,dt){const ai=BAI[L.f>>1],p2=e.phase>1;
- const ok=k=>{const A=ATK[k];if(!A||d<A.min||d>A.max)return false;if(k==='summon'&&((e.sumT||0)>0||enemies.filter(o=>o.summoned&&!o.dead).length>=(p2?3:2)))return false;return true};
+function bossPick(e,d,dt){const ai=BAI[L.f>>1],p2=e.phase>1,mt=ai.modes&&ai.modes[e.mode||(e.mode='gs')];   // mt：書庫番の今の型の表
+ const ok=k=>{const A=ATK[k];if(!A||d<A.min||d>A.max)return false;if(A.hit==='summon'&&((e.sumT||0)>0||enemies.filter(o=>o.summoned&&!o.dead).length>=(p2?3:2)))return false;return true};
  e.sumT=(e.sumT||0)-dt;
  // 回復を見たら：近ければ咎める
- if(P.act==='heal'&&!e.sawHeal&&d<10){e.sawHeal=true;const h=ai.heal.filter(ok);if(h.length&&e.cd<.9)return h[Math.floor(Math.random()*h.length)]}
+ if(P.act==='heal'&&!e.sawHeal&&d<10){e.sawHeal=true;const h=(mt?mt.heal:ai.heal).filter(ok);if(h.length&&e.cd<.9)return h[Math.floor(Math.random()*h.length)]}
  if(P.act!=='heal')e.sawHeal=false;
  // 懐に居座られたら
  e.closeT=d<3?(e.closeT||0)+dt:Math.max(0,(e.closeT||0)-dt*2);
- if(e.closeT>ai.close[0]&&e.cd<.5){const k=ai.close[p2?2:1];if(ok(k)){e.closeT=0;return k}}
+ if(e.closeT>ai.close[0]&&e.cd<.5){const k=mt?mt.close:ai.close[p2?2:1];if(ok(k)){e.closeT=0;return k}}
  if(e.cd>0)return null;
- const band=d<5?'near':d<11?'mid':'far',tbl=ai[band+(p2?'2':'')]||ai[band];
+ const band=d<5?'near':d<11?'mid':'far';let tbl=ai[band+(p2?'2':'')]||ai[band];
+ // 書庫番：型の中で出した手が増えるほど、頁を捲りたくなる（後半は捲るのが早い）
+ if(mt){tbl=Object.assign({},mt[band+(p2?'2':'')]||mt[band]);const fw=ai.flipW;tbl.l_flip=fw[Math.min(e.modeN||0,fw.length-1)]*(p2?1.5:1)}
  let tw=0;const c=[];for(const k in tbl){if(k!=='_'&&!ok(k))continue;let w=tbl[k];if(k===e.lastA)w*=.45;c.push([k,w]);tw+=w}
  if(!c.length){e.cd=.3;return null}
  let r=Math.random()*tw;for(const [k,w] of c){r-=w;if(r<=0){if(k==='_'){e.cd=.6;return null}return k}}return null}
 function wvar(k){const v=ATK[k]&&ATK[k].wvar;return v?v[0]+Math.random()*(v[1]-v[0]):1}
-function bossNext(e,A){if((e.chainN||0)>=3)return null;const N=(e.phase>1&&A.next2)||A.next;if(!N)return null;let r=Math.random();for(const [k,p] of N){if(r<p)return k;r-=p}return null}
+function bossNext(e,A){if((e.chainN||0)>=3)return null;
+ // 書庫番の後半：頁を捲ったら、そのまま新しい型の技へつなぐ（二つの型を繋いだ連なり）
+ if(A.hit==='flip'){const mt=BAI[L.f>>1].modes[e.mode];return e.phase>1&&Math.random()<.7?mt.open[Math.floor(Math.random()*mt.open.length)]:null}const N=(e.phase>1&&A.next2)||A.next;if(!N)return null;let r=Math.random();for(const [k,p] of N){if(r<p)return k;r-=p}return null}
 function setAoe(e,toP,d){const p=ATK[e.a];if(p&&p.hit==='aoe'){const f=Math.min(p.fwd*e.sc/2,d);e.sx=e.x+Math.sin(toP)*f;e.sz=e.z+Math.cos(toP)*f}}
 function ringAt(x,z,rad,op){ring.position.set(x,gh(x,z)+.06,z);ring.scale.setScalar(rad/3.05);ring.material.opacity=op}
 function atkDmg(e){const A=ATK[e.a];return e.dmg*(A?A.mul:1)}
@@ -3996,7 +4137,12 @@ function inArc(e,d,range,arc){return d<range+.2&&Math.abs(adiff(Math.atan2(P.x-e
 function quake(e,x,z,rad,dmg){SFX.slam();cam.shake=.4;burst(x,.3,z,0x8a8070,18,6,4);if(Math.hypot(P.x-x,P.z-z)<rad+.3)hurtPlayer(dmg,x,z,10,e,'aoe');ringAt(x,z,rad+.3,.7)}
 function freeAt(x,z,r){for(const [ox,oz] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]])if(solid(Math.floor((x+ox)/C),Math.floor((z+oz)/C)))return false;return true}
 function strikeStart(e,toP){const D=e.d,A=ATK[e.a],dmg=atkDmg(e),h=A&&A.hit;
- if(e.a==='cast'){fireOrb(e,toP,dmg);SFX.orb()}
+ if(e.boss&&BAI[L.f>>1].modes&&h!=='flip')e.modeN=(e.modeN||0)+1;
+ if(h==='flip'){const ai=BAI[L.f>>1],d=Math.hypot(P.x-e.x,P.z-e.z),w=ai.pick[d<5?'near':d<11?'mid':'far'];let tw=0;const c=[];
+  for(const m in w){if(m===e.mode)continue;c.push([m,w[m]]);tw+=w[m]}let r=Math.random()*tw;
+  for(const[m,x]of c){r-=x;if(r<=0){e.mode=m;break}}e.modeN=0;SFX.page()}
+ else if(h==='roll'){const s=Math.random()<.5?1:-1;e.rollA=toP+s*(.55+Math.random()*.35);e.face=e.rollA;SFX.swing()}   // 転がる：主人公の脇へ斜めに
+ else if(e.a==='cast'){fireOrb(e,toP,dmg);SFX.orb()}
  else if(h==='orbs'){const n=e.phase>1?7:5;for(let i=0;i<n;i++)fireOrb(e,e.face+(i-(n-1)/2)*.22,dmg);SFX.orb()}
  else if(h==='aoe'){quake(e,e.sx,e.sz,A.aoe*e.sc/2.1,dmg)}
  else if(h==='nova'){const n=e.phase>1?16:12;for(let i=0;i<n;i++)fireOrb(e,e.face+i/n*Math.PI*2,dmg,6);SFX.orb();SFX.roar();cam.shake=.2}
@@ -4020,6 +4166,7 @@ function strike(e,dt,d){const D=e.d,A=ATK[e.a],dmg=atkDmg(e),h=A&&A.hit,act=A?A.
  else if(h==='charge'){const sp=A.spd*(e.phase>1?1.15:1);e.vx=Math.sin(e.face)*sp;e.vz=Math.cos(e.face)*sp;if(!e.done&&d<e.r+.8){e.done=true;hurtPlayer(dmg,e.x,e.z,A.kb,e)}
   const wall=solid(Math.floor((e.x+Math.sin(e.face)*e.r*1.3)/C),Math.floor((e.z+Math.cos(e.face)*e.r*1.3)/C));if(e.t+dt>=act||wall){e.vx=e.vz=0;e.t=act;if(wall&&e.boss){e.bonk=true;SFX.slam();cam.shake=.35;burst(e.x+Math.sin(e.face)*e.r,1.2,e.z+Math.cos(e.face)*e.r,0x8a8070,20,6,4)}}}
  else if(h==='shots'){const n=A.n+(L.f>3?1:0);while(e.shot<n&&e.t>=e.shot*A.gap){e.face=Math.atan2(P.x-e.x,P.z-e.z);fireOrb(e,e.face+(Math.random()-.5)*.15,dmg,9);SFX.orb();e.shot++}}
+ else if(h==='roll'){const k=clamp(e.t/act,0,1),sp=11*(1-k*k);e.vx=Math.sin(e.rollA)*sp;e.vz=Math.cos(e.rollA)*sp;e.face=e.rollA}
  else if(h==='leap'){const k=clamp(e.t/act,0,1),ek=k*k*(3-2*k);if(A.ltrk&&k<.55){const qx=P.x-e.sx,qz=P.z-e.sz,ql=Math.hypot(qx,qz),m=Math.min(ql,A.ltrk*dt);if(ql>1e-3){e.sx+=qx/ql*m;e.sz+=qz/ql*m}}e.x=lerp(e.jx,e.sx,ek);e.z=lerp(e.jz,e.sz,ek);e.jy=Math.sin(Math.PI*k)*4;e.vx=e.vz=0;
   ringAt(e.sx,e.sz,A.aoe+.3,.2+.5*k);if(!e.done&&e.t>=act){e.done=true;e.jy=0;quake(e,e.x,e.z,A.aoe,dmg);burst(e.x,.3,e.z,0x8a8070,24,8,5)}}
  if(e.st!=='strike'||e.t>=act){e.vx=0;e.vz=0}}
@@ -4171,10 +4318,10 @@ function loop(now){requestAnimationFrame(loop);const raw=(now-last)/1000,dt=Math
  if(GQ[gq].post&&raw<.5){perf.a+=raw;perf.n++;if(perf.n>=90){const av=perf.a/perf.n;perf.a=perf.n=0;if(av>1/40&&rScale>.6){rScale=Math.max(.6,rScale-.1);sizePost()}else if(av<1/56&&rScale<1){rScale=Math.min(1,rScale+.1);sizePost()}}}}
 addEventListener('resize',resize);applyGfx();
 {const s=loadSave();if(s)SV=s;buildLevel(SV.f);placeAtBonfire(SV.cp);SV=s||newSave();equip(SV.weapon);$('#contBtn').disabled=!s}
-loadRig();loadGear();loadHollow();loadPriest();loadPaladin();loadWorld();
+loadRig();loadGear();loadHollow();loadPriest();loadPaladin();loadLibrarian();loadWorld();
 state='title';$('#load').remove();requestAnimationFrame(loop);
 window.__ri=()=>{renderer.info.autoReset=false;renderer.info.reset();renderer.render(scene,camera);const i=renderer.info.render;const o={calls:i.calls,tris:i.triangles,progs:renderer.info.programs.length,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures};renderer.info.autoReset=true;return o};
-window.__dbg={P,addEnemy,get WORLD(){return WORLD},get scene(){return scene},camera,T,get ren(){return renderer},gh,ghN,cellH,walkLine,bfsW,tp:(x,z)=>{P.x=x;P.z=z;P.y=gh(x,z);cam.tx=x;cam.tz=z;cam.ty=P.y+1.5},get DST(){return DST},dustPuff:(...a)=>dustPuff(...a),RIG,GEAR,HOL,PRI,PAL,stick,WEAPONS,WSRC,bossDown,beastDown,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame(),useItem,killEnemy,tryBreak,giveItem,eliteDown,get BUF(){return BUF}};
+window.__dbg={P,addEnemy,get WORLD(){return WORLD},get scene(){return scene},camera,T,get ren(){return renderer},gh,ghN,cellH,walkLine,bfsW,tp:(x,z)=>{P.x=x;P.z=z;P.y=gh(x,z);cam.tx=x;cam.tz=z;cam.ty=P.y+1.5},get DST(){return DST},dustPuff:(...a)=>dustPuff(...a),RIG,GEAR,HOL,PRI,PAL,LIB,stick,WEAPONS,WSRC,bossDown,beastDown,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame(),useItem,killEnemy,tryBreak,giveItem,eliteDown,get BUF(){return BUF}};
 })();
 </script>
 </body>
