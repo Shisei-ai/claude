@@ -23,6 +23,9 @@ SETS = {
     'stain2': ('blue_plaster_weathered', ('Diffuse',)),                      # しみ・色あせの型
     'rmetal': ('rusty_metal_02', ('Diffuse', 'Displacement', 'Rough')),      # 聖騎士の鎧：錆びた鋼
     'gmetal': ('green_metal_rust', ('Diffuse', 'Rough')),                    # 聖騎士の鎧：緑青と水垢
+    'linen': ('rough_linen', ('Diffuse', 'Displacement')),                   # 聖騎士の陣羽織：目の粗い麻
+    'jacq': ('quatrefoil_jacquard_fabric', ('Diffuse', 'Displacement')),     # 陣羽織の縁の織り模様
+    'caban': ('caban', ('Diffuse', 'Displacement')),                         # 聖騎士の外套：厚い毛織
 }
 API = 'https://api.polyhaven.com/files/'
 UA = {'User-Agent': 'ashen-well-texture-fetch'}

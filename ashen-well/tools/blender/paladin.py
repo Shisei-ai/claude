@@ -1,18 +1,19 @@
 """宿敵その二「溺れた聖騎士」を組み立てる：素体 → 板金の鎧（胴・草摺・喉当て・肩当て・腕・脚・兜）→ 膨れた左腕
-→ 外套と陣羽織 → 海藻・富士壺・巻き貝・珊瑚 → 長柄の大刃 → 骨と重み → 質感 → GLB
+→ 帯と吊り灯 → 陣羽織と外套（布の物理で垂らす）→ 海藻・富士壺・巻き貝 → 長柄の大刃 → 骨と重み → 質感 → GLB
 使い方：python paladin.py OUT.glb [確かめ用の絵の出力先]
   STAGE=geo  形だけ（質感を作らない）。CLAY=1 で形の絵を撮る
   STAGE=tex  質感まで（骨の動きは作らない）
-素体と体つきの差分は MakeHuman（CC0）。巻き貝は Poly Haven（CC0）の lambis_shell。目指すところは DESIGN-boss-models.md の「溺れた聖騎士」。
+素体と体つきの差分は MakeHuman（CC0）。巻き貝と吊り灯は Poly Haven（CC0）の lambis_shell と brass_diya_lantern。目指すところは DESIGN-boss-models.md の「溺れた聖騎士」。
 
 形の考え方
 - 輪郭の目印：兜の両脇から後ろへ反る、金属の羽根飾り。左は根元で折れて、右だけが高く残る（暗い中でも片翼の影で分かる）
 - 重く、横に広い：分厚い胸当て、張り出した大きな肩当て（左は富士壺と巻き貝に覆われてさらに大きい）、裾の広がる草摺
 - 人ならざる者のしるし：
     水を吸って膨れた左腕が、籠手を割って肉ごと溢れ出る。白く膨れた肉に、深海の生き物のような光の粒が並ぶ
-    背中から珊瑚が角のように伸び、肩当てと兜に富士壺と巻き貝がびっしり付く
+    左の肩当てと兜に富士壺の群れと巻き貝が付く（大きいものの間を小さいものが埋める）
     面頬の覗き穴の奥が青白く光り、その下から黒い海藻の房が髪のように垂れる
-- 褪せた白：鎧の上の陣羽織と、背の外套。どちらも水に溶けてぼろぼろで、縁から海藻と同じ色に染まる
+- 布：藍の麻の陣羽織（金糸の縁と灯の紋）と、黒灰の毛織の外套。どちらも水を吸って重く垂れ、裾は溶けて裂け、縁から海藻の色に染まる。
+  襞は布の物理で作り、布目と紋は垂らす前の広げた形の座標で描く（襞に沿って曲がる）
 - 後半：兜の左半分が割れて落ち（別の骨 helm_break にのせ、ゲームが外す）、溺れて膨れた顔がのぞく
 - 持ち物：背丈より長い長柄の大刃。刃は片刃で反り、峰に鉤。口金のあたりに富士壺"""
 import sys, os, math, time, random
@@ -361,7 +362,8 @@ for s, sg in (('l', 1), ('r', -1)):
     th_t = region_tree({f'thigh.{L}': (0, 1)})
     rf, _, _ = lathe(J[f'{s}-upper-leg'], J[f'{s}-knee'])
     AA = CIRC(56)
-    o, _, _ = A.shell(f'cuisse{s}', th_t, rf, lin_(.2, .9, 12), AA, .048, wrap=True,
+    o, _, _ = A.shell(f'cuisse{s}', th_t, rf, lin_(.2, .9, 12), AA, .032, wrap=True,
+                      extra=lambda t, a: .014 * max(0, math.cos(a)) ** 6 * math.sin(math.pi * min(1, t * 1.2)),     # 正面の稜線
                       keep=lambda i, j, AA=AA, rf=rf: rf(.5, AA[j])[1].dot(Vector((0, 1, 0))) < .45)
     ps += [o, A.rims_of(f'cuisse_rim{s}', o, .007)]
     A.thicken(o, .008)
@@ -375,8 +377,8 @@ for s, sg in (('l', 1), ('r', -1)):
     ps.append(G.tube(f'kspike{s}', [kn + kd_ * (.08 + .1 * t) for t in (0, .4, 1)], [.022, .012, .0015], seg=8))
     sh_t = region_tree({f'shin.{L}': (0, 1), f'foot.{L}': (0, .15)})
     rf, _, _ = lathe(J[f'{s}-knee'], J[f'{s}-ankle'])
-    o, _, _ = A.shell(f'greave{s}', sh_t, rf, lin_(.12, .97, 14), AA, .042, wrap=True,
-                      extra=lambda t, a: .03 * sstep(.7, 1, t) + .012 * max(0, math.cos(a)) * (1 - t) + .012 * math.sin(math.pi * t))
+    o, _, _ = A.shell(f'greave{s}', sh_t, rf, lin_(.12, .97, 14), AA, .03, wrap=True,
+                      extra=lambda t, a: .03 * sstep(.7, 1, t) + .016 * max(0, math.cos(a)) ** 5 * (1.1 - t) + .008 * math.sin(math.pi * t))
     ps += [o, A.rims_of(f'greave_rim{s}', o, .007)]
     A.thicken(o, .008)
     ft_t = region_tree({f'foot.{L}': (0, 1), f'shin.{L}': (.9, 1)})
@@ -581,95 +583,161 @@ A.thicken(belt, .008)
 buckle = G.box('buckle', belt_pts[0] + Vector((0, -.015, 0)), Vector((1, 0, 0)), Vector((0, -1, 0)), Vector((0, 0, 1)), .04, .008, .036)
 part(belt, 'hips', 'leather')
 part(buckle, 'hips', 'gold')
-lp0 = belt_pts[52] + Vector((0, 0, -.02))      # 右の腰
-lamp = []
-for i in range(5):
-    c = lp0 + Vector((0, 0, -.025 - .03 * i))
-    q = [c + (Vector((math.cos(a) * .008, 0, math.sin(a) * .014)) if i % 2 else Vector((0, math.cos(a) * .008, math.sin(a) * .014))) for a in (j / 10 * math.tau for j in range(11))]
-    lamp.append(G.tube('lk', q, .003, seg=4, cap=False))
-lc = lp0 + Vector((0, 0, -.22))
-for k_ in range(6):
-    a = k_ / 6 * math.tau
-    lamp.append(G.tube('lrib', [lc + Vector((math.cos(a) * .045 * (.6 + .4 * math.sin(math.pi * t)), math.sin(a) * .045 * (.6 + .4 * math.sin(math.pi * t)), .06 - .13 * t)) for t in (i / 6 for i in range(7))], .004, seg=4))
-for zz, rr in ((.06, .028), (-.07, .028)):
-    lamp.append(G.tube('lhoop', [lc + Vector((math.cos(a) * rr, math.sin(a) * rr, zz)) for a in (j / 16 * math.tau for j in range(17))], .006, seg=4, cap=False))
-lamp.append(A.blob('lglass', lc + Vector((0, 0, -.005)), .033, .033, .05, seg=(10, 7)))
-part(G.join(lamp, 'lamp'), 'hips', 'dark')
+lp0 = belt_pts[49] + Vector((0, 0, -.02))      # 右の腰（真横より少し前）
+# 消えた灯：Poly Haven の真鍮の吊り灯（brass_diya_lantern、CC0）。鎖ごと帯から吊るす。炎は外す（消えている）
+import fetch_gear
+before = set(bpy.data.objects)
+bpy.ops.import_scene.gltf(filepath=fetch_gear.fetch(['brass_diya_lantern'])['brass_diya_lantern'])
+imp = [o for o in bpy.data.objects if o not in before]
+lam_b, lam_g = [], []
+for o in imp:
+    if o.type != 'MESH':
+        continue
+    me = o.data.copy()
+    me.transform(o.matrix_world)
+    # 素材ごとに分ける：真鍮（本体・鎖）／硝子。炎は捨てる
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    names = [m.name if m else '' for m in me.materials]
+    for kind, dst in (('glass', lam_g), ('brass', lam_b)):
+        b2 = bm.copy()
+        bmesh.ops.delete(b2, geom=[f for f in b2.faces if not ((kind in names[f.material_index]) if kind == 'glass' else
+                                                              ('glass' not in names[f.material_index] and 'flame' not in names[f.material_index]))], context='FACES')
+        if b2.faces:
+            m2 = bpy.data.meshes.new(o.name + kind)
+            b2.to_mesh(m2)
+            dst.append(A.link(o.name + kind, m2))
+        b2.free()
+    bm.free()
+    bpy.data.meshes.remove(me)
+for o in imp:
+    bpy.data.objects.remove(o)
+lam_b, lam_g = G.join(lam_b, 'lamp'), G.join(lam_g, 'lamp_glass')
+for o, r in ((lam_b, .1), (lam_g, .4)):      # 写真から起こした形は細かすぎる：ゲームに要る分まで減らす
+    o.data.materials.clear()
+    G.decimate(o, r)
+zs = [v.co.z for v in lam_b.data.vertices]
+LH = .34
+scl = LH / (max(zs) - min(zs))
+top = Vector((sum(v.co.x for v in lam_b.data.vertices) / len(zs), sum(v.co.y for v in lam_b.data.vertices) / len(zs), max(zs)))
+# 草摺は帯の下で外へ広がる：まっすぐ吊るすと板に埋もれるので、灯の胴が草摺の外面に触れるまで外へ傾ける
+dl = Vector((lp0.x, lp0.y - yt(waist), 0)).normalized()
+zb = lp0.z - LH * .72                     # 灯の胴の高さ
+rb_ = A.cast(A.trees_of([fauld, LEGS['l'], LEGS['r']]), Vector((0, yt(waist), zb)), dl) or .25
+rl_ = (Vector((lp0.x, lp0.y - yt(waist), 0))).length
+tilt = math.atan2(max(0, rb_ + .07 - rl_), LH * .72)
+Rl = Matrix.Rotation(-tilt, 4, Vector((0, 0, 1)).cross(dl))    # 下向きを外（dl）へ倒す
+for o in (lam_b, lam_g):
+    o.data.transform(Matrix.Translation(lp0) @ Rl @ Matrix.Scale(scl, 4) @ Matrix.Translation(-top))
+part(lam_b, 'hips', 'gold')
+part(lam_g, 'hips', 'dark')
 log('帯と灯')
 
-# ================= 陣羽織：前と後ろに一枚ずつ、腰から膝の下まで（褪せた白、裾は溶けて裂ける）=================
+if os.environ.get('CKPT') == 'cloth':     # 試し用：布の前で止めて保存
+    import pickle
+    bpy.ops.wm.save_as_mainfile(filepath=os.environ['CKPT_FILE'])
+    pickle.dump({'J': {k: tuple(v) for k, v in J.items()}, 'waist': waist}, open(os.environ['CKPT_FILE'] + '.pkl', 'wb'))
+    sys.exit(0)
+# ================= 陣羽織：前と後ろに一枚ずつ、腰から脛まで（濡れて重い麻。裾は溶けて裂ける）=================
+# 布の物理で垂らす（cloth.py）：上の二段を帯の下へ横に寄せて留め、重さで落とすと、余った布が縦の襞になる。
+# 当たる相手は鎧そのものではなく、鎧の外側をなめらかに包む見えない面（脚の間や板の継ぎ目へ潜り込まないように）
+import cloth as CL
 low_t = A.trees_of([fauld, LEGS['l'], LEGS['r'], cuir])
-TAB = []
 kz = J['l-knee'].z
+CLOTH_BEND = 12.0
 
 
-def tabard(name, front):
-    d = Vector((0, 1, 0)) if front else Vector((0, -1, 0))
-    X = lin_(-.165, .165, 15)
-    Z = lin_(waist - .045, kz - .4, 32)
-    rows, prev = [], None
-    for i, z in enumerate(Z):
-        row = []
-        for j, x in enumerate(X):
-            q0 = Vector((x * (1 + .5 * (i / 25)), J['pelvis'].y - d.y * .6, z))
-            h = [t.ray_cast(q0, d, 1.2) for t in low_t]
-            h = [hh for hh in h if hh[0] is not None]
-            yy = min(h, key=lambda hh: hh[3])[0].y - d.y * .014 if h else J['pelvis'].y - d.y * .15
-            if prev is not None:      # 下へまっすぐ落ちる：上の段より体へ近づかない
-                yy = min(yy, prev[j].y) if front else max(yy, prev[j].y)
-            row.append(Vector((q0.x, yy, z)))
-        rows.append(row)
-        prev = row
-    # 縦のゆるいひだ
-    for i, row in enumerate(rows):
-        for j, q in enumerate(row):
-            q.y += -d.y * .008 * (i / 25) * math.sin(j * 1.3 + i * .1)
-    rt = random.Random(11 if front else 13)
-    nI, nJ = len(Z), len(X)
-    hem = [nI - 1 - int(5 * max(0, noise.noise(Vector((j * .5, 3 if front else 9, 0))) + .25)) - (rt.random() < .25) * rt.randint(2, 7) for j in range(nJ)]
-    keep = A.tatter_keep(Z, X, hem, [(rt.randint(1, nJ - 2), rt.randint(nI // 2, nI - 4)) for _ in range(4)], [(rt.randint(8, nI - 6), rt.randint(2, nJ - 3), 1.0)])
-    o = A.grid_mesh(name, rows, keep=keep)
-    A.relax_boundary(o, 4, .5, .005, 1 if front else 2)
+def tabard(name, front, seed, GA=.66):
+    d = Vector((0, 1, 0)) if front else Vector((0, -1, 0))      # 体へ向かう向き
+    nI, nJ = 56, 25
+    z0, z1 = waist - .045, kz - .42
+    H = z0 - z1
+
+    def front_y(x, z):
+        q0 = Vector((x, J['pelvis'].y - d.y * .6, z))
+        h = [t.ray_cast(q0, d, 1.2) for t in low_t]
+        h = [hh for hh in h if hh[0] is not None]
+        return min(h, key=lambda hh: hh[3])[0].y - d.y * .025 if h else J['pelvis'].y - d.y * .2
+    # 広げた形：台形（上 ±.20、裾 ±.27）を体の前へまっすぐ下ろす（上の段より体へ近づかない）
+    init = []
+    for i in range(nI):
+        t = i / (nI - 1)
+        z = z0 - H * t
+        hw = .20 + .07 * t
+        init.append([Vector((s_ * hw, front_y(s_ * hw, z), z)) for s_ in (j / (nJ - 1) * 2 - 1 for j in range(nJ))])
+    for i in range(1, nI):
+        for j in range(nJ):
+            y0 = init[i - 1][j].y
+            init[i][j].y = min(init[i][j].y, y0) if front else max(init[i][j].y, y0)
+    goal = [[Vector((q.x * GA, front_y(q.x * GA, q.z), q.z)) for q in row] for row in init[:2]]
+    rt = random.Random(seed)
+    hem = [nI - 1 - int(6 * max(0, noise.noise(Vector((j * .45, seed, 0))) + .25)) - (rt.random() < .25) * rt.randint(2, 8) for j in range(nJ)]
+    keep = A.tatter_keep(range(nI), range(nJ), hem, [(rt.randint(2, nJ - 3), rt.randint(nI // 2, nI - 6)) for _ in range(3)],
+                         [(rt.randint(nI // 2, nI - 10), rt.randint(3, nJ - 4), 1.2)])
+    o, pin = CL.sheet(name, init, keep, goal, inward=d, seed=seed + 1)
+    # 見えない当たり面：前（後ろ）の平面から体へ光を当てる
+    X_, Z_ = lin_(-.42, .42, 43), lin_(waist + .03, .02, 60)
+    px = CL.proxy(name + '_px', low_t, [(Vector((x, J['pelvis'].y - d.y * .7, z)), d) for z in Z_ for x in X_], len(Z_), len(X_),
+                  open_=(3, 7), miss=.7)
+    CL.drape(o, pin, [px], frames=60, gravity=(0, 1.8 * d.y, -9.81), mass=.6, stiff=15, bend=CLOTH_BEND, quality=8, coll_dist=.008, thick=.012)
+    bpy.data.objects.remove(px)
+    A.relax_boundary(o, 3, .5, .004, seed)
     return o
 
 
-tab = G.join([tabard('tab_f', True), tabard('tab_b', False)], 'tabard')
+tab = G.join([tabard('tab_f', True, 3), tabard('tab_b', False, 9)], 'tabard')
 EDGES['tabard'] = A.boundary_chains(tab)
 G.solidify(tab, .004)
 part(tab, 'tabard', 'cloth')
 log('陣羽織')
 
-# ================= 外套：肩当ての下から脛まで。水を吸って重く垂れ、裾は帯のように裂ける =================
+# ================= 外套：肩当ての背から脛まで。水を吸って重く垂れ、裾は帯のように裂ける =================
+# これも布の物理：上の二段を背骨の方へ寄せて留める（肩の後ろで留め金に絞られた形）。当たり面は円筒状に外から内へ測る
 cape_t = A.trees_of([cuir, PAUL['l'], PAUL['r'], fauld, LEGS['l'], LEGS['r'], tab])
-PHc = [rad(x) for x in lin_(102, 258, 50)]
-Zk = lin_(shz - .03, .1, 52)
+gor_t = A.trees_of([gor])[0]
+PHc = [rad(x) for x in lin_(96, 264, 48)]
+NZ = 56
+rd_ = lambda ph: Vector((math.sin(ph), -math.cos(ph), 0))
+cc_ = lambda z: Vector((0, yt(min(z, chestz)), z))
+# 上の縁は弧：背の真ん中は首の付け根の高さ、両端は肩当ての下へ（肩当ての上を越えて掛かる）
+ztop = lambda ph: shz + .07 - .12 * (abs(ph - math.pi) / rad(84)) ** 1.6
 R_ = None
 rows = []
-for i, z in enumerate(Zk):
-    t = i / (len(Zk) - 1)
-    row, RR = [], []
+for i in range(NZ):
+    t = i / (NZ - 1)
+    RR, zs = [], []
     for j, ph in enumerate(PHc):
-        c_ = Vector((0, yt(min(z, chestz)), z))
-        d_ = Vector((math.sin(ph), -math.cos(ph), 0))
-        r = A.cast(cape_t if z < shz - .12 else cape_t[:1], c_, d_, 1.0) or .2
-        r += .014 + .035 * t
-        if R_ is not None:     # 重い布は体へゆっくり寄りながら垂れる（上の段より急に体へ近づかない）
-            r = max(r, R_[j] - .01)
+        z = ztop(ph) + (.1 - ztop(ph)) * t
+        r = A.cast(cape_t if z < shz - .12 else cape_t[:1] + cape_t[1:3] + [gor_t], cc_(z), rd_(ph), 1.0) or .2
+        r += .03
+        if R_ is not None:     # 上の段より体へ近づかない（まっすぐ垂れた形から始める）
+            r = max(r, R_[j] - .004)
         RR.append(r)
+        zs.append(z)
     R_ = RR
+    rows.append([cc_(zs[j]) + rd_(ph) * RR[j] for j, ph in enumerate(PHc)])
+GC = .86
+goal = []
+for i in range(2):
+    row = []
     for j, ph in enumerate(PHc):
-        d_ = Vector((math.sin(ph), -math.cos(ph), 0))
-        fold = .03 * t ** .8 * math.sin(j * .9 + 1.3 * math.sin(j * .37))
-        row.append(Vector((0, yt(min(z, chestz)), z)) + d_ * (RR[j] + fold))
-    rows.append(row)
+        z = rows[i][j].z
+        ph2 = math.pi + (ph - math.pi) * GC
+        r = A.cast(cape_t[:3] + [gor_t], cc_(z), rd_(ph2), 1.0) or .2
+        row.append(cc_(z) + rd_(ph2) * (r + .012))
+    goal.append(row)
+Zk = [r[len(r) // 2].z for r in rows]
 rc = random.Random(5)
 nI, nJ = len(Zk), len(PHc)
 hemc = [nI - 1 - int(6 * max(0, noise.noise(Vector((j * .31, 0, 5))) + .3)) - (rc.random() < .2) * rc.randint(2, 6) for j in range(nJ)]
-slits = [(rc.randint(1, nJ - 2), rc.randint(nI // 2, nI - 6)) for _ in range(9)]
-holes = [(rc.randint(nI // 3, nI - 8), rc.randint(3, nJ - 4), rc.uniform(.8, 1.6)) for _ in range(4)]
-cape_keep = A.tatter_keep(Zk, PHc, hemc, slits, holes)
-cape = A.grid_mesh('cape', rows, keep=cape_keep)
-A.relax_boundary(cape, 4, .5, .006, 3)
+slits = [(rc.randint(1, nJ - 2), rc.randint(nI // 2, nI - 6)) for _ in range(8)]
+holes = [(rc.randint(nI // 3, nI - 8), rc.randint(3, nJ - 4), rc.uniform(.8, 1.5)) for _ in range(4)]
+cape, pin = CL.sheet('cape', rows, A.tatter_keep(Zk, PHc, hemc, slits, holes), goal, inward=(0, -1, 0), seed=7)
+ZP, PP = lin_(shz + .14, .03, 66), [rad(x) for x in lin_(80, 280, 50)]
+px = CL.proxy('cape_px', cape_t + [gor_t], [(cc_(z) + rd_(ph) * .8, -rd_(ph)) for z in ZP for ph in PP], len(ZP), len(PP), open_=(3, 9), miss=.62)
+CL.drape(cape, pin, [px], frames=70, gravity=(0, -1.2, -9.81), mass=.8, stiff=15, bend=CLOTH_BEND * 1.3, quality=8, coll_dist=.008, thick=.012)
+bpy.data.objects.remove(px)
+A.relax_boundary(cape, 3, .5, .005, 3)
 EDGES['cape'] = A.boundary_chains(cape)
 G.solidify(cape, .005)
 part(cape, 'cape', 'cape')
@@ -761,13 +829,14 @@ barn = []
 
 def barnacles(ob, n, ok, rmin, rmax, seed):
     rb = random.Random(seed)
-    for k, (p, nr) in enumerate(A.sample_surface(ob, n, ok, seed=seed, min_d=rmin * 1.6)):
-        r = rb.uniform(rmin, rmax)
+    # 本物の群れ：大きいものが少しと、その間を埋める小さいものがたくさん。互いに押し合うほど詰まる
+    for k, (p, nr) in enumerate(A.sample_surface(ob, n, ok, seed=seed, min_d=rmin * 1.25)):
+        r = rmin + (rmax - rmin) * rb.random() ** 2.2
         barn.append(A.barnacle('barn', p - nr * .002, nr, r, r * rb.uniform(.7, 1.1), seed=seed * 100 + k))
 
 
 lsh = J['l-shoulder']
-barnacles(PAUL['l'], 46, clustered(lambda p, n: outward(lsh)(p, n) and n.z > -.35 and p.y > lsh.y - .05, 5, .25, 1), .01, .026, 1)
+barnacles(PAUL['l'], 40, clustered(lambda p, n: outward(lsh)(p, n) and n.z > -.35 and p.y > lsh.y - .05, 5, .3, 1), .01, .034, 1)
 barnacles(PAUL['r'], 6, clustered(lambda p, n: outward(J['r-shoulder'])(p, n) and n.z > -.2, 6, .1, 2), .009, .018, 2)
 barnacles(helm, 14, clustered(lambda p, n: outward(hc)(p, n) and p.x > .03 and n.z > -.2 and p.y > hc.y - .06, 7, .05, 3), .007, .015, 3)
 barnacles(cuir, 10, clustered(lambda p, n: n.y > .3 and p.z > chestz - .2, 5, .3, 4), .01, .02, 4)
@@ -853,8 +922,8 @@ def edge_roots(ob, n, zmax, seed):
     return [r_.choice(ch) for _ in range(n)] if ch else []
 
 
-for ob, n, zmax, L0, L1, w0 in ((PAUL['l'], 14, shz - .05, .2, .5, .05), (PAUL['r'], 7, shz - .05, .15, .38, .045), (fauld, 16, waist - .1, .22, .55, .05),
-                                 (ARMS['l'], 6, 2, .12, .3, .04), (ARMS['r'], 4, 2, .1, .25, .035), (cape, 10, .6, .15, .35, .05), (gor, 6, neckz, .15, .3, .035)):
+for ob, n, zmax, L0, L1, w0 in ((PAUL['l'], 14, shz - .05, .2, .5, .05), (PAUL['r'], 7, shz - .05, .15, .38, .045), (fauld, 8, waist - .1, .2, .45, .05),
+                                 (ARMS['l'], 6, 2, .12, .3, .04), (ARMS['r'], 4, 2, .1, .25, .035), (cape, 10, .6, .15, .35, .05), (gor, 2, neckz, .12, .22, .03)):
     for p in edge_roots(ob, n, zmax, n * 7 + int(L0 * 100)):
         kel.append(A.kelp('kelp', p, rk.uniform(L0, L1), rk.uniform(w0 * .6, w0), kt, seed=rk.randint(0, 999)))
 for s_ in ('l', 'r'):
@@ -870,7 +939,7 @@ log('海藻', len(kel))
 # ================= 面を減らす（スマートフォンで軽く。板金の丸みは法線の絵が受け持つ）=================
 RATIO = {'cuirass': .3, 'fauld': .25, 'gorget': .22, 'pauldronl': .32, 'pauldronr': .28, 'arml': .35, 'armr': .3, 'legl': .3, 'legr': .3,
          'helm': .3, 'helm_rim': .45, 'cuir_rim': .4, 'helm_shard': .5, 'body': .8, 'gauntlet': .45, 'shells': .7,
-         'cape': .7, 'tabard': .8, 'photophores': .4, 'breach': .6, 'wings': .6, 'lamp': .6}
+         'cape': .5, 'tabard': .42, 'photophores': .4, 'breach': .6, 'wings': .6}
 for o, how in PARTS:
     r_ = RATIO.get(o.name)
     if r_:
@@ -1054,8 +1123,11 @@ import texture as X, paladin_paint, fetch_tex
 TEX = int(os.environ.get('TEX', 2048))
 GLOW = [o for o, _ in PARTS if o.name in ('slit_glow', 'photophores')]
 CLOTH = [o for o, _ in PARTS if o not in GLOW]
-DENS = {'body': 1.5, 'helm': 1.3, 'helm_shard': 1.3, 'cuirass': 1.2, 'glaive': 1.2, 'barnacles': .8, 'kelp': .7, 'cape': .85, 'tabard': 1.0, 'wings': 1.1}
+DENS = {'body': 1.5, 'lamp': 1.2, 'helm': 1.3, 'helm_shard': 1.3, 'cuirass': 1.2, 'glaive': 1.2, 'barnacles': .8, 'kelp': .7, 'cape': .85, 'tabard': 1.0, 'wings': 1.1}
+import cloth as CL
 for o in CLOTH:
+    if 'rest' not in o.data.attributes:     # 布（陣羽織・外套）だけが広げた形を持つ。他は今の形を入れておく
+        CL.store_rest(o)
     X.unwrap(o, 'smart')
     X.absorb_slivers(o)
     X.set_density(o, DENS.get(o.name, 1.0))
@@ -1067,7 +1139,7 @@ for o in CLOTH:
 pal = X.join(CLOTH, 'paladin')
 X.pack(pal)
 log('UV')
-R = X.bake_maps(pal, TEX, ao_size=TEX // 2)
+R = X.bake_maps(pal, TEX, ao_size=TEX // 2, rest='rest')
 R['cov'] = R['M'] >= 0
 names = [s_.material.name for s_ in pal.material_slots]
 JJ = {k: list(v) for k, v in J.items()}
@@ -1142,7 +1214,7 @@ if RENDER:
     # 主人公の目の高さから見上げる（ゲームでは大きく描くので、主人公の目はこの絵の 0.9 m ほど）
     studio.shoot(os.path.join(RENDER, 'fin_low.png'), 18, dist=3.4, h=.9, tgt=1.7, lens=24, res=(900, 1200))
     for nm2, ang, d_, h_, t_ in (('detail_front', 20, 2.6, 1.6, 1.4), ('detail_back', 160, 2.8, 1.6, 1.35), ('detail_arm', 70, 1.8, 1.2, 1.05),
-                                 ('detail_head', 340, 1.4, 2.0, 1.95)):
+                                 ('detail_head', 340, 1.4, 2.0, 1.95), ('detail_hip', 305, 1.6, 1.1, .95)):
         studio.shoot(os.path.join(RENDER, f'fin_{nm2}.png'), ang, dist=d_, h=h_, tgt=t_, lens=55, res=(900, 1200))
     stand(False)
     log('絵')

@@ -180,8 +180,9 @@ def _px(img):
     return a.reshape(n, n, 4)
 
 
-def bake_maps(ob, size=2048, ao_size=1024, ao_samples=48, ao_dist=.25, margin=6):
-    """位置・法線・素材番号・陰を焼いて numpy で返す"""
+def bake_maps(ob, size=2048, ao_size=1024, ao_samples=48, ao_dist=.25, margin=6, rest=None):
+    """位置・法線・素材番号・陰を焼いて numpy で返す。
+    rest='属性名' なら、その頂点属性（布を平らに広げた時の位置など）も焼いて R['Q'] に入れる"""
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'
     sc.cycles.device = 'CPU'
@@ -215,6 +216,17 @@ def bake_maps(ob, size=2048, ao_size=1024, ao_samples=48, ao_dist=.25, margin=6)
         return c.outputs[0]
 
     run('EMIT', 'pos', size, pos)
+    if rest:
+        def rpos(nodes, links, i):
+            g = nodes.new('ShaderNodeAttribute')
+            g.attribute_name = rest
+            mp = nodes.new('ShaderNodeVectorMath')
+            mp.operation = 'MULTIPLY_ADD'
+            mp.inputs[1].default_value = (1 / 3, 1 / 3, 1 / 3)
+            mp.inputs[2].default_value = (1 / 3, 1 / 3, 1 / 3)
+            links.new(g.outputs['Vector'], mp.inputs[0])
+            return mp.outputs[0]
+        run('EMIT', 'rest', size, rpos)
     run('EMIT', 'mid', size, mid)
     run('NORMAL', 'nrm', size, None, normal_space='OBJECT')
     sc.world = sc.world or bpy.data.worlds.new('w')
@@ -231,7 +243,10 @@ def bake_maps(ob, size=2048, ao_size=1024, ao_samples=48, ao_dist=.25, margin=6)
         r = size // ao_size
         ao = np.repeat(np.repeat(ao, r, 0), r, 1)
         ao = blur(ao, 2)
-    return dict(P=P, N=N, M=M, cov=cov, ao=ao, size=size)
+    out = dict(P=P, N=N, M=M, cov=cov, ao=ao, size=size)
+    if rest:
+        out['Q'] = R['rest'][..., :3] * 3 - 1
+    return out
 
 
 # ---------------------------------------------------------------- 模様の部品（numpy）
