@@ -191,11 +191,13 @@ def repose(H, arm_down=24, elbow=8):
     for s, L in ((1, 'L'), (-1, 'R')):
         pb = arm.pose.bones['upper_arm.' + L]
         rest = arm.data.bones['upper_arm.' + L].matrix_local.to_quaternion()
-        qa = Quaternion((0, 1, 0), math.radians(arm_down) * s)  # 体の左は +Y まわり、右は -Y まわりで下がる
+        ad = arm_down[0 if L == 'L' else 1] if isinstance(arm_down, (tuple, list)) else arm_down    # (左, 右) で別々にも下ろせる
+        el = elbow[0 if L == 'L' else 1] if isinstance(elbow, (tuple, list)) else elbow
+        qa = Quaternion((0, 1, 0), math.radians(ad) * s)  # 体の左は +Y まわり、右は -Y まわりで下がる
         pb.rotation_quaternion = rest.inverted() @ qa @ rest
         pb2 = arm.pose.bones['forearm.' + L]
         rest2 = arm.data.bones['forearm.' + L].matrix_local.to_quaternion()
-        pb2.rotation_quaternion = rest2.inverted() @ Quaternion((1, 0, 0), math.radians(-elbow)) @ rest2
+        pb2.rotation_quaternion = rest2.inverted() @ Quaternion((1, 0, 0), math.radians(-el)) @ rest2
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     me = full.evaluated_get(dg).to_mesh()

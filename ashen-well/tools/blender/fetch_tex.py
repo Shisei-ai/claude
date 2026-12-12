@@ -30,6 +30,7 @@ SETS = {
     'plaster': ('clay_plaster', ('Diffuse', 'Displacement')),               # 書庫番の骨の角：細かなひびと粒
     'bark': ('pine_bark', ('Diffuse', 'Displacement')),                     # 最初の灯持ちの炭の腕：亀甲に割れた炭
     'mudcrack': ('mud_cracked_dry_03', ('Diffuse', 'Displacement')),        # 焼けて縮み、ひび割れた革
+    'floral': ('floral_jacquard', ('Diffuse', 'Displacement')),             # 最初の灯持ちの刺繍・型押しの唐草模様
 }
 API = 'https://api.polyhaven.com/files/'
 UA = {'User-Agent': 'ashen-well-texture-fetch'}
