@@ -1,8 +1,9 @@
 """宿敵その二「溺れた聖騎士」を組み立てる：素体 → 板金の鎧（胴・草摺・喉当て・肩当て・腕・脚・兜）→ 膨れた左腕
-→ 帯と吊り灯 → 陣羽織と外套（布の物理で垂らす）→ 海藻・富士壺・巻き貝 → 長柄の大刃 → 骨と重み → 質感 → GLB
+→ 帯と吊り灯 → 陣羽織と外套（布の物理で垂らす）→ 海藻・富士壺・巻き貝 → 長柄の大刃 → 骨と重み → 質感 → 動き（paladin_anim.py）→ GLB
 使い方：python paladin.py OUT.glb [確かめ用の絵の出力先]
   STAGE=geo  形だけ（質感を作らない）。CLAY=1 で形の絵を撮る
   STAGE=tex  質感まで（骨の動きは作らない）
+  （何も付けなければ、動きまで作って GLB に書き出す。約13分）
 素体と体つきの差分は MakeHuman（CC0）。巻き貝と吊り灯は Poly Haven（CC0）の lambis_shell と brass_diya_lantern。目指すところは DESIGN-boss-models.md の「溺れた聖騎士」。
 
 形の考え方
@@ -1011,7 +1012,9 @@ log('海藻', len(kel))
 # ================= 面を減らす（スマートフォンで軽く。板金の丸みは法線の絵が受け持つ）=================
 RATIO = {'cuirass': .3, 'fauld': .25, 'gorget': .22, 'pauldronl': .32, 'pauldronr': .28, 'arml': .35, 'armr': .3, 'legl': .3, 'legr': .3,
          'helm': .3, 'helm_rim': .45, 'cuir_rim': .4, 'helm_shard': .5, 'body': .8, 'gauntlet': .45, 'shells': .7,
-         'cape': .5, 'tabard': .42, 'photophores': .4, 'breach': .6, 'wings': .6}
+         'cape': .42, 'tabard': .42, 'photophores': .4, 'breach': .6, 'wings': .6}
+# 素体は鎧の下でほとんど見えない（見えるのは膨れた左腕と首だけ）。付着物は数が多いので粗く
+RATIO.update(body=.55, barnacles=.6, pauldronl=.28, fauld=.22)
 for o, how in PARTS:
     r_ = RATIO.get(o.name)
     if r_:
@@ -1293,7 +1296,52 @@ if RENDER:
 if STAGE == 'tex':
     sys.exit(0)
 
+# ---------- 骨に結び、動きを作る ----------
+# ゲームは「骨入りの形」を一つだけ読むので、鎧・肉・布・長柄・光る物を一つにまとめる（素材は「paladin」と「glow」の二つ）
+import pose as PZ, paladin_anim
+for o in MESHES:
+    for md in [m_ for m_ in o.modifiers if m_.type == 'ARMATURE']:
+        o.modifiers.remove(md)
+    o.parent = None
+bpy.ops.object.select_all(action='DESELECT')
+for o in MESHES:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = pal
+bpy.ops.object.join()
+pal = bpy.context.view_layer.objects.active
+pal.name = 'paladin'
+skin.finish(pal)
+skin.bind([pal], arm)
+log('まとめ', [s_.material.name for s_ in pal.material_slots], sum(len(p.vertices) - 2 for p in pal.data.polygons))
+scn = bpy.context.scene
+scn.render.fps = 30
+SOL = PZ.Solver(arm)
+acts = paladin_anim.build(arm, SOL)
+arm['loco'] = __import__('json').dumps({k: round(v, 3) for k, v in paladin_anim.LOCO.items()})
+arm.animation_data.action = acts['idle']
+log('動き', len(acts))
 
+bpy.ops.object.select_all(action='DESELECT')
+arm.select_set(True)
+pal.select_set(True)
+os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format='GLB', use_selection=True, export_animations=True,
+                          export_animation_mode='ACTIONS', export_force_sampling=True, export_frame_step=2,
+                          export_optimize_animation_size=True, export_skins=True, export_yup=True, export_apply=False,
+                          export_def_bones=False, export_texcoords=True, export_normals=True, export_vertex_color='NONE',
+                          export_reset_pose_bones=True, export_image_format='WEBP', export_image_quality=80, export_extras=True,
+                          export_tangents=False, export_materials='EXPORT')
+log('書き出し', OUT, os.path.getsize(OUT) // 1024, 'KB')
 
-
-
+if RENDER:
+    import studio
+    fs = []
+    for nm_, u, ang in paladin_anim.SHOTS:
+        a = acts[nm_]
+        arm.animation_data.action = a
+        scn.frame_set(int(round(u * a.frame_range[1])))
+        fs.append(studio.shoot(os.path.join(RENDER, f'anim_{nm_}_{int(u * 100)}.png'), ang, dist=7.2, h=1.6, tgt=1.2))
+    studio.sheet(fs, 6, os.path.join(RENDER, 'anim.png'))
+    arm.animation_data.action = acts['idle']
+    scn.frame_set(0)
+    log('絵（動き）')

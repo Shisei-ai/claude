@@ -249,7 +249,21 @@
   - **倒れ方**：仰け反り、膝から崩れて杖にすがり、左手を右手に重ねて祈りの形のまま前へ崩れ伏す。祈りの形になったころから体が白く褪せ、灰が舞い上がり、灰になって沈む。
   - **香炉は振り子**：鎖の吊り元に骨を一本入れ、ゲームが毎コマ、手の動きから振り子を解いて揺らす。振ると遅れて弧を描き、速く振られるほど火の粉と灰が尾を引く。床を擦ると火花が散る。叩きつけでは灰が爆ぜる。
   - 作り方：`python tools/blender/priest.py models/priest.glb [確かめ用の絵の出力先]`（約5分。`priest_paint.py` が質感、`priest_anim.py` が動き）。
-- `.glb` を置けない公開先では、同じ中身を base64 で包んだ `models/hero.glb.json`・`models/gear.glb.json`・`models/hollow.glb.json`・`models/priest.glb.json` を読む。
+- **宿敵「溺れた聖騎士」も、骨と動きと質感の入った形**（`models/paladin.glb`、約7万三角形・動き18種・約6MB）。ゲームでは背丈 4.05m（主人公の約 2.3 倍）に描く（当たりの大きさは変えない）。
+  - 姿：背の高い、締まった体の騎士が、黒い鋼に金の縁の板金鎧を着込む（兜は頭に沿わせ、頭身を高く見せる）。左腕だけが溺れて膨れた異形の肉で、そこに発光の粒が灯る。肩と兜に富士壺と巻き貝、縁から海藻。藍の陣羽織と外套は布の物理で垂らす。腰に真鍮の吊り灯。
+  - 武器は背丈より長い長柄の大刃（片刃で反り、峰に鉤）。
+  - **動きは「騎士の型」と「異形」の二つ**。体の動きは人が演じた動きの素材（Quaternius「Universal Animation Library」1・2、CC0）を聖騎士の骨へ移し、長柄を握る両手は胸に対する位置で手で付ける（体が回れば刃も一緒に回る。腰から胸、肩、腕、刃の順に力が伝わって見える）。
+    - 立ち姿：長柄を体の右に立てて持つ番兵の構え。背筋を伸ばし、膨れた左腕だけが重く垂れる（素材「立ち姿」）。
+    - 歩み：儀礼の歩み（素材「改まった歩き」）。刃は立てたまま揺らさない。戦いのあいだは主人公を見据えたまま、横へ・後ろへ歩く。
+    - 三連撃：右から左への大薙ぎ → 返しの薙ぎ（素材の剣の連続技を、両手の長柄に） → 頭上からの叩きつけ（素材の重い連続技の、跳ねて打ち下ろす所）か、沈み込んで長柄を引き絞り、刃先を震わせて止まってから突く溜め突き（素材の剣の駆け込み）。
+    - 踏み込み突き（素材の剣の駆け込み：右足を大きく前へ、左脚を後ろへ伸ばす低い踏み込み）／突進（低く沈んで長柄を槍のように寝かせ、全力で駆ける。壁に当たると仰け反る）／跳びかかり（深く沈み、長柄を頭上へ振りかぶって跳び、落ちる勢いで叩きつける）／回転斬り（素材の大振りで体ごと一回転）。
+    - 掴みかかり（後半）：騎士の型が崩れる唯一の技。膨れた左腕を獣のように振りかぶって叩きつける（素材「屍の引っ掻き」を左右に映す）。構えのあいだ体が赤く光る。
+    - 素材の剣士は低くしゃがみ込んで振るので、大きな騎士らしく腰の沈みを 6 割に浅くし、頭は敵を見続け、背を丸めない。
+  - **後半への咆哮**：長柄を床に突き立て、身を縮めて震え、膨れた左腕を振り上げて天を仰ぐ。その瞬間に兜の左半分が割れ落ち（別の骨 `helm_break` を縮めて消し、破片を飛ばす）、溺れた顔がのぞく。肉の網目の筋と紋章が深海の青緑に脈打って灯り（質感の絵に「後半に光る所」の目印を入れてある）、面頬の奥の光も強まる。
+  - 体からは絶えず海水が滴る（後半は多く）。刃は海水を切り、叩きつけや着地では床に水が爆ぜる。
+  - **倒れ方**：仰け反り、片膝をつき、両手で長柄を握って騎士の礼のまま頭を垂れ、長柄ごと前へ崩れ伏す。海水が流れ出して沈む。
+  - 作り方：`python tools/blender/paladin.py models/paladin.glb [確かめ用の絵の出力先]`（約13分。`paladin_paint.py` が質感、`paladin_anim.py` が動き、`cloth.py` が布の物理、`armor.py` が鎧）。
+- `.glb` を置けない公開先では、同じ中身を base64 で包んだ `models/hero.glb.json`・`models/gear.glb.json`・`models/hollow.glb.json`・`models/priest.glb.json`・`models/paladin.glb.json` を読む。
 - `models/hero.glb` が読めないとき（ファイルを直接開いたときなど）は、以前の手続きで作った形で遊べる。
 
 作り方：`tools/blender/` に、Blender 5 の bpy（Python）で、形・服・骨・重み・質感・動きを組み立てて書き出す仕組みがある（約4分）。
@@ -259,6 +273,10 @@ python tools/blender/fetch_tex.py     # Poly Haven の布・革・錆・汚れ�
 # 動きの素材（data/ual.npz）は記録済み。作り直すときだけ、素材の glTF から書き出す：
 #   git clone https://github.com/J-Ponzo/gltf-universal-animation-library  （Quaternius の CC0 素材の写し）
 #   python tools/blender/ual_extract.py .../AnimationLibrary_Godot_Standard.gltf tools/blender/data/ual.npz
+#   聖騎士の動き（data/ual3.npz）は、Universal Animation Library 1・2 の Standard（Unreal-Godot の .glb）から ual2_extract.py で取り出して一つにまとめたもの：
+#     素材 1：Walk_Formal_Loop・Idle_Loop・Jump_Start・Death01
+#     素材 2：Shield_Dash・NinjaJump_Start・NinjaJump_Land・Idle_Shield_Break・Zombie_Scratch・Zombie_Idle_Loop・Zombie_Walk_Fwd_Loop・Sword_Block・
+#             Hit_Knockback・Sword_Heavy_Combo・Sword_Regular_A・Sword_Regular_B・Sword_Regular_B_Rec・Sword_Regular_C・Sword_Dash・Idle_Shield_Loop・Melee_Hook
 python tools/blender/gear.py models/gear.glb   # 武器と灯（Poly Haven のモデルを gear_cache/ へ取って、軽くする）
 # bpy のほかに numpy・Pillow・scipy が要る
 python tools/blender/hero.py models/hero.glb [確かめ用の絵の出力先]
@@ -278,7 +296,7 @@ python tools/blender/hero.py models/hero.glb [確かめ用の絵の出力先]
 | `fetch_gear.py`, `gear.py` | 武器と灯の 3D モデル（Poly Haven）を取ってきて、軽くしてまとめる |
 | `hollow.py`, `hollow_paint.py`, `hollow_anim.py` | 亡者の形・質感・動き |
 | `priest.py`, `priest_paint.py`, `priest_anim.py` | 宿敵「灰被りの司祭」の形・質感・動き |
-| `paladin.py`, `paladin_paint.py` | 宿敵「溺れた聖騎士」の形・質感（制作中。動きとゲームへの組み込みはまだ） |
+| `paladin.py`, `paladin_paint.py`, `paladin_anim.py` | 宿敵「溺れた聖騎士」の形・質感・動き |
 | `armor.py` | 板金鎧を体に沿わせて打ち出す（外から光を当てて測り、へこみを埋めた一枚板に縁を巻く）。富士壺・海藻 |
 | `cloth.py` | 布の物理で陣羽織・外套を垂らす（上を寄せて留め、重さで落とすと襞になる。鎧の隙間に潜らないよう、外側を包む見えない面に当てる） |
 | `studio.py` | 確かめ用の撮影台 |

@@ -356,9 +356,9 @@ const BAI=[
   near2:{p_sweep:3,p_jab:2,p_delay:2,p_sweep_d:2,p_nova:2,p_slam:1},mid2:{p_orbs:2,p_wave:2,p_leap:2},far2:{p_orbs:2,p_wave:2,p_leap:2},
   heal:['p_leap','p_jab','p_orbs'],close:[2,'p_jab','p_nova']},
  {pref:3.4,ph:.6,cd:[.7,1.3],cd2:[.4,.85],
-  near:{combo:4,thrust:1,slam:1},mid:{thrust:3,leap:1,charge:1},far:{charge:3,leap:2,_:1},
-  near2:{combo:4,grab:2,spin:1},mid2:{thrust:2,leap:2,charge:1},far2:{charge:3,leap:2},
-  heal:['thrust','charge','leap'],close:[2.4,'spin','spin']},
+  near:{d_combo:4,d_thrust:1,d_combo3:1},mid:{d_thrust:3,d_leap:1,d_charge:1},far:{d_charge:3,d_leap:2,_:1},
+  near2:{d_combo:4,d_grab:2,d_spin:1,d_combo3d:1},mid2:{d_thrust:2,d_leap:2,d_charge:1},far2:{d_charge:3,d_leap:2},
+  heal:['d_thrust','d_charge','d_leap'],close:[2.4,'d_spin','d_spin']},
  {pref:7,ph:.55,cd:[1.1,1.7],cd2:[.7,1.3],wm:.85,
   near:{sweep:3,delay:1,nova:2,retreat:1},mid:{orbs:2,wave:2,seek:1,summon:1},far:{orbs:2,wave:1,seek:2,summon:1},
   near2:{sweep:2,delay:2,nova:2,retreat:1},mid2:{orbs:2,wave:2,seek:1,summon:1},far2:{wave:2,seek:2,orbs:1,summon:1},
@@ -404,6 +404,17 @@ const ATK={
  charge:{hit:'charge',wind:.7,act:.75,rec:1.2,style:'h',mul:1.1,spd:15,kb:12,min:4,max:30,trk:3,next2:[['charge',.4]],lk:.45},
  leap:{hit:'leap',wind:.8,act:.85,rec:1.5,aoe:3.4,style:'o',mul:1.4,min:5,max:18,trk:3},
  grab:{hit:'lunge',wind:1,act:.32,rec:1.6,range:2.3,arc:1.6,lunge:9,style:'t',mul:1.6,kind:'grab',kb:4,min:0,max:5,trk:3},
+ // 聖騎士だけの技（長柄の間合いと、騎士の型の連なり。最後の宿敵の同じ名の技とは別に整える）
+ // 一の太刀（右から左の薙ぎ）→ 二の太刀（返し）→ 三の太刀（叩きつけ／沈んで溜める突き）。後半は返しから回転斬りへもつながる
+ d_combo:{hit:'arc',wind:.62,act:.2,rec:.95,range:4.9,arc:3.4,kb:7,style:'h',mul:.8,min:0,max:4.8,trk:3.2,lock:.2,next:[['d_combo2',.8]],next2:[['d_combo2',1]]},
+ d_combo2:{hit:'arc',wind:.36,act:.2,rec:1,range:4.9,arc:3.4,kb:7,style:'h2',mul:.85,trk:3.2,lock:.16,next:[['d_combo3',.5],['d_combo3d',.3]],next2:[['d_combo3',.4],['d_combo3d',.35],['d_spin',.2]]},
+ d_combo3:{hit:'aoe',wind:.6,act:.15,rec:1.4,aoe:2.6,fwd:3.4,style:'o',mul:1.2,min:0,max:5,trk:2.6},
+ d_combo3d:{hit:'lunge',wind:1.15,act:.3,rec:1.3,range:3,arc:1.2,lunge:12,style:'t',mul:1.2,delay:true,wvar:[.8,1.3],min:0,max:6,trk:2.6,lock:.25},
+ d_thrust:{hit:'lunge',wind:.52,act:.3,rec:1,range:3,arc:1.2,lunge:13,style:'t',mul:.9,min:2.5,max:8,trk:3.5,next2:[['d_combo',.3]]},
+ d_spin:{hit:'aoe',wind:.7,act:.15,rec:1.3,aoe:4,fwd:0,style:'o',mul:1,min:0,max:4.2},
+ d_charge:{hit:'charge',wind:.75,act:.75,rec:1.25,style:'h',mul:1.1,spd:15,kb:12,min:4,max:30,trk:3,next2:[['d_charge',.35]],lk:.45},
+ d_leap:{hit:'leap',wind:.8,act:.85,rec:1.5,aoe:3.4,style:'o',mul:1.4,min:5,max:18,trk:3,ltrk:3},
+ d_grab:{hit:'lunge',wind:1,act:.32,rec:1.6,range:2.6,arc:1.6,lunge:9,style:'t',mul:1.6,kind:'grab',kb:4,min:0,max:5,trk:3},
  // 雑兵の技
  h_combo:{hit:'arc',wind:.75,act:.2,rec:.3,range:2.2,arc:2.2,style:'h',mul:.9,chain:'h_combo2'},
  h_combo2:{hit:'arc',wind:.6,act:.2,rec:1.15,range:2.4,arc:1.6,style:'o',mul:1.1},
@@ -1943,7 +1954,8 @@ function animPriestRig(M,e,dt,vx,vz,mv,stage,k){if(!M.g.visible)return;const R=M
  M.U.time.value+=dt;
  if(e.dead){L=[['death',clamp(e.deadT/(lc.death||3.5),0,1),1]];key='dead'}
  else if(st==='roar')L=[['roar',clamp(e.t/(lc.roar||1.9),0,1),1]];
- else if(stage){let u=stage===1?.3*k:stage===2?.3+.15*k:.45+.55*k;if(stage===1&&e.a==='p_sweep_d')u=.3*Math.min(1,k/.4);   // 溜め薙ぎ：振りかぶった形で止まり、待つif(stage===3&&e.nextA)u=.45+.1*k;   // 続けて出る技は、振り切りの形に留めて次へつなぐ
+ else if(stage){let u=stage===1?.3*k:stage===2?.3+.15*k:.45+.55*k;if(stage===1&&e.a==='p_sweep_d')u=.3*Math.min(1,k/.4);   // 溜め薙ぎ：振りかぶった形で止まり、待つ
+  if(stage===3&&e.nextA)u=.45+.1*k;   // 続けて出る技は、振り切りの形に留めて次へつなぐ
   L=[[PCLIP[e.a]||'sweep',u,1]];key='a'+e.a+(e.chainN||0)}
  else if(st==='stag')L=[['stag',clamp(e.t/.9,0,1),1]];
  else if(st==='stun'||st==='held')L=[['stun',clamp(e.t/(st==='held'?2:e.stunDur||2.6),0,1),1]];
@@ -1990,6 +2002,73 @@ function priestFx(e,h){const M=e.m,c=M.cm||new T.Vector3(e.x,1.5,e.z);
  else if(h==='leap'){burst(e.x,.3,e.z,0x9a948a,18,6,4,5);burst(e.x,.3,e.z,0xff8a3d,8,5,5)}}   // 跳ぶ：足もとの灰が舞う
 function swapPriest(){enemies.forEach(e=>{if(e.dead||!e.boss||e.m.rig||!isPriest(e.d))return;const o=e.m;entGroup.remove(o.g);o.mats.forEach(m=>m.dispose());o.em.dispose();
  e.m=mkPriestRig(e.d);e.m.g.position.copy(o.g.position);e.m.g.rotation.y=e.face;entGroup.add(e.m.g)})}
+
+/* ---- 宿敵「溺れた聖騎士」（骨入り）：models/paladin.glb。読めなければ手続きの形のまま ----
+   鎧・肉・布・長柄が一つの形に入っている。光る物（面頬の奥の灯・肉に灯る発光の粒）は素材「glow」で、技の溜めに合わせて強まる。
+   後半：咆哮の爆ぜる瞬間に兜の左半分が割れ落ち（骨「helm_break」を縮めて消し、破片を飛ばす）、
+   絵の ORM の R（肉の網目の筋・紋章）が深海の光の色に灯る。体からは絶えず海水が滴る。倒れると、膝をついたまま水になって崩れる */
+const PAL={tpl:null},PAL_H=4.05;   // ゲームでの背丈（主人公の約 2.3 倍）。形の背丈は 2.17（兜の飾りを除く）
+const isPaladin=d=>d&&d.name==='溺れた聖騎士';
+function loadPaladin(){if(location.protocol==='file:')return;getBin('models/paladin.glb').catch(()=>getBin('models/paladin.glb.json'))
+ .then(buf=>rigTextures(rigTemplate(parseGLB(buf)))).then(tpl=>{PAL.tpl=tpl;tpl.hb=tpl.bones.findIndex(b=>b.name==='helm_break');tpl.hr=tpl.bones.findIndex(b=>b.name==='hand_R'||b.name==='handR');swapPaladin()})
+ .catch(e=>console.warn('models/paladin.glb を読めないため、手続きで作った聖騎士で戦う：',e.message))}
+// 深海の光：ORM の R（後半に光る所の目印）を、ゆっくり脈打つ青緑で灯す（uTide 0〜1）
+function tideMat(m,U){m.onBeforeCompile=s=>{s.uniforms.uTide=U.tide;s.uniforms.uTime=U.time;
+ s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uTide;uniform float uTime;')
+  .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+#ifdef USE_ROUGHNESSMAP
+ {float bm=texture2D(roughnessMap,vRoughnessMapUv).r;vec2 w=vRoughnessMapUv*vec2(17.,43.);
+  float pl=.6+.4*sin(uTime*1.7-w.y*.35+sin(w.x+uTime*.6)*1.5);
+  totalEmissiveRadiance+=vec3(.25,.85,1.)*smoothstep(.12,.6,bm)*uTide*pl*2.2;}
+#endif`)};m.customProgramCacheKey=()=>'paladinTide';return m}
+function mkPaladinRig(d){const t=PAL.tpl,g=new T.Group(),b=new T.Group();g.add(b);const em=hdr(d.eye,3.2),glowM=hdr(d.eye,3.2),mats=[],U={tide:{value:0},time:{value:0}};
+ const matFor=n=>{if(n==='glow')return glowM;const X=n===t.m0?t.tex:t.mtex[n];
+  const m=new T.MeshStandardMaterial({map:X&&X.map||null,normalMap:X&&X.normalMap||null,normalScale:new T.Vector2(1,-1),roughnessMap:X&&X.orm||null,metalnessMap:X&&X.orm||null,
+   roughness:1,metalness:1,side:T.DoubleSide,envMapIntensity:.55});tideMat(m,U);mats.push(m);return m};
+ const R=mkRig(t,matFor),ws=PAL_H/2.17,sz=new T.Group();sz.scale.setScalar(ws/(d.s||1));sz.add(R.root);g.add(sz);R.ph=0;R.it=0;
+ const sh=blob(g,.65);g.scale.setScalar(d.s||1);const lc=t.loco||{};
+ return{g,b,arm:new T.Group(),mats,em,glowM,style:'h',blob:sh,rig:R,ws,U,faceP:true,drip:0,broke:false,deathLen:(lc.death||3.5)+.6,anim:animPaladinRig,fx:paladinFx}}
+const DCLIP={d_combo:'combo1',d_combo2:'combo2',d_combo3:'combo3',d_combo3d:'combo3d',d_thrust:'thrust',d_spin:'spin',d_charge:'charge',d_leap:'leap',d_grab:'grab'};
+const _hv=new T.Vector3();
+function animPaladinRig(M,e,dt,vx,vz,mv,stage,k){if(!M.g.visible)return;const R=M.rig,t=R.tpl,lc=t.loco||{},st=e.st,D=e.d;let L,key=st;
+ M.U.time.value+=dt;
+ if(e.dead){L=[['death',clamp(e.deadT/(lc.death||3.5),0,1),1]];key='dead'}
+ else if(st==='roar')L=[['roar',clamp(e.t/(lc.roar||1.9),0,1),1]];
+ else if(stage===3&&e.bonk){L=[['stag',clamp(e.t/.9,0,1),1]];key='bonk'}   // 突進が壁に当たった：仰け反る
+ else if(stage){let u=stage===1?.3*k:stage===2?.3+.15*k:.45+.55*k;if(stage===3&&e.nextA)u=.45+.1*k;   // 続けて出る技は、振り切りの形に留めて次へつなぐ
+  L=[[DCLIP[e.a]||'combo1',u,1]];key='a'+e.a+(e.chainN||0)}
+ else if(st==='stag')L=[['stag',clamp(e.t/.9,0,1),1]];
+ else if(st==='stun'||st==='held')L=[['stun',clamp(e.t/(st==='held'?2:e.stunDur||2.6),0,1),1]];
+ else{const f=e.face,fw=vx*Math.sin(f)+vz*Math.cos(f),sd=vx*Math.cos(f)-vz*Math.sin(f),sp=Math.hypot(fw,sd)||1;
+  const wf=Math.max(0,fw)/sp,wb=Math.max(0,-fw)/sp,wl=Math.max(0,sd)/sp,wr=Math.max(0,-sd)/sp,n=wf+wb+wl+wr||1,w=clamp(mv/.8,0,1);
+  const dist=((wf*(lc.walk||1.6)+wb*(lc.back||.9)+(wl+wr)*(lc.strafe||.5))/n)*M.ws;R.it+=dt;if(dist>1e-3)R.ph=(R.ph+dt*mv/dist)%1;
+  L=[['idle',(R.it/(lc.idle||2.5))%1,1-w],['walk',R.ph,w*wf/n],['back',R.ph,w*wb/n],['strafeL',R.ph,w*wl/n],['strafeR',R.ph,w*wr/n]];key='loco'}
+ const ch=key!==R.key;rigPose(R,L,null,key,dt);if(ch&&R.fadeT<.2)R.fade=R.fadeT=.2;
+ // 後半：兜の左半分が割れ落ちる（咆哮の爆ぜる瞬間に）
+ const broke=e.phase>1&&!(st==='roar'&&e.t<.55);if(t.hb>=0)R.bones[t.hb].scale.setScalar(broke?1e-3:1);
+ if(broke&&!M.broke&&!e.dead){M.broke=true;R.bones[t.hb].getWorldPosition(_hv);burstA(_hv.x,_hv.y,_hv.z,0x8a9096,14,5,4);burstA(_hv.x,_hv.y,_hv.z,0x9fd8ff,10,4,5);
+  for(let i=0;i<5;i++){const a=e.face+(Math.random()-.5)*2;spark(_hv.x,_hv.y,_hv.z,0x5a6066,Math.sin(a)*2.5,2+Math.random()*2,Math.cos(a)*2.5,1.2,9)}}   // 兜のかけらが落ちる
+ // 光：面頬の奥と発光の粒。溜めで強まり、後半は兜が割れて強く。倒れると消えていく
+ const A=ATK[e.a];let gl=e.phase>1?1.7:1;if(stage===1)gl*=1+(A&&A.delay?1.5*k*k:.7*k);if(st==='roar')gl*=1+Math.min(1,e.t*2);
+ if(e.dead)gl*=Math.max(0,1-e.deadT/(lc.death||3.5));M.glowM.color.set(D.eye).multiplyScalar(3.2*gl);
+ const tt=e.dead?Math.max(0,.6-e.deadT/3):e.phase>1?(st==='roar'?clamp((e.t-.5)/.5,0,1):1):0;M.U.tide.value+=(tt-M.U.tide.value)*Math.min(1,dt*5);
+ // 海水が滴る（後半は多く）。倒れると、水になって流れ出す
+ const S=M.ws,x=e.x,z=e.z;M.drip+=dt*(e.dead?40*clamp(1-e.deadT/4,0,1):e.phase>1?12:4);
+ while(M.drip>1){M.drip--;const a=Math.random()*6.28,r=(.2+Math.random()*.3)*S*.5,h=(e.dead?.1+Math.random()*.5:.5+Math.random()*1.2)*S*.5;
+  spark(x+Math.cos(a)*r,h,z+Math.sin(a)*r,Math.random()<.75?0x6f8f99:0x9fd8ff,(Math.random()-.5)*.3,-.3-Math.random()*.6,(Math.random()-.5)*.3,.5+Math.random()*.5,7)}
+ if(e.dead){const u=e.deadT/(lc.death||3.5),ak=clamp((u-.5)/.5,0,1);M.mats.forEach(m=>m.emissive.setRGB(.02*ak,.06*ak,.08*ak))}}
+// 長柄の刃先のあたり（右手から、向いている方へ）
+function glaiveTip(e,f){const M=e.m,R=M.rig,t=R.tpl;if(t.hr>=0)R.bones[t.hr].getWorldPosition(_hv);else _hv.set(e.x,1.5,e.z);
+ _hv.x+=Math.sin(e.face)*f;_hv.z+=Math.cos(e.face)*f;return _hv}
+// 技の始まり（振りの瞬間）の、聖騎士ならではの効果：刃が海水を切り、打てば床に水が爆ぜる
+function paladinFx(e,h){const M=e.m;
+ if(h==='aoe'){burst(e.sx,.4,e.sz,0x6f8f99,24,7,5,6);burstA(e.sx,.3,e.sz,0x9fd8ff,16,6,6)}   // 叩きつけ・回転斬り：水と瓦礫が爆ぜる
+ else if(h==='arc'){const p=glaiveTip(e,1.6);burstA(p.x,p.y,p.z,0x9fd8ff,8,5,2)}
+ else if(h==='lunge'){const p=glaiveTip(e,2.4);burstA(p.x,p.y,p.z,0x9fd8ff,7,6,2)}
+ else if(h==='charge'){burst(e.x,.3,e.z,0x6f8f99,16,6,3,4)}
+ else if(h==='leap'){burst(e.x,.3,e.z,0x6f8f99,18,6,4,5);burstA(e.x,.3,e.z,0x9fd8ff,10,5,5)}}
+function swapPaladin(){enemies.forEach(e=>{if(e.dead||!e.boss||e.m.rig||!isPaladin(e.d))return;const o=e.m;entGroup.remove(o.g);o.mats.forEach(m=>m.dispose());o.em.dispose();
+ e.m=mkPaladinRig(e.d);e.m.g.position.copy(o.g.position);e.m.g.rotation.y=e.face;entGroup.add(e.m.g)})}
 
 /* ---- 敵の形：種類ごとに一度だけ組み立て、使い回す ---- */
 const TPL={};
@@ -2102,7 +2181,7 @@ let enemies=[];
 function clearEnemies(){enemies.forEach(e=>{entGroup.remove(e.m.g);e.m.mats.forEach(m=>m.dispose());e.m.em.dispose();if(e.m.glowM)e.m.glowM.dispose()});enemies=[]}
 function addEnemy(type,x,z,boss,summoned){
  const d=boss?Object.assign({kind:'hum',s:2.1,bulk:1.3,r:.6,poise:140,sight:40},BOSSES[L.f>>1]):ED[type];
- const m=boss?1:1+.18*L.f,model=d.kind==='hound'?mkHound(d):d.kind==='wraith'?mkWraith(d):!boss&&HOL.tpl&&isHollow(d)?mkHollowRig(d):boss&&PRI.tpl&&isPriest(d)?mkPriestRig(d):mkHum(d);entGroup.add(model.g);
+ const m=boss?1:1+.18*L.f,model=d.kind==='hound'?mkHound(d):d.kind==='wraith'?mkWraith(d):!boss&&HOL.tpl&&isHollow(d)?mkHollowRig(d):boss&&PRI.tpl&&isPriest(d)?mkPriestRig(d):boss&&PAL.tpl&&isPaladin(d)?mkPaladinRig(d):mkHum(d);entGroup.add(model.g);
  const e={d,type,boss,summoned,x,z,hx:x,hz:z,face:Math.random()*6.28,hp:d.hp*m,max:d.hp*m,dmg:d.dmg*(boss?1:m),echo:Math.round(d.echo*(boss?1:1+.3*L.f)),
   y:gh(x,z),st:'idle',t:0,cd:1,alert:false,m:model,poiseD:0,poiseT:0,hitId:-1,flash:0,dead:false,deadT:0,phase:1,a:null,done:false,wx:x,wz:z,wt:0,r:d.r*(d.s||1),sc:d.s||1,walk:0,vx:0,vz:0,kx:0,kz:0,lastX:x,lastZ:z,hover:Math.random()*6,showT:0,dmgAcc:0,dmgT:0,stunDur:2};
  enemies.push(e);return e}
@@ -2548,7 +2627,7 @@ function bloodInit(){if(BLD)return BLD;BLD={spr:[],dv:[],dec:[],k:0,kd:0,kc:0};
  for(let i=0;i<28;i++){const m=new T.Mesh(pg,new T.MeshStandardMaterial({color:0x3a0505,roughness:.3,metalness:0,alphaMap:fxCell(5+i%3),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));m.visible=false;m.renderOrder=1;scene.add(m);BLD.dec.push({m,life:0,s:1,grow:1})}
  return BLD}
 // 血の色：亡者は古く黒ずんだ血、霊は灰、獣は濃い赤
-function bloodCol(e){if(!e)return 0x9a1010;if(e.beast)return 0x8a1008;const d=e.d;if(d.kind==='wraith')return 0x5a6270;if(isPriest(d))return 0x5a1a10;if(isHollow(d))return 0x5e140c;return 0x9a1010}
+function bloodCol(e){if(!e)return 0x9a1010;if(e.beast)return 0x8a1008;const d=e.d;if(d.kind==='wraith')return 0x5a6270;if(isPriest(d))return 0x5a1a10;if(isPaladin(d))return 0x4a1612;if(isHollow(d))return 0x5e140c;return 0x9a1010}
 // x,y,z：血の出る所／dx,dy,dz：飛ぶ向き（長さ 1）／amt：量（1 が並の一撃）
 function bleed(x,y,z,dx,dy,dz,amt,col){const B=bloodInit(),c=new T.Color(col);
  const ns=amt>1.4?4:3;for(let i=0;i<ns;i++){const p=B.spr[B.k++%B.spr.length],s=(.8+.5*Math.random())*Math.min(amt,2.2);
@@ -4092,10 +4171,10 @@ function loop(now){requestAnimationFrame(loop);const raw=(now-last)/1000,dt=Math
  if(GQ[gq].post&&raw<.5){perf.a+=raw;perf.n++;if(perf.n>=90){const av=perf.a/perf.n;perf.a=perf.n=0;if(av>1/40&&rScale>.6){rScale=Math.max(.6,rScale-.1);sizePost()}else if(av<1/56&&rScale<1){rScale=Math.min(1,rScale+.1);sizePost()}}}}
 addEventListener('resize',resize);applyGfx();
 {const s=loadSave();if(s)SV=s;buildLevel(SV.f);placeAtBonfire(SV.cp);SV=s||newSave();equip(SV.weapon);$('#contBtn').disabled=!s}
-loadRig();loadGear();loadHollow();loadPriest();loadWorld();
+loadRig();loadGear();loadHollow();loadPriest();loadPaladin();loadWorld();
 state='title';$('#load').remove();requestAnimationFrame(loop);
 window.__ri=()=>{renderer.info.autoReset=false;renderer.info.reset();renderer.render(scene,camera);const i=renderer.info.render;const o={calls:i.calls,tris:i.triangles,progs:renderer.info.programs.length,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures};renderer.info.autoReset=true;return o};
-window.__dbg={P,addEnemy,get WORLD(){return WORLD},get scene(){return scene},camera,T,get ren(){return renderer},gh,ghN,cellH,walkLine,bfsW,tp:(x,z)=>{P.x=x;P.z=z;P.y=gh(x,z);cam.tx=x;cam.tz=z;cam.ty=P.y+1.5},get DST(){return DST},dustPuff:(...a)=>dustPuff(...a),RIG,GEAR,HOL,PRI,stick,WEAPONS,WSRC,bossDown,beastDown,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame(),useItem,killEnemy,tryBreak,giveItem,eliteDown,get BUF(){return BUF}};
+window.__dbg={P,addEnemy,get WORLD(){return WORLD},get scene(){return scene},camera,T,get ren(){return renderer},gh,ghN,cellH,walkLine,bfsW,tp:(x,z)=>{P.x=x;P.z=z;P.y=gh(x,z);cam.tx=x;cam.tz=z;cam.ty=P.y+1.5},get DST(){return DST},dustPuff:(...a)=>dustPuff(...a),RIG,GEAR,HOL,PRI,PAL,stick,WEAPONS,WSRC,bossDown,beastDown,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame(),useItem,killEnemy,tryBreak,giveItem,eliteDown,get BUF(){return BUF}};
 })();
 </script>
 </body>
