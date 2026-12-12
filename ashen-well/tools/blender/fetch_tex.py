@@ -26,6 +26,8 @@ SETS = {
     'linen': ('rough_linen', ('Diffuse', 'Displacement')),                   # 聖騎士の陣羽織：目の粗い麻
     'jacq': ('quatrefoil_jacquard_fabric', ('Diffuse', 'Displacement')),     # 陣羽織の縁の織り模様
     'caban': ('caban', ('Diffuse', 'Displacement')),                         # 聖騎士の外套：厚い毛織
+    'wallp': ('decrepit_wallpaper', ('Diffuse', 'Displacement')),          # 書庫番の紙の長衣・頁：黄ばみ・しみ・めくれ
+    'plaster': ('clay_plaster', ('Diffuse', 'Displacement')),               # 書庫番の骨の角：細かなひびと粒
 }
 API = 'https://api.polyhaven.com/files/'
 UA = {'User-Agent': 'ashen-well-texture-fetch'}
