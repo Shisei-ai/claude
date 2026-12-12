@@ -28,6 +28,8 @@ SETS = {
     'caban': ('caban', ('Diffuse', 'Displacement')),                         # 聖騎士の外套：厚い毛織
     'wallp': ('decrepit_wallpaper', ('Diffuse', 'Displacement')),          # 書庫番の紙の長衣・頁：黄ばみ・しみ・めくれ
     'plaster': ('clay_plaster', ('Diffuse', 'Displacement')),               # 書庫番の骨の角：細かなひびと粒
+    'bark': ('pine_bark', ('Diffuse', 'Displacement')),                     # 最初の灯持ちの炭の腕：亀甲に割れた炭
+    'mudcrack': ('mud_cracked_dry_03', ('Diffuse', 'Displacement')),        # 焼けて縮み、ひび割れた革
 }
 API = 'https://api.polyhaven.com/files/'
 UA = {'User-Agent': 'ashen-well-texture-fetch'}
