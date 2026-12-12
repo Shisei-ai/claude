@@ -51,7 +51,7 @@
 | 灰被りの司祭 | なぎ払い（返し・叩きつけ・突きへと最大4手続く）・予兆の少ない速い杖突き・叩きつけ・溜める叩きつけ／溜める薙ぎ（溜めの長さが毎回違う）・魂弾の扇・跳び叩き（宙で狙いを追う） ／ 後半：全方位の魂弾・衝撃波、連なりが増える |
 | 溺れた聖騎士 | 3連撃（三撃目は叩きつけか、溜めてからの突き）・踏み込み突き・突進・跳びかかり ／ 後半：つかみ・回転斬り・突進の二度目 |
 | 骨の書庫番 | 離れたがる。近づくと消えて遠くに現れる。魂弾の扇・衝撃波・追ってくる大きな魂弾・亡者の呼び出し・なぎ払い・溜める叩きつけ ／ 後半：全方位の魂弾 |
-| 最初の灯持ち | 上のほとんどすべて。間が短い ／ 後半：全方位の魂弾・溜める叩きつけが増える |
+| 最初の灯持ち | 主人公と同じ流派の十連撃（四手目・八手目に息継ぎ、二度当てたら止まる）・三度続けて斬ると焔払い・回復や空振りを咎める急襲（灯渡り）・広がる蒼い焔の環・跳び斬り・貫き（掴み）・溜め叩き ／ 後半：右腕の焔が吹き上がり、足もとに焔の柱、十連撃が続きやすく、叩きつけから焔の環 |
 
 - 攻撃を防ぐ手段は回避だけ。赤く光る構えの攻撃（つかみ）は、捕まると長く動けない。
 - 宿敵は体力が半分ほどになると吠え、まわりを押し返してから後半に移る（吠えているあいだは傷が通らない）。
@@ -277,7 +277,14 @@
   - **後半**：書物を胸に抱いて身を縮め、爆ぜる瞬間に頭上へ開いて天を仰ぐ。角に火がつき、角と背の書物の頁が燃え続ける。頁を捲る間が短くなり、捲ってすぐ新しい型の技へつなぐ（二つの型を繋いだ連なり）。
   - **倒れ方**：片膝をつき、書物を胸に抱いてうなだれ、前へ崩れ伏して書物が床に開く。得物は墨に還り、体は白く褪せて紙の灰になって舞う。
   - 作り方：`python tools/blender/librarian.py models/librarian.glb [確かめ用の絵の出力先]`（約11分。`librarian_paint.py` が質感、`librarian_anim.py` が動き）。
-- `.glb` を置けない公開先では、同じ中身を base64 で包んだ `models/hero.glb.json`・`models/gear.glb.json`・`models/hollow.glb.json`・`models/priest.glb.json`・`models/paladin.glb.json`・`models/librarian.glb.json` を読む。
+- 最後の宿敵「最初の灯持ち」は骨入りの形（`models/firstlamp.glb`）。主人公の装いを下地にした原初の灯持ちで、ゲームでは背丈 3.0（主人公の約 1.7 倍）。
+  - 主人公と同じ流派の剣：動きは主人公と同じ素材（Quaternius「Universal Animation Library」2 の剣の連撃・重い連撃・駆け込み突き）から作り、より重く鋭く。剣はいつも右手、左腕は外套の下に垂らしたまま。
+  - **十連撃**：素材「剣の連撃」の四振り → 体ごと回る薙ぎ → 「剣の重い連撃」の三振り → 沈んで溜める踏み込み突き → 頭上からの叩きつけ。一振りずつ、前の振りの振り切った姿から始まるので、どこで途切れても、どこからつながっても形が崩れない。
+  - **蒼い焔の技**：焔の腕で周りを払う「焔払い」（こちらが三度続けて斬ると出す）、低く沈んで床を滑るように詰める「灯渡り」（回復・空振り・息切れを咎める。足もとに焔の尾）、剣を床へ突き立てて広がる焔の壁「灯の環」、天へ掲げた剣で足もとに噴かせる「焔の柱」。焔の環と柱は、床に印が出てから当たる。
+  - 焔は素材「flame」：UV の u に熱さ（根元 1 → 先 0）を入れてあり、ゲームのシェーダーが色・透け・揺らぎを決める。後半は焔の先を高く伸ばし、ORM の R（炎の脈）を薄い所まで灯す。外套の裾と肩掛けは主人公と同じばねで揺れ、腰の灯は振り子のように揺れる。
+  - **倒れ方**：膝をつき、剣を床に残し（骨 blade を床に固定）、腰の灯を両手で差し出す（骨 lamp を右手へ移す）。腕の焔は消え、灯の火（骨 lamp に付いた焔の頂点）だけが残って、主人公の灯と同じ暖かい色に変わる。沈まずにそのまま結末へ。
+  - 作り方：`STAGE=all python tools/blender/firstlamp.py models/firstlamp.glb [確かめ用の絵の出力先]`（約20分。`firstlamp_paint.py` が質感、`firstlamp_anim.py` が動き。`REUSE=1 TEXDIR=…` で前に描いた絵を使い回せる）。
+- `.glb` を置けない公開先では、同じ中身を base64 で包んだ `models/hero.glb.json`・`models/gear.glb.json`・`models/hollow.glb.json`・`models/priest.glb.json`・`models/paladin.glb.json`・`models/librarian.glb.json`・`models/firstlamp.glb.json` を読む。
 - `models/hero.glb` が読めないとき（ファイルを直接開いたときなど）は、以前の手続きで作った形で遊べる。
 
 作り方：`tools/blender/` に、Blender 5 の bpy（Python）で、形・服・骨・重み・質感・動きを組み立てて書き出す仕組みがある（約4分）。
@@ -291,6 +298,9 @@ python tools/blender/fetch_tex.py     # Poly Haven の布・革・錆・汚れ�
 #     素材 1：Walk_Formal_Loop・Idle_Loop・Jump_Start・Death01
 #     素材 2：Shield_Dash・NinjaJump_Start・NinjaJump_Land・Idle_Shield_Break・Zombie_Scratch・Zombie_Idle_Loop・Zombie_Walk_Fwd_Loop・Sword_Block・
 #             Hit_Knockback・Sword_Heavy_Combo・Sword_Regular_A・Sword_Regular_B・Sword_Regular_B_Rec・Sword_Regular_C・Sword_Dash・Idle_Shield_Loop・Melee_Hook
+#   最初の灯持ちの動き（data/ual4.npz）も同じ作り方：素材 2 の Sword_Regular_Combo・Sword_Heavy_Combo・Sword_Regular_A〜C・Sword_Dash・Slide_*・NinjaJump_*・
+#     OverhandThrow・Melee_Hook・Shield_OneShot・Idle_Lantern_Loop・Idle_Shield_Break・Hit_Knockback ほか、素材 1 の Fixing_Kneeling・Idle_Torch_Loop・Spell_Simple_*・
+#     Sword_Idle・Walk_Formal_Loop・Idle_Loop・Roll・Death01・Punch_*・Sprint_Loop・Jump_*
 python tools/blender/gear.py models/gear.glb   # 武器と灯（Poly Haven のモデルを gear_cache/ へ取って、軽くする）
 # bpy のほかに numpy・Pillow・scipy が要る
 python tools/blender/hero.py models/hero.glb [確かめ用の絵の出力先]
@@ -312,7 +322,8 @@ python tools/blender/hero.py models/hero.glb [確かめ用の絵の出力先]
 | `priest.py`, `priest_paint.py`, `priest_anim.py` | 宿敵「灰被りの司祭」の形・質感・動き |
 | `paladin.py`, `paladin_paint.py`, `paladin_anim.py` | 宿敵「溺れた聖騎士」の形・質感・動き |
 | `librarian.py`, `librarian_paint.py`, `librarian_anim.py` | 宿敵「骨の書庫番」の形・質感・動き（頁を捲って型を変える） |
-| `firstlamp.py`, `firstlamp_paint.py` | 宿敵「最初の灯持ち」の形と質感（試作。長い頭巾と燃える瞳・左に長く垂れる外套（布の物理）・右腕に吹き上がる蒼い焔の鎧・草摺と蒼い火の灯・帯を何本も締めた長靴・黒い長剣） |
+| `firstlamp.py`, `firstlamp_paint.py`, `firstlamp_anim.py` | 宿敵「最初の灯持ち」の形・質感・動き（長い頭巾と燃える瞳・左に長く垂れる外套（布の物理）・右腕に吹き上がる蒼い焔の鎧・草摺と蒼い火の灯・黒い長剣。十連撃・焔払い・灯渡り・灯の環・焔の柱・跳び斬り・貫き、灯を差し出す倒れ方） |
+| `ual2_extract.py` | 二つ目の動きの素材（Universal Animation Library 1・2 の Standard）から、剣の連撃・重い連撃・駆け込み突き・忍びの跳躍などを書き出す（`data/ual4.npz`） |
 | `armor.py` | 板金鎧を体に沿わせて打ち出す（外から光を当てて測り、へこみを埋めた一枚板に縁を巻く）。富士壺・海藻 |
 | `cloth.py` | 布の物理で陣羽織・外套を垂らす（上を寄せて留め、重さで落とすと襞になる。鎧の隙間に潜らないよう、外側を包む見えない面に当てる） |
 | `studio.py` | 確かめ用の撮影台 |

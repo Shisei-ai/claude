@@ -828,6 +828,7 @@ for s_, sx in (('l', 1), ('r', -1)):
     for k, (dx, dy, dz, L, W) in enumerate(((1, .25, .55, .05, .01), (.6, .2, 1, .045, .009), (1, .3, .15, .04, .008))):
         o = flame(f'eyefl{s_}{k}', E_ + Vector((sx * .004, .003, .001)), Vector((sx * dx, dy, dz)), Vector((0, -1, 0)),
                   L, W, curl=-.25 + .15 * k, seed=k + (5 if sx > 0 else 9), K=8, sec=5, th=.45)
+        G.setmat(o, FLAME)
         eyefl.append(o)
 eyes = human.make(H, 'eyes', {'helper-l-eye', 'helper-r-eye'})
 G.setmat(eyes, M['skin'])
@@ -1084,7 +1085,14 @@ for b, o in FLAMES.items():
 skin.copy(wsrc, mk, allow={'head', 'neck'}, smooth=1)
 skin.copy(wsrc, sc, allow={'neck', 'chest', 'head', 'shoulder.L', 'shoulder.R'}, smooth=2, scale=lambda co, ws: {b: w * (.3 if b == 'head' else 1) for b, w in ws.items()})
 skin.copy(wsrc, cloak, allow={'chest', 'shoulder.L', 'upper_arm.L', 'forearm.L', 'hand.L', 'hips', 'thigh.L'}, smooth=6,
-          scale=lambda co, ws: {b: w * {'chest': 1.0, 'shoulder.L': 1.0, 'upper_arm.L': .35, 'hips': .8, 'thigh.L': .5}.get(b, .2) for b, w in ws.items()})
+          scale=lambda co, ws: {b: w * {'chest': 1.0, 'shoulder.L': 1.0, 'upper_arm.L': .35, 'hips': 1.0, 'thigh.L': .22}.get(b, .2) for b, w in ws.items()})   # 腿は 2 割強だけ：踏み込みで脚を後ろへ引くと、裾が板のように跳ね上がる
+
+# 片掛けの外套の揺れ：肩から裾まで、左の半身をぐるりと 7 本の鎖の骨（ゲームの中で遅れて揺れ、重さで垂れる）。
+# 外套の裾は腰にはつけない：腰を前へ傾けたりひねったりすると、長い裾が板のように跳ね上がる。肩から吊って、重さで垂らす
+MANTLE = skin.mantle_chains(arm, cloak, J['spine-1'].y + .02,
+                            [(12, 'chest'), (40, 'chest'), (70, 'shoulder.L'), (100, 'shoulder.L'), (130, 'chest'), (162, 'chest'), (194, 'chest')],
+                            J['l-shoulder'].z - .14, .3)
+log('外套の鎖', len(MANTLE))
 
 
 def hood_w(co, ws):
@@ -1210,16 +1218,20 @@ JJ = {k: list(v) for k, v in J.items()}
 if os.environ.get('DUMP'):
     np.savez_compressed(os.environ['DUMP'], names=np.array(names), J=json.dumps(JJ),
                         edges=json.dumps(EDGES), **{k: v for k, v in R.items() if isinstance(v, np.ndarray)})
-col_c, hgt, rough, metal, burn = firstlamp_paint.paint(R, names, JJ, tex=fetch_tex.fetch(), edges=EDGES)
-log('描く')
 import tempfile
 TD = os.environ.get('TEXDIR') or tempfile.mkdtemp(prefix='firstlamp_tex_')
 os.makedirs(TD, exist_ok=True)
-texel = 1.7e-3 * 2048 / TEX
-f_alb = X.save(col_c, os.path.join(TD, 'albedo.png'))
-f_nrm = X.save(X.height_to_normal(hgt, texel), os.path.join(TD, 'normal.png'), srgb_=False)
-# ORM の R（陰の欄）は使わない：蒼い炎の脈の目印を入れる（ゲームが脈打たせて光らせる）
-f_orm = X.save(np.stack([burn, rough, metal], -1), os.path.join(TD, 'orm.png'), srgb_=False)
+f_alb, f_nrm, f_orm = (os.path.join(TD, n_) for n_ in ('albedo.png', 'normal.png', 'orm.png'))
+if os.environ.get('REUSE') and all(os.path.exists(f_) for f_ in (f_alb, f_nrm, f_orm)):
+    log('描いた絵を使い回す', TD)      # 試し用：形と UV が同じなら、前に描いた絵をそのまま使う（描くのに 10 分かかるため）
+else:
+    col_c, hgt, rough, metal, burn = firstlamp_paint.paint(R, names, JJ, tex=fetch_tex.fetch(), edges=EDGES)
+    log('描く')
+    texel = 1.7e-3 * 2048 / TEX
+    f_alb = X.save(col_c, f_alb)
+    f_nrm = X.save(X.height_to_normal(hgt, texel), f_nrm, srgb_=False)
+    # ORM の R（陰の欄）は使わない：蒼い炎の脈の目印を入れる（ゲームが脈打たせて光らせる）
+    f_orm = X.save(np.stack([burn, rough, metal], -1), f_orm, srgb_=False)
 for i in range(len(fl.material_slots) - 1, 0, -1):
     fl.active_material_index = i
     bpy.context.view_layer.objects.active = fl
@@ -1265,7 +1277,7 @@ fl.material_slots[0].material = m
 MESHES = [fl] + GLOW
 log('素材')
 
-if RENDER:
+if RENDER and (STAGE == 'tex' or os.environ.get('FINREN')):      # 全部を作るときは、質感の絵は撮らない（FINREN=1 で撮る）
     import studio
     os.makedirs(RENDER, exist_ok=True)
     stand()
@@ -1283,4 +1295,69 @@ if RENDER:
     log('絵')
 if STAGE == 'tex':
     sys.exit(0)
-raise SystemExit('動き（firstlamp_anim.py）はまだ：形と質感の確認のあと')
+
+# ================================================================ 骨に結び、動きを作る
+# ゲームは「骨入りの形」を一つだけ読むので、衣・革・金・剣・灯・焔・瞳を一つにまとめる（素材は firstlamp・glow・jewel・flame）。
+# 焔の熱さ（heatuv の u）は、焔の形の唯一の UV にしておく：ゲームは TEXCOORD_0 だけを読み、焔の素材は uv.x を熱さとして使う
+import pose as PZ, firstlamp_anim
+for o in GLOW:      # 素材の付いていない光る物は、焔（熱さの UV がある物）か瞳の芯の素材にする（一つにまとめたとき、空の素材が残らないように）
+    if not o.material_slots or any(ms.material is None for ms in o.material_slots):
+        log('素材のない光る物', o.name)
+        o.data.materials.clear()
+        o.data.materials.append(FLAME if 'heatuv' in o.data.uv_layers else EYE)
+    uvs = o.data.uv_layers
+    if 'heatuv' in uvs:
+        for l in [l for l in uvs if l.name != 'heatuv']:
+            uvs.remove(l)
+        uvs['heatuv'].name = fl.data.uv_layers[0].name
+for o in MESHES:
+    for md in [m_ for m_ in o.modifiers if m_.type == 'ARMATURE']:
+        o.modifiers.remove(md)
+    o.parent = None
+for pb in arm.pose.bones:
+    pb.rotation_quaternion = (1, 0, 0, 0)
+    pb.location = (0, 0, 0)
+    pb.scale = (1, 1, 1)
+bpy.ops.object.select_all(action='DESELECT')
+for o in MESHES:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = fl
+bpy.ops.object.join()
+fl = bpy.context.view_layer.objects.active
+fl.name = 'firstlamp'
+skin.finish(fl)
+skin.bind([fl], arm)
+log('まとめ', [s_.material.name for s_ in fl.material_slots], [l.name for l in fl.data.uv_layers], sum(len(p.vertices) - 2 for p in fl.data.polygons))
+scn = bpy.context.scene
+scn.render.fps = 30
+SOL = PZ.Solver(arm)
+acts = firstlamp_anim.build(arm, SOL)
+arm['loco'] = json.dumps({k: round(v, 3) for k, v in firstlamp_anim.LOCO.items()})
+arm.animation_data.action = acts['idle']
+log('動き', len(acts))
+
+bpy.ops.object.select_all(action='DESELECT')
+arm.select_set(True)
+fl.select_set(True)
+os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format='GLB', use_selection=True, export_animations=True,
+                          export_animation_mode='ACTIONS', export_force_sampling=True, export_frame_step=2,
+                          export_optimize_animation_size=True, export_skins=True, export_yup=True, export_apply=False,
+                          export_def_bones=False, export_texcoords=True, export_normals=True, export_vertex_color='NONE',
+                          export_reset_pose_bones=True, export_image_format='WEBP', export_image_quality=80, export_extras=True,
+                          export_tangents=False, export_materials='EXPORT')
+log('書き出し', OUT, os.path.getsize(OUT) // 1024, 'KB')
+
+if RENDER:
+    import studio
+    fs = []
+    for nm_, u, ang in firstlamp_anim.SHOTS:
+        a = acts[nm_]
+        arm.animation_data.action = a
+        scn.frame_set(int(round(u * a.frame_range[1])))
+        bpy.context.view_layer.update()
+        fs.append(studio.shoot(os.path.join(RENDER, f'anim_{nm_}_{int(u * 100)}.png'), ang, dist=7.0, h=1.7, tgt=1.25))
+    studio.sheet(fs, 6, os.path.join(RENDER, 'anim.png'))
+    arm.animation_data.action = acts['idle']
+    scn.frame_set(0)
+    log('絵（動き）')
