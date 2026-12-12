@@ -113,6 +113,26 @@ def set_density(ob, k=1.0):
     me.uv_layers[UV].data.foreach_set('uv', uv * s)
 
 
+def offset_uv(ob, du, dv=0.0):
+    me = ob.data
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers[UV].data.foreach_get('uv', uv)
+    uv = uv.reshape(-1, 2) + (du, dv)
+    me.uv_layers[UV].data.foreach_set('uv', uv.ravel())
+
+
+def chain_uv(ob, per=44, seg=4, su=.06, sv=.02):
+    """鎖の輪（G.tube で作った輪を並べたもの）に、どの輪も同じ UV を与える。pack(merge=True) で一つの島になる"""
+    me = ob.data
+    if UV not in me.uv_layers:
+        me.uv_layers.new(name=UV)
+    uv = np.empty((len(me.loops), 2), np.float32)
+    for lo in me.loops:
+        r = lo.vertex_index % per
+        uv[lo.index] = ((r // seg) / (per // seg - 1) * su, (r % seg) / seg * sv)
+    me.uv_layers[UV].data.foreach_set('uv', uv.ravel())
+
+
 def join(objs, name):
     """一つの物にまとめる（素材の枠は残る＝何の素材かを焼くのに使う）"""
     bpy.ops.object.select_all(action='DESELECT')
@@ -125,13 +145,14 @@ def join(objs, name):
     return ob
 
 
-def pack(ob, margin=.004):
+def pack(ob, margin=.004, merge=False):
+    """merge：重なった島を一つにまとめる（鎖の輪のように、同じ形の小さな物が千個あるとき、全部に同じ絵の場所を使わせる）"""
     _sel_only(ob)
     ts = bpy.context.scene.tool_settings
     ts.use_uv_select_sync = True
     bpy.ops.object.mode_set(mode='EDIT')
     bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=margin, merge_overlap=False,
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method='FRACTION', margin=margin, merge_overlap=merge,
                             shape_method='CONCAVE')
     bpy.ops.object.mode_set(mode='OBJECT')
 

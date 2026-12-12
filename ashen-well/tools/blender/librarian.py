@@ -783,6 +783,9 @@ for k in range(3):
 hang.append(gm(G.join(ink[:1], 'inkpot'), 'iron'))
 pens = gm(G.join(ink[1:], 'pens'), 'bone')
 hang.append(chain('inkch', [belt_at(rad(-60)), ip + Vector((0, 0, .06))], step=.022, hl=.013, w=.0075, r=.0026))
+hch_ = [o for o in hang if o.name.startswith(('hch', 'inkch'))]
+hang = [o for o in hang if o not in hch_]
+hchains = gm(G.join(hch_, 'hchains'), 'iron')
 # 鍵束：左の後ろ
 kp = belt_at(rad(150), -.02)
 keys = []
@@ -823,10 +826,8 @@ G.noise_push(tg, .004, 14, 21)
 EDGES['paper'] += edge_pts(tg)
 G.solidify(tg, .0016)
 gm(tg, 'paper')
-hng = gm(G.join([o for o in hang if o.data.materials[0] == M['iron']] if False else hang, 'hang'), 'iron')
-for o in small_books:
-    pass
-PARTS += [(bl_, 'belt'), (bkl, 'hips'), (hng, 'hips'), (pens, 'hips'), (tg, 'tags')] + [(o, 'hips') for o in small_books]
+hng = gm(G.join(hang, 'hang'), 'iron')
+PARTS += [(bl_, 'belt'), (bkl, 'hips'), (hng, 'hips'), (hchains, 'hips'), (pens, 'hips'), (tg, 'tags')] + [(o, 'hips') for o in small_books]
 log('腰')
 
 
@@ -943,7 +944,6 @@ hbook.data.transform(Mh)
 # 手首の枷と、本の背から垂れる鎖
 wr_ = J['l-hand'] * .8 + J['l-elbow'] * .2
 fa = (J['l-hand'] - J['l-elbow']).normalized()
-cuff = A.ring_band if False else None
 cuffo = G.ring_band('cuff', robe_u, wr_ - fa * .05, fa, .045, R=.1, lift=.006, n=24)
 G.solidify(cuffo, .006)
 gm(cuffo, 'iron')
@@ -1007,7 +1007,7 @@ pz = .05 - GL - .03
 sw.append(gm(G.tube('pommel', [Vector((0, math.cos(u) * .045, pz + math.sin(u) * .045)) for u in (j / 16 * math.tau for j in range(17))], .014, seg=6, cap=False), 'iron'))
 # 根もとに巻いた鎖と、釘で打ちつけた頁（書庫番の所蔵印）
 wrap = [Vector((math.cos(u) * .125, math.sin(u) * .035, .33 + .05 * u / math.tau)) for u in (j / 40 * math.tau * 2 for j in range(41))]
-sw.append(gm(chain('swch', wrap, step=.022, hl=.013, w=.0075, r=.0028), 'iron'))
+swchain = gm(chain('swchain', wrap, step=.022, hl=.013, w=.0075, r=.0028), 'iron')
 tagp = []
 for k, (zc, xc, tl) in enumerate(((.5, -.03, .2), (.62, .04, .16))):
     rows = [[Vector((xc + (j / 2 - .5) * .05 + .02 * i / 6, .03, zc - tl * i / 6)) for j in range(3)] for i in range(7)]
@@ -1021,7 +1021,8 @@ sword = G.join(sw, 'sword')
 # 握りの座標へ：物の x（刃の向き）→ gx、y（刃の厚み）→ -gu、z（刃の先）→ gf
 Mw = Matrix(((gx.x, -gu.x, gf.x, gh.x), (gx.y, -gu.y, gf.y, gh.y), (gx.z, -gu.z, gf.z, gh.z), (0, 0, 0, 1)))
 sword.data.transform(Mw)
-PARTS.append((sword, 'hand.R'))
+swchain.data.transform(Mw)
+PARTS += [(sword, 'hand.R'), (swchain, 'hand.R')]
 log('大剣')
 
 # ---------- 見えない体の面を消す ----------
@@ -1155,18 +1156,23 @@ TEX = int(os.environ.get('TEX', 2048))
 GLOW = embers
 CLOTH = [o for o in MESHES if o not in GLOW]
 DENS = {'body': 1.4, 'eyes': .8, 'horns': 1.2, 'strips': 1.3, 'bigbook': 1.1, 'handbook': 1.2, 'sword': 1.0, 'collar': 1.1}
-for o in CLOTH:
-    X.unwrap(o, 'smart')
-    if o.name not in ('eyes', 'body'):
-        X.absorb_slivers(o)
-    X.set_density(o, DENS.get(o.name, 1.0))
+CHAINS = ('bchains', 'hchains', 'hbchain', 'swchain')
+for i, o in enumerate(CLOTH):
+    if o.name in CHAINS:          # 鎖：どの輪も同じ小さな絵の場所（千を超える輪が、それぞれ絵の場所と余白を取らないように）
+        X.chain_uv(o)
+    else:
+        X.unwrap(o, 'smart')
+        if o.name not in ('eyes', 'body'):
+            X.absorb_slivers(o)
+        X.set_density(o, DENS.get(o.name, 1.0))
+    X.offset_uv(o, 50.0 * i)      # 物ごとに離して置き、重なりをまとめるのは同じ物の中だけにする
     for p in o.data.polygons:
         p.use_smooth = True
 for o in CLOTH:
     if not o.material_slots or any(ms.material is None for ms in o.material_slots):
         log('素材のない物', o.name)
 lb = X.join(CLOTH, 'librarian')
-X.pack(lb)
+X.pack(lb, merge=True)
 log('UV')
 R = X.bake_maps(lb, TEX, ao_size=TEX // 2)
 R['cov'] = R['M'] >= 0
