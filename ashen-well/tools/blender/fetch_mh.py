@@ -12,9 +12,10 @@ FILES = ['3dobjs/base.obj',
          'targets/macrodetails/caucasian-male-old.target', 'targets/macrodetails/universal-male-old-minmuscle-minweight.target',
          'targets/macrodetails/universal-male-young-minmuscle-minweight.target',
          'targets/macrodetails/height/male-old-minmuscle-minweight-minheight.target',
-         # 聖騎士：大柄で分厚い体
+         # 聖騎士：背が高く、肩が広く腰の締まった筋肉質の体（理想の頭身）
          'targets/macrodetails/universal-male-young-maxmuscle-maxweight.target',
-         'targets/macrodetails/height/male-young-maxmuscle-averageweight-maxheight.target']
+         'targets/macrodetails/height/male-young-maxmuscle-averageweight-maxheight.target',
+         'targets/macrodetails/proportions/male-young-maxmuscle-averageweight-idealproportions.target']
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'mh_cache')
 

@@ -38,10 +38,12 @@ up = lambda v: max(0.0, min(1.0, v))
 sstep = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(up((v - a) / (b - a)))
 rad = math.radians
 
-# 体つき：大柄で分厚い騎士（鎧の下は見えないが、鎧の大きさと腕・脚の太さを決める）
+# 体つき：背が高く、肩が広く腰の締まった、見栄えのよい筋肉質の男（鎧の大きさと腕・脚の太さを決める）。
+# 理想の頭身（idealproportions）を強めに混ぜて脚を長く、頭を小さく
 MIX = {'caucasian-male-young': .7, 'asian-male-young': .3,
-       'universal-male-young-maxmuscle-maxweight': .55, 'universal-male-young-maxmuscle-averageweight': .45,
-       'male-young-maxmuscle-averageweight-maxheight': .55}
+       'universal-male-young-maxmuscle-averageweight': 1.0,
+       'male-young-maxmuscle-averageweight-maxheight': .6,
+       'male-young-maxmuscle-averageweight-idealproportions': .9}
 reset()
 fetch_mh.fetch()
 H = human.load(fetch_mh.CACHE, MIX)
@@ -78,7 +80,36 @@ def swell_left_arm(K=1.32, FS=.3):
     H['J'] = {k: Vector(V[list(s)].mean(0)) for k, s in Jn.items()}
 
 
+def rejoint():
+    Jn = {}
+    for (vs, _), gg in zip(H['F'], H['G']):
+        if gg and gg.startswith('joint-'):
+            Jn.setdefault(gg[6:], set()).update(vs)
+    H['J'] = {k: Vector(H['V'][list(s)].mean(0)) for k, s in Jn.items()}
+
+
+def shrink_head(K=.88):
+    """頭を首の付け根（頭の骨の根元）を中心に K 倍へ。首の上半分はなめらかにつなぐ。
+    兜は頭に沿って作るので、頭が小さいほど兜も小さくなり、頭身が上がる"""
+    V = H['V']
+    piv = Vector(J['head'])
+    for i in range(len(V)):
+        p = Vector(V[i])
+        k, t = G.classify(S, p)
+        if k == 'head':
+            f = K
+        elif k == 'neck':
+            f = 1 + (K - 1) * sstep(.5, 1, t)
+        else:
+            continue
+        V[i] = tuple(piv + (p - piv) * f)
+    rejoint()
+
+
 swell_left_arm()
+J = H['J']
+S = G.skeleton(J)
+shrink_head()
 J = H['J']
 S = G.skeleton(J)
 log('素体', 'height', round(float(H['V'][:, 2].max()), 3))
@@ -165,8 +196,8 @@ def ray_torso(z, ang):
 
 def cuirass_extra(z, ang):
     fr = max(0, math.cos(ang))
-    # 鳩胸：胸の下あたりが一番前へ張り出す。真ん中に縦の稜線（鎬）
-    pe = .045 * fr ** 1.5 * math.exp(-((z - (chestz - .06)) / .16) ** 2)
+    # 胸の高い所がわずかに前へ張り出す（腰は締まって見えるように控えめ）。真ん中に縦の稜線（鎬）
+    pe = .026 * fr ** 1.5 * math.exp(-((z - (chestz - .02)) / .14) ** 2)
     keel = .024 * math.exp(-(math.sin(ang) / .12) ** 2) * fr * sstep(waist - .05, chestz, z)
     # 下腹から胸へ扇に開く溝（打ち出しの筋）：鋭い鎧の印象をつくる
     sa = math.sin(ang)
@@ -198,7 +229,48 @@ def cuir_keep(i, j):
     return True
 
 
-cuir, CP, CR = A.shell('cuirass', torso_t, ray_torso, Zc, AC, .03, wrap=True, extra=cuirass_extra, keep=cuir_keep)
+def hull_rows(R, U, V, rayf):
+    """胸当ては一枚の打ち出し板：輪切りの断面ごとに凸包（外側をゴムで包んだ形）を取り、胸筋の谷間や脇のくぼみを埋める"""
+    import numpy as np
+    R = R.copy()
+    for i, u in enumerate(U):
+        P2 = []
+        for j, v in enumerate(V):
+            c, d = rayf(u, v)
+            P2.append((d.x * R[i, j], d.y * R[i, j]))
+        P2 = np.array(P2)
+        # 凸包（Andrew の方法）
+        pts = sorted(map(tuple, P2))
+        cr = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+        lo, hi = [], []
+        for q in pts:
+            while len(lo) >= 2 and cr(lo[-2], lo[-1], q) <= 0:
+                lo.pop()
+            lo.append(q)
+        for q in reversed(pts):
+            while len(hi) >= 2 and cr(hi[-2], hi[-1], q) <= 0:
+                hi.pop()
+            hi.append(q)
+        hull = lo[:-1] + hi[:-1]
+        for j, v in enumerate(V):
+            c, d = rayf(u, v)
+            best = R[i, j]
+            for k in range(len(hull)):
+                a, b = np.array(hull[k]), np.array(hull[(k + 1) % len(hull)])
+                e = b - a
+                den = d.x * (-e[1]) - d.y * (-e[0])
+                if abs(den) < 1e-9:
+                    continue
+                t = (a[0] * (-e[1]) - a[1] * (-e[0])) / den
+                sp = (d.x * a[1] - d.y * a[0]) / den
+                if t > 0 and -1e-6 <= sp <= 1 + 1e-6:
+                    best = max(best, t)
+            R[i, j] = best
+    return R
+
+
+CR0 = A.radii(torso_t, ray_torso, Zc, AC, True, None, 6, 2, .9)
+cuir, CP, CR = A.shell('cuirass', torso_t, ray_torso, Zc, AC, .03, wrap=True, extra=cuirass_extra, keep=cuir_keep, R=hull_rows(CR0, Zc, AC, ray_torso))
 EDGES['cuirass'] = A.rims_of('cuir_rim', cuir, .008)
 A.thicken(cuir, .008)
 part(cuir, 'torso', 'steel')
@@ -245,8 +317,8 @@ for k in range(3):
     a_, b_ = J['neck'] + Vector((0, .01, -.05)), J['head'] + Vector((0, .0, -.02))
     rf, _, _ = lathe(a_, b_)
     t0 = -.25 + k * .32
-    o, _, _ = A.shell(f'gorget{k}', neck_t, rf, lin_(t0 + .38, t0, 6), CIRC(64), .035 + .012 * (2 - k), wrap=True,
-                      extra=lambda t, ang, t0=t0: .025 * (t0 + .38 - t) / .38)
+    o, _, _ = A.shell(f'gorget{k}', neck_t, rf, lin_(t0 + .38, t0, 6), CIRC(64), .02 + .008 * (2 - k), wrap=True,
+                      extra=lambda t, ang, t0=t0: .014 * (t0 + .38 - t) / .38)
     rm = A.rims_of(f'gor_rim{k}', o, .006)
     A.thicken(o, .006)
     gor += [o, rm]
@@ -300,8 +372,8 @@ for s, sg in (('l', 1), ('r', -1)):
             for j in range(16):
                 a = rad(-70 + 140 * j / 15)
                 d = Vector((-.35, -math.sin(a), 0)).normalized() * .0 + Vector((0, -math.sin(a), 0))
-                base = c + Vector((-.06 * sg, 0, .0)) + Vector((0, -math.sin(a) * .13, .11 + .03 * math.cos(a)))
-                row.append(base + Vector((.03 * r_ * sg, .02 * r_, .16 * r_ * (.5 + .5 * math.cos(a)))))
+                base = c + Vector((-.06 * sg, 0, .0)) + Vector((0, -math.sin(a) * .12, .08 + .025 * math.cos(a)))
+                row.append(base + Vector((.035 * r_ * sg, .02 * r_, .1 * r_ * (.5 + .5 * math.cos(a)))))
             P2.append(row)
         hp = A.grid_mesh('haute', P2)
         rm3 = A.rims_of('haute_rim', hp, .008)
@@ -403,7 +475,7 @@ hv = [Vector(H['V'][i]) for i in range(len(H['V']))]
 headv = [p for p in (Vector(v) for v in H['V']) if p.z > neckz + .05 and abs(p.x) < .14 and abs(p.y - J['head'].y) < .16]
 hz0, hz1 = min(p.z for p in headv), max(p.z for p in headv)
 hy0, hy1 = min(p.y for p in headv), max(p.y for p in headv)
-hc = Vector((0, (hy0 + hy1) / 2 + .005, hz1 - .11))
+hc = Vector((0, (hy0 + hy1) / 2 + .005, hz1 - .1))
 head_t = region_tree({'head': (0, 1), 'neck': (.3, 1)})
 rfh = sph(hc, Vector((0, 0, 1)), Vector((0, -1, 0)))
 d_eye = (eye - hc).normalized()
@@ -414,15 +486,15 @@ PHH = CIRC(96)
 
 def th_max(ph):
     f = max(0, math.cos(ph))
-    return rad(118 + 28 * f ** 1.5)
+    return rad(112 + 22 * f ** 1.5)
 
 
 def helm_extra(th, ph):
     fr = max(0, math.cos(ph))
-    snout = .065 * math.exp(-(math.sin(ph) / .42) ** 2) * fr * sstep(TH_E + rad(4), TH_E + rad(34), th)
-    brow = .016 * fr * math.exp(-((th - (TH_E - rad(6))) / rad(5)) ** 2)        # 覗き穴の上のひさし
-    comb = .022 * math.exp(-(math.sin(ph) / .1) ** 2) * sstep(rad(100), rad(20), th)  # 頭頂の鎬（前から後ろへ）
-    return snout + brow + comb + .01 * math.sin(th)
+    snout = .034 * math.exp(-(math.sin(ph) / .42) ** 2) * fr * sstep(TH_E + rad(4), TH_E + rad(34), th)
+    brow = .011 * fr * math.exp(-((th - (TH_E - rad(6))) / rad(5)) ** 2)        # 覗き穴の上のひさし
+    comb = .013 * math.exp(-(math.sin(ph) / .08) ** 2) * sstep(rad(100), rad(20), th)  # 頭頂の鎬（前から後ろへ）
+    return snout + brow + comb + .005 * math.sin(th)
 
 
 SLIT = rad(2.3)
@@ -445,22 +517,24 @@ def hk(i, j, want_shard):
 
 
 HR = A.radii(head_t, rfh, THH, PHH, wrap=True, convex=12, smooth=4)
-helm, HP, _ = A.shell('helm', head_t, rfh, THH, PHH, .042, wrap=True, extra=helm_extra, keep=lambda i, j: hk(i, j, False), R=HR)
-shard_o, _, _ = A.shell('helm_shard', head_t, rfh, THH, PHH, .042, wrap=True, extra=helm_extra, keep=lambda i, j: hk(i, j, True), R=HR)
+HOFF = .02       # 頭の面から兜の面まで（頭に沿う、詰めたフルフェイス）
+helm, HP, _ = A.shell('helm', head_t, rfh, THH, PHH, HOFF, wrap=True, extra=helm_extra, keep=lambda i, j: hk(i, j, False), R=HR)
+shard_o, _, _ = A.shell('helm_shard', head_t, rfh, THH, PHH, HOFF, wrap=True, extra=helm_extra, keep=lambda i, j: hk(i, j, True), R=HR)
 EDGES['helm'] = A.rims_of('helm_rim', helm, .006)
 rim_sh = A.rims_of('shard_rim', shard_o, .006)
-A.thicken(helm, .008)
-A.thicken(shard_o, .008)
+A.thicken(helm, .006)
+A.thicken(shard_o, .006)
 # 覗き穴の奥で光る帯
 gi = [i for i, th in enumerate(THH) if abs(th - TH_E) < SLIT * 2.2]
 gj = [j for j, ph in enumerate(PHH) if math.cos(ph) > .4]
-GP = [[rfh(THH[i], PHH[j])[0] + rfh(THH[i], PHH[j])[1] * (HR[i, j] + .026 + helm_extra(THH[i], PHH[j]) * .7) for j in sorted(gj, key=lambda j: (PHH[j] + math.pi) % math.tau)] for i in gi]
+GP = [[rfh(THH[i], PHH[j])[0] + rfh(THH[i], PHH[j])[1] * (HR[i, j] + HOFF - .012 + helm_extra(THH[i], PHH[j]) * .7) for j in sorted(gj, key=lambda j: (PHH[j] + math.pi) % math.tau)] for i in gi]
 slit_glow = A.grid_mesh('slit_glow', GP)
 part(helm, 'head', 'steel')
 part(EDGES['helm'], 'head', 'steel')
 part(G.join([shard_o, rim_sh], 'helm_shard'), 'helm_break', 'steel')
 part(slit_glow, 'head', EMB)
-log('兜', 'eye angle', round(math.degrees(TH_E), 1))
+log('兜', 'eye angle', round(math.degrees(TH_E), 1), 'z', round(min(v.co.z for v in helm.data.vertices), 3), round(max(v.co.z for v in helm.data.vertices), 3),
+    'head', round(hz0, 3), round(hz1, 3))
 
 # ---- 羽根飾り：兜の両脇から後ろへ反る金属の羽根。左は根元で折れ、右だけ高く残る ----
 
@@ -492,12 +566,12 @@ def feather(name, root, d, L, W, side, bend=.35, cut=1.0, seed=0):
 wings = []
 for sg in (1, -1):
     side = Vector((sg, 0, 0))
-    root = hc + Vector((sg * .115, .045, .06))
+    root = hc + Vector((sg * .095, .04, .05))
     for k in range(5):
         d = Vector((sg * (.48 + .07 * k), .22 + .16 * k, 1 - .13 * k)).normalized()
-        Lk = (.62, .7, .62, .5, .38)[k] * 1.3
+        Lk = (.62, .7, .62, .5, .38)[k] * 1.1
         cut = 1.0 if sg < 0 else (.22, .35, .12, .28, .5)[k]
-        wings.append(feather(f'wing{sg}{k}', root + Vector((0, .02 * k, -.02 * k)), d, Lk, .13 - .012 * k, side, cut=cut, seed=k + 3 * sg))
+        wings.append(feather(f'wing{sg}{k}', root + Vector((0, .02 * k, -.02 * k)), d, Lk, .105 - .01 * k, side, cut=cut, seed=k + 3 * sg))
 wing = G.join(wings, 'wings')
 part(wing, 'head', 'gold')
 log('羽根飾り')
@@ -838,7 +912,7 @@ def barnacles(ob, n, ok, rmin, rmax, seed):
 lsh = J['l-shoulder']
 barnacles(PAUL['l'], 40, clustered(lambda p, n: outward(lsh)(p, n) and n.z > -.35 and p.y > lsh.y - .05, 5, .3, 1), .01, .034, 1)
 barnacles(PAUL['r'], 6, clustered(lambda p, n: outward(J['r-shoulder'])(p, n) and n.z > -.2, 6, .1, 2), .009, .018, 2)
-barnacles(helm, 14, clustered(lambda p, n: outward(hc)(p, n) and p.x > .03 and n.z > -.2 and p.y > hc.y - .06, 7, .05, 3), .007, .015, 3)
+barnacles(helm, 8, clustered(lambda p, n: outward(hc)(p, n) and p.x > .03 and n.z > -.2 and p.y > hc.y - .06, 7, .05, 3), .007, .015, 3)
 barnacles(cuir, 10, clustered(lambda p, n: n.y > .3 and p.z > chestz - .2, 5, .3, 4), .01, .02, 4)
 barnacles(cuir, 8, lambda p, n: n.dot(d_br) > .2 and (p - (c_br + d_br * r_br)).length < .16, .008, .016, 8)
 for s_ in ('l', 'r'):
@@ -892,9 +966,7 @@ def put_shell(p, n, L, along, seed):
 rs_ = random.Random(9)
 for k, (p, n) in enumerate(A.sample_surface(PAUL['l'], 2, lambda p, n: outward(lsh)(p, n) and n.z > .2, seed=21, min_d=.12)):
     put_shell(p, n, rs_.uniform(.13, .17), Vector((0, .3, -1)) if k % 2 else Vector((.3, 1, .4)), k)
-hp_ = [(p, n) for p, n in A.sample_surface(helm, 40, lambda p, n: outward(hc)(p, n) and p.x > .07 and n.z > -.1 and p.z > hc.z, seed=5, min_d=.01)]
-if hp_:
-    put_shell(*hp_[0], .12, Vector((0, 1, .6)), 1)
+
 bpy.data.objects.remove(shell0)
 sho = G.join(shells, 'shells')
 part(sho, 'auto', 'shell')
