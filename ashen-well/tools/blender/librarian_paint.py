@@ -353,5 +353,7 @@ def paint(R, names, J, seed=23, tex=None, edges=None):
         c = lerp(c, c * .5, smooth(.7, .3, ao)[..., None] * .6)
         put('wax', c, 0, .35)
 
+    # 借りた本の形は表紙が薄い二重の面で、陰を焼くと表紙が本の中に埋もれたように真っ黒になる：本だけ陰に下限を付ける
+    ao = np.where(sel('bookcover', 'pages'), np.maximum(ao, .7), ao)
     out = col * (.16 + .84 * ao[..., None]) ** 1.25
     return out, hgt, rough, metal, burn
