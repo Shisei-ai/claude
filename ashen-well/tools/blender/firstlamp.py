@@ -45,7 +45,7 @@ MIX = {'caucasian-male-young': .8, 'asian-male-young': .2,
 reset()
 fetch_mh.fetch()
 H = human.load(fetch_mh.CACHE, MIX)
-human.repose(H, arm_down=(46, 22), elbow=(6, 8))     # 左腕は外套の下で体に沿って垂らす（外套が腕の形の天幕にならないように）
+human.repose(H, arm_down=(38, 22), elbow=(-45, 8))  # 左腕は肘を伸ばして体の脇へまっすぐ垂らす（素体の前へ曲がった前腕を戻す）     # 左腕は外套の下で体に沿って垂らす（外套が腕の形の天幕にならないように）
 J = H['J']
 S = G.skeleton(J)
 
@@ -611,13 +611,34 @@ G.setmat(sk, M['coat'])
 log('外套（裾）')
 
 # ================================================================ 片掛けの外套：左の肩から足首まで。布の物理で垂らし、左腕を覆う
-CA = Vector((J['l-shoulder'].x + .02, J['l-shoulder'].y + .015, 0))       # 左肩を通る縦の軸
+CA = Vector((J['l-shoulder'].x - .015, (J['l-shoulder'].y + J['l-hand'].y) / 2, 0))   # 垂らした左腕を通る縦の軸（腕が外套の内に収まるように）
 rd_ = lambda ph: Vector((math.sin(ph), -math.cos(ph), 0))
 ca_ = lambda z: Vector((CA.x, CA.y, z))
 cl_trees = tree(coat, vest, sk, gl, gc, tass)
 PHc = [rad(x) for x in linspace(-70, 222, 56)]
 zc_top, zc_bot = J['l-shoulder'].z + .025, .1
 NZ = 62
+XMAX = J['l-shoulder'].x + .09                # 外套の横の広がりは肩幅ほどまで
+
+
+def cast_thru(c, d, far=1.0, lo=-.16):
+    """c から d の向きに、いちばん外の面までの距離。軸の向こう側（負の値）まで測る：
+    腕や腰が軸より内側にあっても、外套がそこまで寄って垂れるように"""
+    best = None
+    side = Vector((-d.y, d.x, 0))
+    for o in (-.035, 0, .035):                 # 細い前腕や手をすり抜けないよう、横に並べた三本で測る
+        for t in cl_trees:
+            h = t.ray_cast(c + side * o + d * far, -d, far - lo)
+            if h[0] is not None and (best is None or far - h[3] > best):
+                best = far - h[3]
+    return best
+
+
+def XMAX_r(ph):
+    sx = math.sin(ph)
+    return (XMAX - CA.x) / sx if sx > .05 else 9.
+
+
 rows, R_ = [], None
 for i in range(NZ):
     t = i / (NZ - 1)
@@ -626,10 +647,13 @@ for i in range(NZ):
         zt = zc_top - .09 * math.cos(ph - math.pi / 2) ** 2          # 上の縁は肩の線に沿う（肩の上が高く、前と後ろへ下がる）
         z = zt + (zc_bot - zt) * t
         ZZ.append(z)
-        r = A.cast(cl_trees, ca_(z), rd_(ph), 1.0) or .15
-        r += .03 + .05 * t                     # 下ほど広く（余った布が襞になる）
+        r = cast_thru(ca_(z), rd_(ph))
+        if r is None:                          # 何にも当たらない（脚の脇など）ときは、上の段の形を引き継ぐ
+            r = R_[j] if R_ is not None else .02
+        r += .03 + .02 * t                     # 下ほど少しだけ広く（余った布が襞になる）
         if R_ is not None:
-            r = max(r, R_[j] - .003)
+            r = max(r, R_[j] - .01)
+        r = min(r, XMAX_r(ph))
         RR.append(r)
     R_ = RR
     rows.append([ca_(ZZ[j]) + rd_(ph) * RR[j] for j, ph in enumerate(PHc)])
@@ -650,7 +674,7 @@ slits = [(rc.randint(2, nJ - 3), rc.randint(nI * 2 // 3, nI - 5)) for _ in range
 holes = [(rc.randint(nI // 2, nI - 9), rc.randint(4, nJ - 5), rc.uniform(.7, 1.1)) for _ in range(2)]
 cloak, pin = CL.sheet('cloak', rows, A.tatter_keep(range(nI), PHc, hemc, slits, holes), goal, inward=(-1, 0, 0), seed=12)
 ZP, PP = linspace(zc_top + .12, .0, 70), [rad(x) for x in linspace(-60, 245, 56)]
-px = CL.proxy('cloak_px', cl_trees, [(ca_(z) + rd_(ph) * .8, -rd_(ph)) for z in ZP for ph in PP], len(ZP), len(PP), open_=(3, 9), miss=.6)
+px = CL.proxy('cloak_px', cl_trees, [(ca_(z) + rd_(ph) * .8, -rd_(ph)) for z in ZP for ph in PP], len(ZP), len(PP), open_=(3, 9), miss=.8)
 CL.drape(cloak, pin, [px], frames=90, gravity=(-.9, 0, -9.81), mass=.9, stiff=15, bend=5, quality=8, coll_dist=.008, thick=.012)
 bpy.data.objects.remove(px)
 A.relax_boundary(cloak, 3, .5, .005, 4)
@@ -1133,11 +1157,11 @@ def stand(on=True):
         bpy.context.view_layer.update()
         return
     sol = PZ.Solver(arm)
-    gR = Vector((-.4, -.2, J['r-hand'].z + .12))
+    gR = Vector((-.36, -.13, J['r-hand'].z + .1))       # 手は腰の脇、わずかに前。肘は軽く曲げて後ろへ逃がす
     tip = Vector((-.55, -1.45, .12))
     fR = (tip - gR).normalized()
     P = {'hips': {'r': (0, 0, -6)}, 'spine': (-2, 0, 2), 'chest': (-3, 0, 3), 'neck': (8, 0, 0), 'head': (8, -4, 0),
-         'arm.R': {'grip': tuple(gR), 'fwd': tuple(fR), 'up': (-1, -.15, .3), 'elbow': (-.6, .7, -.3), 'elbow_local': False},
+         'arm.R': {'grip': tuple(gR), 'fwd': tuple(fR), 'up': (-1, -.15, .3), 'elbow': (-.35, .9, 0), 'elbow_local': False},
          'fist.R': 1.0, 'fist.L': .5}
     for n, (q, loc) in sol.solve(P).items():
         pb = arm.pose.bones[n]
