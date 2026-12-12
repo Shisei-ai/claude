@@ -21,6 +21,8 @@ SETS = {
     'wood': ('fine_grained_wood', ('Diffuse', 'Rough')),             # 宿敵の杖：古い木
     'stain1': ('brushed_concrete_2', ('Diffuse',)),                          # しみの型
     'stain2': ('blue_plaster_weathered', ('Diffuse',)),                      # しみ・色あせの型
+    'rmetal': ('rusty_metal_02', ('Diffuse', 'Displacement', 'Rough')),      # 聖騎士の鎧：錆びた鋼
+    'gmetal': ('green_metal_rust', ('Diffuse', 'Rough')),                    # 聖騎士の鎧：緑青と水垢
 }
 API = 'https://api.polyhaven.com/files/'
 UA = {'User-Agent': 'ashen-well-texture-fetch'}

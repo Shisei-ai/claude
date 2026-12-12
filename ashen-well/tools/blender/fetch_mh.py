@@ -11,7 +11,10 @@ FILES = ['3dobjs/base.obj',
          # 亡者：痩せこけた老いた男
          'targets/macrodetails/caucasian-male-old.target', 'targets/macrodetails/universal-male-old-minmuscle-minweight.target',
          'targets/macrodetails/universal-male-young-minmuscle-minweight.target',
-         'targets/macrodetails/height/male-old-minmuscle-minweight-minheight.target']
+         'targets/macrodetails/height/male-old-minmuscle-minweight-minheight.target',
+         # 聖騎士：大柄で分厚い体
+         'targets/macrodetails/universal-male-young-maxmuscle-maxweight.target',
+         'targets/macrodetails/height/male-young-maxmuscle-averageweight-maxheight.target']
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(HERE, 'mh_cache')
 
