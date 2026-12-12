@@ -166,9 +166,14 @@ def cuirass_extra(z, ang):
     fr = max(0, math.cos(ang))
     # 鳩胸：胸の下あたりが一番前へ張り出す。真ん中に縦の稜線（鎬）
     pe = .045 * fr ** 1.5 * math.exp(-((z - (chestz - .06)) / .16) ** 2)
-    keel = .014 * math.exp(-(math.sin(ang) / .16) ** 2) * fr * sstep(waist - .05, chestz, z)
+    keel = .024 * math.exp(-(math.sin(ang) / .12) ** 2) * fr * sstep(waist - .05, chestz, z)
+    # 下腹から胸へ扇に開く溝（打ち出しの筋）：鋭い鎧の印象をつくる
+    sa = math.sin(ang)
+    flutes = sum(math.exp(-((sa - c * (1.2 - .5 * up((z - waist) / (chestz - waist)))) / .03) ** 2) for c in (-.42, -.24, .24, .42))
+    fl = .007 * flutes * fr * sstep(waist - .05, waist + .05, z) * sstep(chestz + .05, chestz - .08, z)
     bk = .012 * max(0, -math.cos(ang)) * math.exp(-((z - chestz) / .2) ** 2)
-    return pe + keel + bk
+    side = .012 * abs(sa) * math.exp(-((z - chestz) / .15) ** 2)      # 胸の幅を広く
+    return pe + keel + bk + fl + side
 
 
 AC = CIRC(112)
@@ -255,7 +260,7 @@ for s, sg in (('l', 1), ('r', -1)):
     L = 'L' if sg > 0 else 'R'
     sh_t = region_tree({f'clav.{L}': (0, 1), f'uarm.{L}': (0, .6), 'chest': (.4, 1)}, (cuir, gor))
     out = Vector((sg, 0, 0))
-    big = 1.0 if sg > 0 else .82          # 左の肩当ては富士壺に覆われ、一回り大きい
+    big = 1.08 if sg > 0 else .98          # 左の肩当ては富士壺に覆われ、一回り大きい
     c = J[f'{s}-shoulder'] + Vector((sg * .015, .0, .03))
     pole = (out * .55 + Vector((0, 0, 1))).normalized()
     rf = sph(c, pole, Vector((0, -1, 0)))
@@ -268,7 +273,9 @@ for s, sg in (('l', 1), ('r', -1)):
         return d.dot(-out) < .3 and d.z > -.62
 
     o, _, _ = A.shell(f'paul{s}', sh_t, rf, TH, PH, .065 * big, wrap=True, keep=pk, convex=10, smooth=3,
-                      extra=lambda th, ph: .035 * big * math.sin(min(th, rad(90))) + .02 * big * math.exp(-((th - rad(45)) / .5) ** 2))
+                      extra=lambda th, ph: .035 * big * math.sin(min(th, rad(90))) + .02 * big * math.exp(-((th - rad(45)) / .5) ** 2)
+                      + .03 * math.exp(-(math.sin(ph) / .09) ** 2) * sstep(rad(4), rad(35), th) * sstep(rad(100), rad(60), th)     # 前から後ろへ走る稜線
+                      + .035 * max(0, -math.cos(ph)) * math.sin(th) * sstep(rad(30), rad(90), th))                                   # 背の側へ反り上がる
     rm = A.rims_of(f'paul_rim{s}', o, .01 * big)
     A.thicken(o, .009)
     ps = [o, rm]
@@ -285,15 +292,15 @@ for s, sg in (('l', 1), ('r', -1)):
         rm2 = A.rims_of(f'paull_rim{s}{k}', o2, .006)
         A.thicken(o2, .007)
         ps += [o2, rm2]
-    if sg > 0:   # 首の脇の立ち板（左だけ。輪郭が左右で違う）
+    if True:     # 首の脇の立ち板（首を守る。肩の輪郭を高く鋭く）
         P2 = []
         for r_ in range(2):
             row = []
             for j in range(16):
                 a = rad(-70 + 140 * j / 15)
                 d = Vector((-.35, -math.sin(a), 0)).normalized() * .0 + Vector((0, -math.sin(a), 0))
-                base = c + Vector((-.06, 0, .0)) + Vector((0, -math.sin(a) * .13, .11 + .03 * math.cos(a)))
-                row.append(base + Vector((.03 * r_, 0, .14 * r_ * (.55 + .45 * math.cos(a)))))
+                base = c + Vector((-.06 * sg, 0, .0)) + Vector((0, -math.sin(a) * .13, .11 + .03 * math.cos(a)))
+                row.append(base + Vector((.03 * r_ * sg, .02 * r_, .16 * r_ * (.5 + .5 * math.cos(a)))))
             P2.append(row)
         hp = A.grid_mesh('haute', P2)
         rm3 = A.rims_of('haute_rim', hp, .008)
@@ -324,6 +331,8 @@ for s, sg in (('l', 1), ('r', -1)):
                       wrap=True, extra=lambda th, ph: .015 * math.cos(th))
     ps += [o, A.rims_of(f'couter_rim{s}', o, .007)]
     A.thicken(o, .008)
+    pdir = (Vector((0, 1, 0)) * .75 + out * .5 + Vector((0, 0, -.2))).normalized()
+    ps.append(G.tube(f'cspike{s}', [el + pdir * (.06 + .14 * t) for t in (0, .35, .7, 1)], [.026, .018, .008, .0015], seg=8))
     # 前腕筒（左は外側が裂けて、膨れた肉が溢れる）
     fa_t = region_tree({f'farm.{L}': (0, 1), f'hand.{L}': (0, .2)})
     rf, _, _ = lathe(J[f'{s}-elbow'], J[f'{s}-hand'])
@@ -362,6 +371,8 @@ for s, sg in (('l', 1), ('r', -1)):
                       wrap=True, extra=lambda th, ph: .02 * math.cos(th) + .02 * max(0, math.cos(ph - (math.pi / 2 if sg > 0 else -math.pi / 2))) * math.sin(th))
     ps += [o, A.rims_of(f'poleyn_rim{s}', o, .008)]
     A.thicken(o, .009)
+    kd_ = Vector((sg * .15, -1, .25)).normalized()
+    ps.append(G.tube(f'kspike{s}', [kn + kd_ * (.08 + .1 * t) for t in (0, .4, 1)], [.022, .012, .0015], seg=8))
     sh_t = region_tree({f'shin.{L}': (0, 1), f'foot.{L}': (0, .15)})
     rf, _, _ = lathe(J[f'{s}-knee'], J[f'{s}-ankle'])
     o, _, _ = A.shell(f'greave{s}', sh_t, rf, lin_(.12, .97, 14), AA, .042, wrap=True,
@@ -374,11 +385,11 @@ for s, sg in (('l', 1), ('r', -1)):
     rf, u_, v_ = lathe(a_, toe, ref=Vector((0, 0, 1)))
     for k in range(4):
         t0 = -.05 + k * .26
-        Tk = lin_(t0, t0 + .3 if k < 3 else 1.12, 5)
+        Tk = lin_(t0, t0 + .3 if k < 3 else 1.3, 5 if k < 3 else 8)
         AK = CIRC(40)
         o, _, _ = A.shell(f'sab{s}{k}', ft_t, rf, Tk, AK, .034 + .006 * k, wrap=True,
                           keep=lambda i, j, AK=AK, rf=rf, Tk=Tk: rf(Tk[i], AK[j])[1].z > -.25,
-                          extra=lambda t, a: -.04 * sstep(.95, 1.12, t))
+                          extra=lambda t, a: -.05 * sstep(.9, 1.3, t) ** .7)
         ps += [o, A.rims_of(f'sab_rim{s}{k}', o, .005)]
         A.thicken(o, .006)
     LEGS[s] = G.join([p_ for p_ in ps if p_], f'leg{s}')
@@ -481,10 +492,10 @@ for sg in (1, -1):
     side = Vector((sg, 0, 0))
     root = hc + Vector((sg * .115, .045, .06))
     for k in range(5):
-        d = Vector((sg * (.22 + .05 * k), .3 + .17 * k, 1 - .14 * k)).normalized()
-        Lk = (.62, .7, .62, .5, .38)[k]
+        d = Vector((sg * (.48 + .07 * k), .22 + .16 * k, 1 - .13 * k)).normalized()
+        Lk = (.62, .7, .62, .5, .38)[k] * 1.3
         cut = 1.0 if sg < 0 else (.22, .35, .12, .28, .5)[k]
-        wings.append(feather(f'wing{sg}{k}', root + Vector((0, .02 * k, -.02 * k)), d, Lk * 1.1, .11 - .01 * k, side, cut=cut, seed=k + 3 * sg))
+        wings.append(feather(f'wing{sg}{k}', root + Vector((0, .02 * k, -.02 * k)), d, Lk, .13 - .012 * k, side, cut=cut, seed=k + 3 * sg))
 wing = G.join(wings, 'wings')
 part(wing, 'head', 'gold')
 log('羽根飾り')
@@ -508,11 +519,11 @@ def bloat(p):
     else:
         return 0
     lump = noise.noise(p * 16 + Vector((3, 1, 7)))
-    return base * (1 + 1.2 * max(0, lump)) + .016 * max(0, noise.noise(p * 30))
+    return base * (1 + .55 * max(0, lump)) + .006 * max(0, noise.noise(p * 22))
 
 
 G.inflate_fn(body, bloat)
-G.smooth(body, 1, .3)
+G.smooth(body, 2, .4)
 face_n = [v for v in bv if v.co.z > neckz + .02]
 # 顔：膨れてたるんだ頬、落ちくぼんだ眼窩
 for v in bv:
@@ -595,7 +606,7 @@ kz = J['l-knee'].z
 def tabard(name, front):
     d = Vector((0, 1, 0)) if front else Vector((0, -1, 0))
     X = lin_(-.165, .165, 15)
-    Z = lin_(waist - .045, kz - .17, 26)
+    Z = lin_(waist - .045, kz - .4, 32)
     rows, prev = [], None
     for i, z in enumerate(Z):
         row = []
@@ -630,8 +641,8 @@ log('陣羽織')
 
 # ================= 外套：肩当ての下から脛まで。水を吸って重く垂れ、裾は帯のように裂ける =================
 cape_t = A.trees_of([cuir, PAUL['l'], PAUL['r'], fauld, LEGS['l'], LEGS['r'], tab])
-PHc = [rad(x) for x in lin_(112, 248, 44)]
-Zk = lin_(shz - .03, .3, 46)
+PHc = [rad(x) for x in lin_(102, 258, 50)]
+Zk = lin_(shz - .03, .1, 52)
 R_ = None
 rows = []
 for i, z in enumerate(Zk):
@@ -756,14 +767,14 @@ def barnacles(ob, n, ok, rmin, rmax, seed):
 
 
 lsh = J['l-shoulder']
-barnacles(PAUL['l'], 70, clustered(lambda p, n: outward(lsh)(p, n) and n.z > -.35, 5, .12, 1), .01, .028, 1)
-barnacles(PAUL['r'], 12, clustered(lambda p, n: outward(J['r-shoulder'])(p, n) and n.z > -.2, 6, .1, 2), .009, .018, 2)
-barnacles(helm, 30, clustered(lambda p, n: outward(hc)(p, n) and p.x > -.04 and n.z > -.2, 7, -.05, 3), .007, .016, 3)
-barnacles(cuir, 26, clustered(lambda p, n: n.y > .3 and p.z > chestz - .2, 5, .2, 4), .01, .022, 4)
-barnacles(cuir, 14, lambda p, n: n.dot(d_br) > .2 and (p - (c_br + d_br * r_br)).length < .16, .008, .016, 8)
+barnacles(PAUL['l'], 46, clustered(lambda p, n: outward(lsh)(p, n) and n.z > -.35 and p.y > lsh.y - .05, 5, .25, 1), .01, .026, 1)
+barnacles(PAUL['r'], 6, clustered(lambda p, n: outward(J['r-shoulder'])(p, n) and n.z > -.2, 6, .1, 2), .009, .018, 2)
+barnacles(helm, 14, clustered(lambda p, n: outward(hc)(p, n) and p.x > .03 and n.z > -.2 and p.y > hc.y - .06, 7, .05, 3), .007, .015, 3)
+barnacles(cuir, 10, clustered(lambda p, n: n.y > .3 and p.z > chestz - .2, 5, .3, 4), .01, .02, 4)
+barnacles(cuir, 8, lambda p, n: n.dot(d_br) > .2 and (p - (c_br + d_br * r_br)).length < .16, .008, .016, 8)
 for s_ in ('l', 'r'):
-    barnacles(LEGS[s_], 8, clustered(lambda p, n, s_=s_: (p - J[f'{s_}-knee']).length < .16 and n.y < -.2, 9, -.1, 5), .008, .016, 5 + (s_ == 'r'))
-barnacles(glaive, 14, lambda p, n: (p - (Mw @ Vector((0, 0, L_UP - .05)))).length < .2, .007, .014, 7)
+    barnacles(LEGS[s_], 3, clustered(lambda p, n, s_=s_: (p - J[f'{s_}-knee']).length < .16 and n.y < -.2, 9, -.1, 5), .008, .016, 5 + (s_ == 'r'))
+barnacles(glaive, 8, lambda p, n: (p - (Mw @ Vector((0, 0, L_UP - .05)))).length < .2, .007, .014, 7)
 bo = G.join(barn, 'barnacles')
 part(bo, 'auto', 'barn')
 log('富士壺', len(barn))
@@ -810,30 +821,17 @@ def put_shell(p, n, L, along, seed):
 
 
 rs_ = random.Random(9)
-for k, (p, n) in enumerate(A.sample_surface(PAUL['l'], 3, lambda p, n: outward(lsh)(p, n) and n.z > .2, seed=21, min_d=.12)):
+for k, (p, n) in enumerate(A.sample_surface(PAUL['l'], 2, lambda p, n: outward(lsh)(p, n) and n.z > .2, seed=21, min_d=.12)):
     put_shell(p, n, rs_.uniform(.13, .17), Vector((0, .3, -1)) if k % 2 else Vector((.3, 1, .4)), k)
 hp_ = [(p, n) for p, n in A.sample_surface(helm, 40, lambda p, n: outward(hc)(p, n) and p.x > .07 and n.z > -.1 and p.z > hc.z, seed=5, min_d=.01)]
 if hp_:
     put_shell(*hp_[0], .12, Vector((0, 1, .6)), 1)
-for k, (p, n) in enumerate(A.sample_surface(cuir, 2, lambda p, n: n.y > .6 and chestz - .3 < p.z < chestz - .05, seed=31, min_d=.15)):
-    put_shell(p, n, .14, Vector((rs_.uniform(-1, 1), 0, -1)), k + 5)
 bpy.data.objects.remove(shell0)
 sho = G.join(shells, 'shells')
 part(sho, 'auto', 'shell')
 log('巻き貝', len(shells))
 
-# 珊瑚：背中から角のように伸びる（後ろ・上へ）
-cor = []
-ct = A.trees_of([cuir])
-for k, (x0, z0, L, dr) in enumerate(((.07, chestz + .06, .5, (.25, .55, .8)), (-.09, chestz + .0, .42, (-.35, .6, .7)), (.0, chestz - .16, .36, (0, .9, .4)),
-                                        (.14, chestz - .1, .26, (.6, .7, .3)))):
-    h = ct[0].ray_cast(Vector((x0, yc + .8, z0)), Vector((0, -1, 0)), 1.6)
-    if h[0] is None:
-        continue
-    cor += A.coral('coral', h[0] - Vector((0, .01, 0)), Vector(dr), L * 1.3, .05 - .008 * k, depth=1, seed=k + 2, spread=.8)
-co_ = G.join(cor, 'coral')
-part(co_, 'chest', 'coral')
-log('珊瑚', len(cor))
+
 
 # 海藻：面頬の下から髪のように垂れる房、肩当て・草摺・肘・膝の縁から
 kt = A.trees_of([cuir, gor, fauld, PAUL['l'], PAUL['r'], LEGS['l'], LEGS['r'], ARMS['l'], ARMS['r'], tab, cape])
@@ -871,7 +869,7 @@ log('海藻', len(kel))
 
 # ================= 面を減らす（スマートフォンで軽く。板金の丸みは法線の絵が受け持つ）=================
 RATIO = {'cuirass': .3, 'fauld': .25, 'gorget': .22, 'pauldronl': .32, 'pauldronr': .28, 'arml': .35, 'armr': .3, 'legl': .3, 'legr': .3,
-         'helm': .3, 'helm_rim': .45, 'cuir_rim': .4, 'helm_shard': .5, 'body': .8, 'gauntlet': .45, 'shells': .7, 'coral': .6,
+         'helm': .3, 'helm_rim': .45, 'cuir_rim': .4, 'helm_shard': .5, 'body': .8, 'gauntlet': .45, 'shells': .7,
          'cape': .7, 'tabard': .8, 'photophores': .4, 'breach': .6, 'wings': .6, 'lamp': .6}
 for o, how in PARTS:
     r_ = RATIO.get(o.name)
@@ -1023,8 +1021,8 @@ def stand(on=True):
         bpy.context.view_layer.update()
         return
     sol = PZ.Solver(arm)
-    P = {'hips': {'r': (6, 0, 0), 'p': (0, 0, -.05)}, 'spine': (7, 0, -3), 'chest': (8, 2, -4), 'neck': (-4, 0, 3), 'head': (8, -3, 4),
-         'leg.L': {'ankle': tuple(J['l-ankle'] + Vector((.05, -.04, 0)))}, 'leg.R': {'ankle': tuple(J['r-ankle'] + Vector((-.05, .03, 0)))},
+    P = {'hips': {'r': (2, 0, 0), 'p': (0, 0, -.04)}, 'spine': (1, 0, -3), 'chest': (-3, 1, -4), 'neck': (8, 0, 3), 'head': (12, -9, 6),
+         'leg.L': {'ankle': tuple(J['l-ankle'] + Vector((.1, -.08, 0)))}, 'leg.R': {'ankle': tuple(J['r-ankle'] + Vector((-.08, .08, 0)))},
          'arm.R': {'grip': (-.42, -.3, 1.16), 'fwd': (.03, -.06, 1), 'up': (0, -1, 0), 'elbow': (-.7, .4, -.3), 'elbow_local': False},
          'fist.R': 1.0, 'fist.L': .35}
     for n, (q, loc) in sol.solve(P).items():

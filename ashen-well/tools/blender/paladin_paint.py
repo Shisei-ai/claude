@@ -106,7 +106,7 @@ def paint(R, names, J, seed=23, tex=None, rims=None, edges=None):
     yc = float(J['spine-1'][1])
 
     # ---------------- 鋼（鎧）と、籠手 ----------------
-    for name, base, alt, dk in (('steel', 0x3c3f3c, 0x343835, 1.0), ('gaunt', 0x2e302e, 0x282a28, .9), ('dark', 0x2a2824, 0x2e2a24, .8)):
+    for name, base, alt, dk in (('steel', 0x2a2f33, 0x24292c, 1.0), ('gaunt', 0x222527, 0x1e2022, 1.0), ('dark', 0x262422, 0x2a2622, .9)):
         k = sel(name)
         if not k.any():
             continue
@@ -115,18 +115,19 @@ def paint(R, names, J, seed=23, tex=None, rims=None, edges=None):
         rr = ph('rmetal', 'Rough', k, .45)
         gr = ph('gmetal', 'Diffuse', k, .6, gray=False, off=(.3, .7, .1))
         c = mottle(base, alt) * d1[..., None] * dk
-        rust = np.clip(smooth(.42, .72, rr) * (.5 + 1.0 * crev) + smooth(.5, .75, fbm(P, 6, 3, seed + 31)) * .7, 0, 1)
+        rust = np.clip(smooth(.5, .78, rr) * (.15 + 1.0 * crev) + smooth(.62, .8, fbm(P, 6, 3, seed + 31)) * .35, 0, 1)
         if name == 'dark':
             rust = np.clip(rust * 1.5, 0, 1)
-        c = lerp(c, rp * .55 + RUST * .25, rust * .85)
-        c = lerp(c, gr * .4, smooth(.45, .7, fbm(P, 5, 3, seed + 37)) * .55)      # 緑がかった水の錆
-        c, crust, alg = sea(c)
+        c = lerp(c, rp * .4 + RUST * .2, rust * .7)
+        pat = np.clip(crev * .7 + smooth(.55, .75, fbm(P, 5, 3, seed + 37)) * .4, 0, 1)
+        c = lerp(c, srgb(0x2c4c48) * (.8 + .4 * n_mid[..., None]), pat * .55)      # 青緑の水の錆（くぼみに）
+        c, crust, alg = sea(c, .45, .5, .5)
         # 縁：金の縁取り（擦れて地の鋼が出る）と、角の擦れた光り
         dr = dist_pts(rims, k, .05)
-        trim = smooth(.012, .007, dr) * (name == 'steel')
+        trim = smooth(.015, .009, dr) * (name == 'steel')
         worn = smooth(.55, .8, fbm(P, 40, 2, seed + 41))
-        gcol = lerp(GOLD * (.6 + .4 * n_fine[..., None]), VERD, np.clip(crev * .8 + smooth(.5, .7, fbm(P, 20, 2, seed + 42)) * .5, 0, 1))
-        c = lerp(c, lerp(gcol, c * 1.3, worn * .6), trim * (1 - crust * .6))
+        gcol = lerp(GOLD * (.85 + .4 * n_fine[..., None]), VERD, np.clip(crev * .7 + smooth(.55, .75, fbm(P, 20, 2, seed + 42)) * .4, 0, 1))
+        c = lerp(c, lerp(gcol, c * 1.6, worn * .4), trim * (1 - crust * .6))
         # 胸の灯の紋：輪と、中の炎（金の象嵌）
         emb = np.zeros_like(x)
         if name == 'steel':
@@ -141,8 +142,8 @@ def paint(R, names, J, seed=23, tex=None, rims=None, edges=None):
             emb = np.clip(ring + flame + rays * .8, 0, 1) * front
             c = lerp(c, lerp(GOLD * 1.1, VERD * .9, smooth(.5, .7, fbm(P, 50, 2, seed + 43)) * .5), emb * (1 - crust * .5) * .9)
         c = lerp(c, c * .5, crev * .5)
-        m_ = np.clip((.75 - .7 * rust - .8 * crust - .7 * alg) * (1 - trim * .2), 0, 1)
-        r_out = np.clip(.52 + .4 * rust + .4 * crust + .3 * alg - .1 * trim + .1 * n_mid, 0, 1)
+        m_ = np.clip((.85 - .7 * rust - .8 * crust - .7 * alg) * (1 - trim * .1), 0, 1)
+        r_out = np.clip(.3 + .45 * rust + .45 * crust + .3 * alg - .08 * trim + .12 * n_mid, 0, 1)      # 濡れた艶
         h_ = disp('rmetal', k, .45) * .0012 * (.3 + rust) + crust * .0008 + emb * .0004 - trim * .0002
         put(name, c, h_, r_out, m_)
 
@@ -160,7 +161,7 @@ def paint(R, names, J, seed=23, tex=None, rims=None, edges=None):
     # ---------------- 肉：膨れた左腕・胸の破れ目・溺れた顔 ----------------
     k = sel('flesh')
     if k.any():
-        c = mottle(0x6e766c, 0x62666e)
+        c = mottle(0x5c6668, 0x525a66)
         marble = smooth(.9, .985, ridged(P, 22, seed + 51)) + .6 * smooth(.93, .99, ridged(P, 55, seed + 52))
         marble = np.clip(marble, 0, 1)
         c = lerp(c, srgb(0x262a38) * (.8 + .4 * n_mid[..., None]), marble * .7)
@@ -181,9 +182,9 @@ def paint(R, names, J, seed=23, tex=None, rims=None, edges=None):
     k = sel('cloth')
     if k.any():
         d1 = detail('hood', k, .3, .55)
-        c = mottle(0x726c5c, 0x666050) * d1[..., None]
+        c = mottle(0x252c3c, 0x1f2534) * d1[..., None]
         tide = smooth(.03, .0, np.abs(((z + .05 * fbm(P, 6, 2, seed + 61)) / .085) % 1 - .5) - .44)    # 水の跡の輪じみ
-        c = lerp(c, c * .7 + srgb(0x4a3a24) * .25, tide * .6)
+        c = lerp(c, c * .8 + srgb(0x5a6268) * .3, tide * .5)
         fr = (y < 0) & (np.abs(x) < .12)
         zc = float(J['pelvis'][2]) - .12
         r_ = np.hypot(x, (z - zc) * .9)
@@ -192,25 +193,27 @@ def paint(R, names, J, seed=23, tex=None, rims=None, edges=None):
         fl_w = .03 * np.sqrt(np.clip(fl_h, 0, 1)) * np.clip(1 - fl_h, 0, 1) ** .7 * 1.6
         flame = smooth(.004, -.002, np.abs(x) - fl_w) * (fl_h > 0) * (fl_h < 1)
         emb = np.clip(ring + flame, 0, 1) * fr * smooth(.3, .6, fbm(P, 12, 3, seed + 63) + .25)
-        c = lerp(c, srgb(0x3e4a5a) * (.8 + .3 * n_mid[..., None]), emb * .65)
+        c = lerp(c, GOLD * (.8 + .4 * n_mid[..., None]), emb * .8)
+        gbord = smooth(.012, .004, np.abs(np.abs(x) - .15)) * (z > float(J['pelvis'][2]) - .6)
+        c = lerp(c, GOLD * .8, gbord * .6)
         de = dist_pts(edges.get('tabard'), k, .2)
         rot = smooth(.06, .0, de) * (.6 + .6 * n_mid)
         c = lerp(c, ALGAE * 1.4, np.clip(rot, 0, 1) * .8)
-        c, crust, alg = sea(c, .4, 1.2, .8)
-        c = lerp(c, MUD, low * .5)
-        put('cloth', c, disp('hood', k, .3) * .0012, .92)
+        c, crust, alg = sea(c, .3, .9, .5)
+        c = lerp(c, MUD, low * .4)
+        put('cloth', c, disp('hood', k, .3) * .0012, .85, emb * .6)
 
     # ---------------- 外套：水を吸った灰色の毛織 ----------------
     k = sel('cape')
     if k.any():
         d1 = detail('wool', k, .45, .8)
-        c = mottle(0x5a5850, 0x4e4c46) * d1[..., None]
+        c = mottle(0x23262c, 0x1e2126) * d1[..., None]
         tide = smooth(.03, .0, np.abs(((z + .05 * fbm(P, 5, 2, seed + 71)) / .11) % 1 - .5) - .44)
         c = lerp(c, c * .65, tide * .6)
         de = dist_pts(edges.get('cape'), k, .2)
         c = lerp(c, ALGAE * 1.3, np.clip(smooth(.08, .0, de) * (.6 + .6 * n_mid), 0, 1) * .75)
-        c, crust, alg = sea(c, .3, 1.3, 1.0)
-        c = lerp(c, MUD, low * .6)
+        c, crust, alg = sea(c, .25, .9, .6)
+        c = lerp(c, MUD, low * .45)
         put('cape', c, disp('wool', k, .45) * .0016, .88)
 
     # ---------------- 革（帯・握り）----------------
