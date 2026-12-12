@@ -327,6 +327,9 @@ python tools/blender/hero.py models/hero.glb [確かめ用の絵の出力先]
 | `priest.py`, `priest_paint.py`, `priest_anim.py` | 宿敵「灰被りの司祭」の形・質感・動き |
 | `paladin.py`, `paladin_paint.py`, `paladin_anim.py` | 宿敵「溺れた聖騎士」の形・質感・動き |
 | `librarian.py`, `librarian_paint.py`, `librarian_anim.py` | 宿敵「骨の書庫番」の形・質感・動き（頁を捲って型を変える） |
+| `fetch_animal.py` | 動く動物の形と動き（Quaternius「Ultimate Animated Animal Pack」、CC0）を取ってくる（いまは狼） |
+| `hound.py`, `hound_paint.py` | 道中の敵「屍犬」の形と質感（狼を細かく割って彫り直す：餓えて浮いた肋骨と背骨・腰骨、巻き上がった腹、めくれた唇と歯、千切れた耳、灰で固まった房毛、鋲の首輪と千切れた鎖、目と口と脇腹の裂け目の残り火。骨と 12 種の動きは狼のまま） |
+| `gravekeeper.py`, `gravekeeper_paint.py` | 道中の敵「墓守」の形と質感（灯を掲げる左腕だけが異様に長い痩せた男。垂れたつばの帽子・灰の殻の顔・肩掛け・分厚い革の前掛け・鍵束と棺の番号の木札・長い墓掘りの鋤・火の消えた手提げ灯） |
 | `firstlamp.py`, `firstlamp_paint.py`, `firstlamp_anim.py` | 宿敵「最初の灯持ち」の形・質感・動き（長い頭巾と燃える瞳・左に長く垂れる外套（布の物理）・右腕に吹き上がる蒼い焔の鎧・草摺と蒼い火の灯・黒い長剣。十連撃・焔払い・灯渡り・灯の環・焔の柱・跳び斬り・貫き、灯を差し出す倒れ方） |
 | `ual2_extract.py` | 二つ目の動きの素材（Universal Animation Library 1・2 の Standard）から、剣の連撃・重い連撃・駆け込み突き・忍びの跳躍などを書き出す（`data/ual4.npz`） |
 | `armor.py` | 板金鎧を体に沿わせて打ち出す（外から光を当てて測り、へこみを埋めた一枚板に縁を巻く）。富士壺・海藻 |
@@ -336,7 +339,7 @@ python tools/blender/hero.py models/hero.glb [確かめ用の絵の出力先]
 | `../fx/fx_atlas.py` | 効果の絵（Kenney Particle Pack、CC0）を 1 枚にまとめる（`models/fx_atlas.png`。ページにはその中身を埋め込む） |
 | `../fx/sfx_bank.py` | 宿敵の技の音（CC0 の録音）を取ってきて短く切り、1 つの束にまとめる（`models/sfx.json`） |
 
-素体と体つきの差分は MakeHuman（CC0 1.0）。動きは Quaternius「Universal Animation Library」と「Universal Animation Library 2」の Standard（どちらも CC0 1.0）。武器と灯は Poly Haven（CC0）：antique_estoc・ornate_medieval_dagger・wooden_lantern_01・machete・Lantern_01。聖騎士の巻き貝と吊り灯も Poly Haven（CC0）：lambis_shell・brass_diya_lantern。布・革・錆・汚れの写真は Poly Haven（CC0）：hessian_230・hessian_380・poly_wool_herringbone・knitted_fleece・denim_fabric_05・brown_leather・fabric_leather_02・rust_coarse_01・fine_grained_wood・brushed_concrete_2・blue_plaster_weathered。聖騎士の鎧と布：rusty_metal_02・green_metal_rust・rough_linen・quatrefoil_jacquard_fabric・caban。書庫番の腰の本と背の書物の形は Poly Haven（CC0）の book_encyclopedia_set_01（色は描き直す）、紙と骨の写真は decrepit_wallpaper・clay_plaster。最初の灯持ちの焔の腕の下地と焼けて割れた革の写真は pine_bark・mud_cracked_dry_03、刺繍と型押しの唐草は floral_jacquard。
+素体と体つきの差分は MakeHuman（CC0 1.0）。動きは Quaternius「Universal Animation Library」と「Universal Animation Library 2」の Standard（どちらも CC0 1.0）。武器と灯は Poly Haven（CC0）：antique_estoc・ornate_medieval_dagger・wooden_lantern_01・machete・Lantern_01。聖騎士の巻き貝と吊り灯も Poly Haven（CC0）：lambis_shell・brass_diya_lantern。布・革・錆・汚れの写真は Poly Haven（CC0）：hessian_230・hessian_380・poly_wool_herringbone・knitted_fleece・denim_fabric_05・brown_leather・fabric_leather_02・rust_coarse_01・fine_grained_wood・brushed_concrete_2・blue_plaster_weathered。聖騎士の鎧と布：rusty_metal_02・green_metal_rust・rough_linen・quatrefoil_jacquard_fabric・caban。書庫番の腰の本と背の書物の形は Poly Haven（CC0）の book_encyclopedia_set_01（色は描き直す）、紙と骨の写真は decrepit_wallpaper・clay_plaster。最初の灯持ちの焔の腕の下地と焼けて割れた革の写真は pine_bark・mud_cracked_dry_03、刺繍と型押しの唐草は floral_jacquard。道中の敵：屍犬の素体と動きは Quaternius「Ultimate Animated Animal Pack」の Wolf（CC0 1.0）。墓守の帽子・鋤・手提げ灯は Poly Haven（CC0）の fishermans_hat・rusted_spade_01・wooden_lantern_01。敵の顔ぶれの設計は [DESIGN-enemies.md](DESIGN-enemies.md)。
 
 宿敵の技の音は、すべて CC0 の録音：Kenney「Impact Sounds」「RPG Audio」、OpenGameArt の「150 Combat Sound Effects」(untamedpixels)・「80 CC0 RPG SFX」「80 CC0 creature SFX」「40 CC0 water/splash/slime SFX」「75 CC0 breaking/falling/hit SFX」(rubberduck)・「20 Sword Sound Effects」「Bones Rattle」(StarNinjas)・「Fire Staff Sound Effects」(LEGIT Audio)・「Creepy incoherent chanting」・「Demon voice」・「Deep bone crack/break SFX」・「Metal footsteps on concrete」・「Metal clang, explosions, zing」・「Misc SFX pack」・「Fireball」(Julien Matthey)。使った音の一覧は `tools/fx/sfx_bank.py` にある。
 
