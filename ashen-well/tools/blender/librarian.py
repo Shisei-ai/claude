@@ -1246,8 +1246,8 @@ if RENDER:
     fs.append(studio.shoot(os.path.join(RENDER, 'fin_torso.png'), 25, dist=2.2, h=1.5, tgt=1.4, lens=60))
     studio.sheet(fs, 4, os.path.join(RENDER, 'final.png'))
     # 主人公の目の高さから見上げる
-    studio.shoot(os.path.join(RENDER, 'fin_low.png'), 18, dist=3.4, h=.95, tgt=1.85, lens=26, res=(900, 1200))
-    for nm2, ang, d_, h_, t_ in (('detail_front', 20, 2.4, 1.6, 1.4), ('detail_back', 160, 2.8, 1.7, 1.4), ('detail_sword', 330, 2.0, 1.0, .7)):
+    studio.shoot(os.path.join(RENDER, 'fin_low.png'), 18, dist=2.7, h=.95, tgt=1.6, lens=24, res=(900, 1200))
+    for nm2, ang, d_, h_, t_ in (('detail_front', 20, 2.4, 1.6, 1.4), ('detail_back', 165, 2.4, 1.9, 1.6), ('detail_sword', 330, 2.0, 1.0, .7)):
         studio.shoot(os.path.join(RENDER, f'fin_{nm2}.png'), ang, dist=d_, h=h_, tgt=t_, lens=55, res=(900, 1200))
     stand(False)
     log('絵')

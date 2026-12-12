@@ -184,7 +184,7 @@ def paint(R, names, J, seed=23, tex=None, edges=None):
         trim = smooth(.016, .01, de)
         band = smooth(.045, .04, de) * smooth(.024, .03, de)
         bt = script(ucyl + z * .3, de * 3 + z * .0, k, .02, .006, seed + 11, .3) * band
-        c = lerp(c, srgb(0x58261a) * (.8 + .4 * n_fine[..., None]), np.clip(band * .35 + bt * .9, 0, 1))
+        c = lerp(c, srgb(0x58261a) * (.8 + .4 * n_fine[..., None]), np.clip(band * .15 + bt * .55, 0, 1))
         c = lerp(c, c * 1.6 + srgb(0x1a1410) * .2, trim[..., None] * .5)
         c = dirty(c, .9, .8)
         c, ch = scorch(c, de, .02, .5)
@@ -256,7 +256,7 @@ def paint(R, names, J, seed=23, tex=None, edges=None):
         emblem = np.clip(ring + flame, 0, 1) * back_face
         worn = smooth(.45, .7, fbm(P, 24, 3, seed + 44))
         gold = GOLD * (.7 + .4 * n_fine[..., None])
-        g = np.clip((frame + emblem) * (1 - worn * .7), 0, 1)
+        g = np.clip((frame + emblem) * (1 - worn * .35), 0, 1)
         c = lerp(c, gold, g * .85)
         c = dirty(c, .7, .3)
         put('bookcover', c, disp('oldleather', k, .35) * .0012 - (frame + emblem) * .0006, np.clip(.75 - g * .35, 0, 1), g * .7)
