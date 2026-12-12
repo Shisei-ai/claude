@@ -86,7 +86,7 @@ log('左腕', round((J['l-hand'] - J['l-shoulder']).length, 3), 'm（右', round
 
 def thin_limbs():
     """手足と首を細く（痩せた体）。亡者ほどではない"""
-    K = {'uarm': .16, 'farm': .14, 'thigh': .14, 'shin': .12, 'neck': .12}
+    K = {'uarm': .16, 'farm': .14, 'thigh': .14, 'shin': .12, 'neck': .07}
     for i in range(len(V)):
         p = Vector(V[i])
         k, t = G.classify(S, p)
@@ -154,42 +154,23 @@ def f_face(p, n):
 
 
 carve(f_face)
-# 目：まぶたごと無い。黒い穴（器の形の内張り）
-G.delete_faces(body, lambda c: any(((c.x - E[s].x) / .017) ** 2 + ((c.z - E[s].z - .001) / .011) ** 2 < 1 and c.y < E[s].y + .006 for s in ('l', 'r')))
-eyes = None
-for s in ('l', 'r'):
-    bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=14, v_segments=8, radius=1)
-    c0 = E[s] + Vector((0, .014, .001))
-    for v in bm.verts:
-        v.co = c0 + Vector((v.co.x * .024, v.co.y * .026, v.co.z * .016))
-    bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < E[s].y - .004], context='VERTS')
-    me = bpy.data.meshes.new('socket' + s)
-    bm.to_mesh(me)
-    bm.free()
-    o = bpy.data.objects.new('socket' + s, me)
-    bpy.context.scene.collection.objects.link(o)
-    eyes = o if eyes is None else G.join([eyes, o], 'eyes')
-eyes.name = 'eyes'
-G.setmat(eyes, G.mat('hole', lin(0x050404), .9))
-# 口：唇の隙間を黒い穴に（歯は無い。灰が固まって口だけ開いている）
+# 目と口：穴は開けず、深くくぼませる（黒は質感で描く。面を減らしても縁がぎざぎざにならない）
 teeth_ref = human.make(H, 'tref', {'helper-upper-teeth', 'helper-lower-teeth'}, uv=False)
 MZ = sum(v.co.z for v in teeth_ref.data.vertices) / len(teeth_ref.data.vertices)
 bpy.data.objects.remove(teeth_ref)
 J['lips'] = Vector((0, J['mouth'].y, MZ))
-G.delete_faces(body, lambda c: (c.x / .02) ** 2 + ((c.z - MZ) / .009) ** 2 < 1 and c.y < J['mouth'].y - .04)
-bm = bmesh.new()
-bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=1)
-for v in bm.verts:
-    v.co = Vector((0, J['mouth'].y - .02, MZ)) + Vector((v.co.x * .024, v.co.y * .02, v.co.z * .013))
-bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y < J['mouth'].y - .03], context='VERTS')
-mo = bpy.data.meshes.new('mouthhole')
-bm.to_mesh(mo)
-bm.free()
-mouth = bpy.data.objects.new('mouthhole', mo)
-bpy.context.scene.collection.objects.link(mouth)
-eyes = G.join([eyes, mouth], 'eyes')
-G.setmat(eyes, G.mat('hole', lin(0x050404), .9))
+for v in bv:
+    p = v.co
+    k = 0
+    for s in ('l', 'r'):
+        d2 = ((p.x - E[s].x) / .019) ** 2 + ((p.z - E[s].z - .001) / .013) ** 2
+        if d2 < 1 and p.y < E[s].y + .008:
+            k = max(k, .014 * (1 - d2) ** .5)
+    d2 = (p.x / .022) ** 2 + ((p.z - MZ) / .01) ** 2
+    if d2 < 1 and p.y < J['mouth'].y - .035:
+        k = max(k, .012 * (1 - d2) ** .5)
+    p.y += k
+body.data.update()
 G.setmat(body, M['skin'])
 log('体')
 
@@ -213,9 +194,9 @@ G.solidify(trou, .003)
 G.setmat(trou, M['trou'])
 boots = human.make(H, 'boots', {'helper-tights'}, G.region(S, {'shin.*': (.42, 1), 'foot.*': (0, 1)}))
 G.smooth(boots, 4, .5)
-G.inflate(boots, .014)
+G.inflate(boots, .009)
 G.push_from(boots, trou, .004)
-G.push_from(boots, body, .01)
+G.push_from(boots, body, .007)
 G.noise_push(boots, .003, 30, 4)
 G.decimate(boots, .6)
 G.solidify(boots, .004)
@@ -244,7 +225,7 @@ prev = None
 for r in range(NR):
     t = r / (NR - 1)
     z = ztop - (ztop - zbot) * t
-    hw = .1 + .13 * sstep(.15, .38, t) + .02 * t          # 胸当ては細く、腰から下は広い
+    hw = .1 + .085 * sstep(.15, .38, t) + .012 * t        # 胸当ては細く、腰から下は腰幅ほど（広げると裾の広い服に見える）
     row, base = [], []
     for c in range(NC):
         u = c / (NC - 1) * 2 - 1
@@ -254,7 +235,7 @@ for r in range(NR):
         if prev is not None:
             y = min(y, prev[c] + .004)                    # 下へはまっすぐ垂れる（体から離れていく）
         base.append(y)
-        row.append(Vector((x, y + (u * u) * (.03 + .05 * sstep(.3, .6, t)), z)))     # 脇へ回り込む
+        row.append(Vector((x, y + (u * u) * (.02 + .03 * sstep(.3, .6, t)), z)))     # 脇へ回り込む
     grid.append(row)
     prev = base
 bm = bmesh.new()
@@ -440,7 +421,7 @@ GEAR = []
 # 帽子：つばを広げ、前と脇を垂らす。頭の上にかぶせる
 hat = import_pid('fishermans_hat', .2)
 co = np.array([v.co for v in hat.data.vertices])
-hs = .205 / (co[:, 0].max() - co[:, 0].min()) * 2     # つばの幅を 41cm に
+hs = .19 / (co[:, 0].max() - co[:, 0].min()) * 2      # つばの幅を 38cm に
 crown_r = .075 / hs
 for v in hat.data.vertices:
     x, y, z = v.co
@@ -468,7 +449,7 @@ def socket(bone):
     return h, x, fwd, upv
 
 
-# 鋤：柄を 1.5 倍に伸ばした墓掘りの鋤。刃は小指の側（構えると下）、T の握りは親指の側
+# 鋤：柄を 1.5 倍に伸ばした墓掘りの鋤。T の握りの近くを持ち、刃は親指の側（剣と同じ向き：剣の素材の振りで刃先が先に走る）
 sp = import_pid('rusted_spade_01', .14)
 co = np.array([v.co for v in sp.data.vertices])
 blade_top = float(co[(np.abs(co[:, 0]) > .035) & (co[:, 2] < 0)][:, 2].max()) + .02     # 刃の上端（T の握りも幅があるので下半分だけで測る）
@@ -478,16 +459,17 @@ for v in sp.data.vertices:
         v.co.z = blade_top + (v.co.z - blade_top) * 1.55
 co = np.array([v.co for v in sp.data.vertices])
 ztop_ = float(co[:, 2].max())
-zg = ztop_ - .5                                   # 握り：T の握りから 50cm 下
+zg = ztop_ - .28                                  # 握り：T の握りから 28cm 下（刃先まで長く取って間合いを稼ぐ）
+log('鋤：握りから刃先', round(zg - float(co[:, 2].min()), 3), 'm')
 h, x, fwd, upv = socket('grip.R')
-Mw = Matrix(((x.x, upv.x, fwd.x, h.x), (x.y, upv.y, fwd.y, h.y), (x.z, upv.z, fwd.z, h.z), (0, 0, 0, 1)))
+Mw = Matrix(((x.x, upv.x, fwd.x, h.x), (x.y, upv.y, fwd.y, h.y), (x.z, upv.z, fwd.z, h.z), (0, 0, 0, 1))) @ Matrix.Rotation(math.pi, 4, 'X')
 sp.data.transform(Mw @ Matrix.Translation((0, 0, -zg)))
 sp['rigid'] = 'hand.R'
 GEAR.append(sp)
 # 柄の刻み目：数えた棺の数。握りの下から刃の上まで、横に並ぶ暗い切り込み
 nb_ = bmesh.new()
 shaft_r = .016
-for i in range(26):
+for i in range(30):
     zz = zg - .08 - i * .022 - (i // 5) * .012
     if zz < blade_top + .05:
         break
@@ -538,11 +520,10 @@ for o in cords:
         skin.copy(apron, o, fallback='chest')        # 前掛けの上に下がる物は、前掛けと同じに動く（めり込まない）
 for o in tags + irons:
     skin.copy(apron, o, fallback='chest')
-skin.rigid(eyes, 'head')
 skin.rigid(notch, 'hand.R')
 for o in GEAR:
     skin.rigid(o, o['rigid'])
-MESHES = [body, eyes, shirt, trou, boots, apron, cape, hood] + cords + tags + irons + [notch] + GEAR
+MESHES = [body, shirt, trou, boots, apron, cape, hood] + cords + tags + irons + [notch] + GEAR
 for o in MESHES:
     skin.finish(o)
 bpy.data.objects.remove(wsrc)
@@ -563,7 +544,7 @@ def stance(on=True):
             m = o.modifiers.new('arm', 'ARMATURE')
             m.object = arm
     rot = {'spine': [((1, 0, 0), 14)], 'chest': [((1, 0, 0), 16)], 'neck': [((1, 0, 0), -2)], 'head': [((1, 0, 0), -14)],
-           'upper_arm.R': [((1, 0, 0), -18), ((0, 1, 0), 6)], 'forearm.R': [((1, 0, 0), -78)],
+           'upper_arm.R': [((1, 0, 0), -12), ((0, 1, 0), 6)], 'forearm.R': [((1, 0, 0), -30)],
            'upper_arm.L': [((1, 0, 0), -138), ((0, 1, 0), -18)], 'forearm.L': [((1, 0, 0), -22)],
            'thigh.L': [((1, 0, 0), 6)], 'shin.L': [((1, 0, 0), -10)], 'thigh.R': [((1, 0, 0), -8)], 'shin.R': [((1, 0, 0), -6)]}
     for k, rs in rot.items():
@@ -618,7 +599,7 @@ for o in MESHES:
     for md in [m_ for m_ in o.modifiers if m_.type == 'ARMATURE']:
         o.modifiers.remove(md)
 CLOTH = [o for o in MESHES if o not in GEAR]
-DENS = {'body': 1.7, 'eyes': .6, 'apron': 1.1}
+DENS = {'body': 1.7, 'apron': 1.1}
 for o in CLOTH:
     X.unwrap(o, 'smart')
     if o.name in ('shirt', 'trou', 'boots', 'apron', 'cape'):
@@ -712,7 +693,7 @@ for o in GEAR:
 MESHES = [gk] + GEAR
 log('素材')
 
-if RENDER:
+if RENDER and STAGE == 'tex':
     os.makedirs(RENDER, exist_ok=True)
     shoot_set('fin')
     for nm2, ang, d_, h_, t_ in (('detail_front', 15, 1.7, 1.25, 1.0), ('detail_back', 165, 1.9, 1.3, 1.05)):
@@ -724,7 +705,9 @@ if RENDER:
 if STAGE == 'tex':
     sys.exit(0)
 
-# ---------- 一つにまとめて書き出す（動きはまだ無い：形を確かめてから付ける）----------
+# ---------- 一つにまとめ、骨に結び、動きを作って書き出す ----------
+import pose as PZ, gravekeeper_anim
+stance(False)
 for o in MESHES:
     for md in [m_ for m_ in o.modifiers if m_.type == 'ARMATURE']:
         o.modifiers.remove(md)
@@ -739,12 +722,51 @@ gk.name = 'gravekeeper'
 skin.finish(gk)
 skin.bind([gk], arm)
 log('まとめ', [s_.material.name for s_ in gk.material_slots], sum(len(p.vertices) - 2 for p in gk.data.polygons))
+for pb in arm.pose.bones:
+    pb.rotation_mode = 'QUATERNION'
+    pb.rotation_quaternion = (1, 0, 0, 0)
+    pb.location = (0, 0, 0)
+scn = bpy.context.scene
+scn.render.fps = 30
+SOL = PZ.Solver(arm)
+acts = gravekeeper_anim.build(arm, SOL)
+arm['loco'] = __import__('json').dumps({k: round(v, 3) for k, v in gravekeeper_anim.HA.LOCO.items()})
+arm.animation_data.action = acts['idle']
+if hasattr(arm.animation_data, 'action_slot') and arm.animation_data.action_slot is None and len(acts['idle'].slots):
+    arm.animation_data.action_slot = acts['idle'].slots[0]
+log('動き', len(acts))
 bpy.ops.object.select_all(action='DESELECT')
 arm.select_set(True)
 gk.select_set(True)
 os.makedirs(os.path.dirname(os.path.abspath(OUT)), exist_ok=True)
-bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format='GLB', use_selection=True, export_animations=False,
-                          export_skins=True, export_yup=True, export_apply=False, export_def_bones=False, export_texcoords=True,
-                          export_normals=True, export_vertex_color='NONE', export_image_format='WEBP', export_image_quality=80,
-                          export_extras=True, export_tangents=False, export_materials='EXPORT')
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(OUT), export_format='GLB', use_selection=True, export_animations=True,
+                          export_animation_mode='ACTIONS', export_force_sampling=True, export_frame_step=2,
+                          export_optimize_animation_size=True, export_skins=True, export_yup=True, export_apply=False,
+                          export_def_bones=False, export_texcoords=True, export_normals=True, export_vertex_color='NONE',
+                          export_reset_pose_bones=True, export_image_format='WEBP', export_image_quality=80, export_extras=True,
+                          export_tangents=False, export_materials='EXPORT')
 log('書き出し', OUT, os.path.getsize(OUT) // 1024, 'KB')
+
+if RENDER:
+    import studio
+
+
+    def at(nm_, u):
+        a = acts[nm_]
+        arm.animation_data.action = a
+        if hasattr(arm.animation_data, 'action_slot') and len(a.slots):
+            arm.animation_data.action_slot = a.slots[0]
+        scn.frame_set(int(round(u * a.frame_range[1])))
+        bpy.context.view_layer.update()
+    fs = []
+    for nm_, u, ang in (('idle', 0, 20), ('walk', .25, 70), ('sweep', .3, 30), ('sweep', .4, 30), ('sweep_b', .4, 330), ('slam', .3, 80),
+                        ('slam', .42, 80), ('scoop', .26, 60), ('scoop', .45, 60), ('raise', .45, 30), ('stun', .9, 40), ('death', 1, 60)):
+        at(nm_, u)
+        fs.append(studio.shoot(os.path.join(RENDER, f'anim_{nm_}_{int(u * 100)}.png'), ang, dist=4.4, h=1.2, tgt=.95))
+    studio.sheet(fs, 4, os.path.join(RENDER, 'anim.png'))
+    at('idle', 0)
+    fs = [studio.shoot(os.path.join(RENDER, f'turn_{a:03d}.png'), a, dist=4.4, h=1.25, tgt=1.0) for a in (0, 45, 90, 135, 180, 225, 270, 315)]
+    fs.append(studio.shoot(os.path.join(RENDER, 'turn_face.png'), 15, dist=.9, h=1.35, tgt=1.35, lens=60))
+    fs.append(studio.shoot(os.path.join(RENDER, 'turn_chest.png'), 25, dist=1.4, h=1.25, tgt=1.1, lens=60))
+    studio.sheet(fs, 5, os.path.join(RENDER, 'turn.png'))
+    log('絵（動き）')

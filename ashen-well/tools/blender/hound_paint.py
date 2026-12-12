@@ -100,10 +100,10 @@ def paint(R, names, seed=5, tex=None, rift=((.0, -.27, .67), (.0, -.22, .7), (.0
         c = lerp(c, SOOT, tear * .6)
     # 脇腹の裂け目のまわり：焼け焦げ
     char = np.zeros_like(x)
-    for r in rift:
+    for r in rift:                       # 裂け目の筋に沿った点（メートル）。筋のすぐ脇だけ焦げる
         r = A(r, np.float32)
-        d = np.sqrt((y - r[1]) ** 2 + ((z - r[2]) * .6) ** 2)
-        char = np.maximum(char, smooth(.06, .015, d) * (x > .02))
+        d = np.sqrt((x - r[0]) ** 2 + (y - r[1]) ** 2 + (z - r[2]) ** 2)
+        char = np.maximum(char, smooth(.03, .006, d) * (x > .02))
     char = smooth(.25, .6, char * (.55 + .9 * fbm(P, 45, 3, seed + 51)))
     c = lerp(c, lerp(srgb(0x3a1a0c), SOOT, smooth(.3, .8, char)), np.clip(char * 1.4, 0, 1))
     # 口：めくれた唇の内側の歯茎

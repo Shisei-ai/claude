@@ -164,6 +164,10 @@ kx = 1 - .1 * sm(-1.25, -.9, y) - .17 * sm(-.5, -.1, y) * (1 - sm(.35, .7, y)) +
 wt2 = w_tor ** 1.5
 D[:, 2] += np.where(low, (zax - z) * (1 - kd), 0) * wt2
 D[:, 0] += x * (kx - 1) * wt2
+# 胸を深く：肋の籠の下へ竜骨のように張り出す（細い腰との落差で、痩せた猟犬の輪郭に）
+keel = sm(-1.2, -1.0, y) * (1 - sm(-.55, -.25, y)) * sm(.22, .5, zax - z) * w_tor
+D[:, 2] -= .1 * keel
+D[:, 0] -= x * .14 * keel
 
 # 2) 手足：骨の線へ寄せて細く。関節（肘・膝・飛節）と足先は細くしない
 LEG = {'FrontUpperLeg': .32, 'FrontLowerLeg': .38, 'BackLeg': .22, 'BackUpperLeg': .3, 'BackLowerLeg': .36}
@@ -178,16 +182,27 @@ for s in ('L', 'R'):
         mid = sm(0, .22, t) * sm(1, .78, t)
         f = K * (.2 + .8 * mid) * w * sm(.12, .3, z)
         D[:] += (q - P) * f[:, None]
+# 足先を小さく：太い手袋のように見えないよう、足首から下を足の芯へ寄せる
+for s in ('L', 'R'):
+    for k in ('FrontLowerLeg', 'BackLowerLeg'):
+        w = gw(f'{k}.{s}') * sm(.32, .14, z)
+        sel = w > .5
+        if not sel.any():
+            continue
+        c_ = P[sel & (z < .15)].mean(0)
+        D[:, 0] += (c_[0] - x) * .24 * w
+        D[:, 1] += (c_[1] - y) * .2 * w
+        D[:, 2] -= z * .1 * w
 # 首を細く（あとで房毛が戻る）、尾を縄のように
 for k, K in (('Neck1', .14), ('Neck2', .16), ('Neck3', .1)):
     a, b = BN[k]
     q, t = seg(P, a, b)
     D[:] += (q - P) * (K * gw(k))[:, None]
-for i in range(2, 9):
+for i in range(1, 9):
     k = f'Tail{i}'
     a, b = BN[k]
     q, t = seg(P, a, b)
-    D[:] += (q - P) * (.5 * gw(k) * (1 if i < 8 else .65))[:, None]
+    D[:] += (q - P) * ((.3 if i == 1 else .62) * gw(k) * (1 if i < 8 else .7))[:, None]
 P += D
 D[:] = 0
 x, y, z = P[:, 0], P[:, 1], P[:, 2]
@@ -516,17 +531,20 @@ G.setmat(collar, MAT['iron'])
 
 # 脇腹の裂け目：左の肋の間に、皮が裂けて残り火が透けるところ（細い光の筋を肋のあいだに）
 rg = bmesh.new()
-for (yy, zz, ln) in ((-.62, 1.55, .16), (-.52, 1.62, .12), (-.71, 1.5, .1)):
+RIFT = []                       # 筋の上の点（メートル）。まわりの焦げを描くのに使う
+for (ss, zz, ln) in ((-.67, 1.56, .26), (-.57, 1.6, .2), (-.77, 1.53, .16)):     # 肋のすき間（s_rib = -.02 + k*.1 の間）
     pts = []
-    for k in range(7):
-        t = k / 6
-        q = Vector((.8, yy + ln * (t - .5) * .3, zz + ln * (t - .5))) * U
-        hit = tree.ray_cast(q, Vector((-1, 0, 0)), 1.0)
+    for k in range(9):
+        t = k / 8
+        z_ = zz + ln * (t - .5)
+        y_ = ss + .3 * (float(np.interp(ss, YB, ZB)) - z_) + .006 * math.sin(k * 2.3)
+        hit = tree.ray_cast(Vector((.8, y_, z_)) * U, Vector((-1, 0, 0)), 1.0)
         if hit[0] is not None:
             pts.append((hit[0] + hit[1] * .002, hit[1]))
+            RIFT.append(tuple(hit[0]))
     vs_ = []
     for k, (p, nn) in enumerate(pts):
-        w_ = .006 * math.sin(math.pi * (k + .5) / len(pts)) + .002
+        w_ = .0045 * math.sin(math.pi * (k + .5) / len(pts)) ** .7 + .0012
         tg = Vector((0, .3, 1)).normalized()
         sd = nn.cross(tg).normalized()
         vs_.append((rg.verts.new(p + sd * w_), rg.verts.new(p - sd * w_)))
@@ -536,6 +554,55 @@ rift = mk('rift', rg)
 G.setmat(rift, GLOW)
 embers.append(rift)
 log('持ち物')
+
+# ---------- 頭の釣り合い：頭蓋を一回り小さく、鼻先を長く細く（丸い頭・短い鼻だと子犬や豚に見える）----------
+# 体の頭の頂点（頭と耳の重みの分だけ）・頭の持ち物・耳の骨を、同じ写しで動かす
+HP = np.array(BN['Head'][0])            # 頭の骨の付け根（元の単位）
+YE = -2.13                              # ここより前（鼻先側）を伸ばす：目のすぐ前
+
+
+def head_warp(Q):
+    q = HP + .9 * (Q - HP)
+    t = np.maximum(YE - q[:, 1], 0)
+    q[:, 1] -= .28 * t
+    q[:, 0] *= 1 - .16 * sm(0, .3, t)
+    q[:, 2] -= .05 * sm(0, .3, t) * np.clip((q[:, 2] - 1.9) / .25, -1, 1)      # 鼻先は上下にも少し細く
+    return q
+
+
+def warp_obj(o, m=None):
+    k = len(o.data.vertices)
+    Q = np.zeros(k * 3)
+    o.data.vertices.foreach_get('co', Q)
+    Q = Q.reshape(-1, 3) / U
+    Q2 = head_warp(Q)
+    if m is not None:
+        Q2 = Q + (Q2 - Q) * m[:, None]
+    o.data.vertices.foreach_set('co', (Q2 * U).ravel())
+    o.data.update()
+
+
+VGb = {g.name: g.index for g in body.vertex_groups}
+hm = np.zeros(len(body.data.vertices))
+for v in body.data.vertices:
+    for g_ in v.groups:
+        nm = body.vertex_groups[g_.group].name
+        if nm == 'Head' or nm.startswith('Ear'):
+            hm[v.index] += g_.weight
+warp_obj(body, np.clip(hm, 0, 1))
+for o in [eyes, teeth] + [e for e in embers if e.name != 'rift']:
+    warp_obj(o)
+for s in ('L', 'R'):
+    c, r = EYE[s]
+    EYE[s] = (head_warp(c[None])[0], r * .9)
+bpy.context.view_layer.objects.active = arm
+bpy.ops.object.mode_set(mode='EDIT')
+for eb in arm.data.edit_bones:
+    if eb.name == 'Head' or eb.name.startswith('Ear'):
+        eb.head = Vector(head_warp(np.array(eb.head)[None] / U)[0] * U)
+        eb.tail = Vector(head_warp(np.array(eb.tail)[None] / U)[0] * U)
+bpy.ops.object.mode_set(mode='OBJECT')
+log('頭の釣り合い')
 
 PROPS = [eyes, teeth, collar]
 MESHES = [body] + PROPS + embers
@@ -632,7 +699,7 @@ R = X.bake_maps(hb, TEX, ao_size=TEX // 2, ao_dist=.12, rest='mk')
 R['cov'] = R['M'] >= 0
 names = [s_.material.name if s_.material else '' for s_ in hb.material_slots]
 EYES_M = [tuple(np.array(EYE[s][0]) * U) for s in ('L', 'R')]
-col_, hgt, rough, metal = hound_paint.paint(R, names, tex=fetch_tex.fetch(), eyes=EYES_M)
+col_, hgt, rough, metal = hound_paint.paint(R, names, tex=fetch_tex.fetch(), eyes=EYES_M, rift=RIFT)
 log('描く', names)
 TD = os.environ.get('TEXDIR') or tempfile.mkdtemp(prefix='hound_tex_')
 os.makedirs(TD, exist_ok=True)

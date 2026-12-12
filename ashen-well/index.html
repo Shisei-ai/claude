@@ -319,7 +319,7 @@ if(isTouch)document.body.classList.add('touch');
 
 /* ================= 世界のデータ ================= */
 const STRATA=[
- {name:'灰の回廊',sub:'王都の地下墓所',wall:'#6b625a',floor:'#4a443e',fog:0x1a1410,dens:.037,amb:[0x8a7460,0x1a1410],flame:0xff8a3d,decor:'coffin',foes:['hollow','hollow','hound']},
+ {name:'灰の回廊',sub:'王都の地下墓所',wall:'#6b625a',floor:'#4a443e',fog:0x1a1410,dens:.037,amb:[0x8a7460,0x1a1410],flame:0xff8a3d,decor:'coffin',foes:['hollow','hollow','hound','gravekeeper']},
  {name:'沈みの聖堂',sub:'水に沈んだ大聖堂',wall:'#56646a',floor:'#33434a',fog:0x0c181e,dens:.039,amb:[0x5a8494,0x0c1618],flame:0x9fd8ff,decor:'pew',water:true,foes:['hollow','wraith','hound','hollow']},
  {name:'骨の書庫',sub:'骨に記された記録庫',wall:'#706a55',floor:'#45412e',fog:0x16150c,dens:.039,amb:[0x7a7650,0x16140a],flame:0xb8ff7a,decor:'shelf',foes:['knight','wraith','hollow','hound']},
  {name:'深淵',sub:'最初の火の眠る底',wall:'#433746',floor:'#251d28',fog:0x180b18,dens:.043,amb:[0x744468,0x180816],flame:0xff4a3a,decor:'crystal',foes:['knight','wraith','hound','knight','hollow']},
@@ -337,6 +337,8 @@ const WORLD=[null,null,null,null];   // 層ごとの素材（読めた時だけ�
 const NUM=['一','二','三','四','五','六','七','八'];
 const ED={
  hollow:{name:'亡者',kind:'hum',hp:70,dmg:18,spd:1.3,sight:11,r:.45,range:2.3,arc:2.2,wind:.85,act:.22,rec:1,poise:10,echo:30,body:0x5b5048,head:0x8c8073,eye:0xff5a2a,blade:1.1,bulk:1,s:1,moves:[['melee',0,1.95,3],['h_combo',0,1.95,2],['h_thrust',3,4.2,1.6]]},
+ gravekeeper:{name:'墓守',kind:'hum',gk:true,hp:95,dmg:21,spd:1.5,sight:12,r:.45,range:3,arc:2.4,wind:.95,act:.22,rec:1,poise:22,echo:55,body:0x3a2a1e,head:0x8a857b,eye:0xffb070,blade:1.6,bulk:1,s:1,
+  moves:[['g_sweep',0,2.9,3],['g_slam',0,2.7,2],['g_scoop',0,2.3,1.6],['g_raise',2.5,16,1.4]]},
  hound:{name:'屍犬',kind:'hound',hp:48,dmg:15,spd:5.4,sight:13,r:.5,range:3.8,wind:.45,act:.35,rec:.9,poise:8,echo:25,body:0x4a3f3a,eye:0xffc04a,lunge:12,s:1,moves:[['melee',1.6,3.8,3],['bite',0,1.7,3]]},
  wraith:{name:'怨霊',kind:'wraith',hp:55,dmg:17,spd:2.3,sight:15,r:.45,range:9,wind:.75,act:.1,rec:1.3,poise:14,echo:40,body:0x6f6a8a,eye:0xb08cff,ranged:true,s:1,moves:[['cast',3,9,3],['volley',3,9,2],['seek',4,12,1.4],['blink',0,2.6,5]]},
  knight:{name:'墓守騎士',kind:'hum',hp:160,dmg:30,spd:2.2,sight:10,r:.55,range:3,arc:2.8,wind:.9,act:.2,rec:1.1,poise:55,echo:90,body:0x3c3e44,head:0x5a5d66,eye:0xff3030,blade:1.6,bulk:1.4,s:1.2,helm:true,moves:[['melee',0,2.5,2],['k_combo',0,2.5,2],['k_delay',0,2.7,1.6],['k_bash',2.8,4.6,1.3]]},
@@ -495,6 +497,12 @@ const ATK={
  h_combo2:{hit:'arc',wind:.6,act:.2,rec:1.15,range:2.4,arc:1.6,style:'o',mul:1.1},
  h_thrust:{hit:'lunge',wind:.9,act:.32,rec:1.2,range:1.9,arc:1.2,lunge:13,style:'t',mul:1.1},
  bite:{hit:'arc',wind:.26,act:.1,rec:.55,range:1.6,arc:1.8,style:'bite',mul:.7},
+ // 墓守：長い鋤の横薙ぎ（返しの薙ぎへ続く）、真上からの振り下ろし、灰すくい（浴びせる）、灯を掲げて眠る亡者を起こす（構えの間に倒せば起きない）
+ g_sweep:{hit:'arc',wind:.95,act:.22,rec:.4,range:2.9,arc:2.6,style:'h',mul:1,chain:'g_sweep2'},
+ g_sweep2:{hit:'arc',wind:.55,act:.22,rec:1.25,range:2.9,arc:2.6,style:'h2',mul:.9},
+ g_slam:{hit:'arc',wind:1.15,act:.18,rec:1.3,range:2.8,arc:1.1,style:'o',mul:1.35,dig:2.3},
+ g_scoop:{hit:'arc',wind:.8,act:.2,rec:1.05,range:2.4,arc:1.9,style:'h',mul:.7,ash:true},
+ g_raise:{hit:'wake',wind:1.6,act:.2,rec:1,style:'cast',mul:0},
  volley:{hit:'shots',wind:.6,act:.7,rec:1.1,n:3,gap:.24,style:'cast',mul:.8},
  seek:{hit:'seek',wind:.9,act:.1,rec:1.2,style:'cast',mul:1.2},
  blink:{hit:'blink',wind:.35,act:.1,rec:.45,style:'cast',mul:0},
@@ -1989,7 +1997,84 @@ function animHollowRig(M,e,dt,vx,vz,mv,stage,k){if(!M.g.visible)return;const R=M
 // 読み込みより先に現れていた亡者を、骨入りの形へ入れ替える
 function swapHollows(){enemies.forEach(e=>{if(e.dead||e.beast||e.boss||e.m.rig||!isHollow(e.d))return;const o=e.m;entGroup.remove(o.g);o.mats.forEach(m=>m.dispose());o.em.dispose();
  e.m=mkHollowRig(e.d);e.m.g.position.copy(o.g.position);e.m.g.rotation.y=e.face;entGroup.add(e.m.g)})}
-const isHollow=d=>d&&d.kind==='hum'&&humVariant(d)==='hollow';
+const isHollow=d=>d&&d.kind==='hum'&&!d.gk&&humVariant(d)==='hollow';
+
+/* ---- 墓守（骨入り）：models/gravekeeper.glb。体・服・帽子・鋤・手提げ灯が一つの形に入っている ----
+   手提げ灯は骨「lantern」：動きでは真下へ向けてあり、ゲームでは振り子として揺らす（歩き・振りで遅れて揺れる）。
+   灯を掲げる技（g_raise）の構えのあいだ、消えたはずの灯の硝子がかすかに灯る（倒せば止められる、の合図） */
+const GK={tpl:null},GK_SCALE=1.1;   // 形の背丈 1.69m。背を丸めて、主人公と同じくらいに見える
+const isGK=d=>d&&d.gk;
+function loadGravekeeper(){if(location.protocol==='file:')return;getBin('models/gravekeeper.glb').catch(()=>getBin('models/gravekeeper.glb.json'))
+ .then(buf=>rigTextures(rigTemplate(parseGLB(buf)))).then(tpl=>{GK.tpl=tpl;gkPrep(tpl);swapRigs(isGK,mkGKRig)}).catch(e=>console.warn('models/gravekeeper.glb を読めないため、手続きで作った墓守で遊ぶ：',e.message))}
+// 灯の骨の「吊り下がる向き」（骨の座標）。休みの形では真下
+function gkPrep(t){const i=t.bones.findIndex(b=>b.name==='lantern');t.li=i;if(i<0)return;
+ const m=t.ibm[i].clone().invert(),q=new T.Quaternion(),p=new T.Vector3(),s=new T.Vector3();m.decompose(p,q,s);t.ldir=new T.Vector3(0,-1,0).applyQuaternion(q.invert())}
+function mkGKRig(d){const t=GK.tpl,g=new T.Group(),b=new T.Group();g.add(b);const em=hdr(d.eye,3.2),mats=[],by={};let glass=null;
+ const matFor=n=>{if(by[n])return by[n];const X=n===t.m0?t.tex:t.mtex[n],q=t.mats[n]||{rough:1,metal:1,col:[1,1,1,1]};
+  const m=new T.MeshStandardMaterial({map:X&&X.map||null,normalMap:X&&X.normalMap||null,normalScale:new T.Vector2(1,-1),roughnessMap:X&&X.orm||null,metalnessMap:X&&X.orm||null,
+   roughness:n===t.m0?1:q.rough,metalness:n===t.m0?1:q.metal,color:n===t.m0?0xffffff:new T.Color(q.col[0],q.col[1],q.col[2]),side:n===t.m0?T.DoubleSide:T.FrontSide,envMapIntensity:.45});
+  by[n]=m;if(/glass/i.test(n))glass=m;else mats.push(m);return m};
+ const R=mkRig(t,matFor),sz=new T.Group();sz.scale.setScalar(GK_SCALE);sz.add(R.root);g.add(sz);R.ph=Math.random();R.it=Math.random()*9;
+ const sh=blob(g,.45);g.scale.setScalar(d.s||1);const lc=t.loco||{};
+ return{g,b,arm:new T.Group(),mats,em,glass,extra:glass?[glass]:[],style:'h',blob:sh,rig:R,ws:GK_SCALE*(d.s||1),cm:null,cmp:null,deathLen:(lc.death||3)+.6,anim:animGKRig}}
+const GCLIP={g_sweep:'sweep',g_sweep2:'sweep_b',g_slam:'slam',g_scoop:'scoop',g_raise:'raise'};
+function animGKRig(M,e,dt,vx,vz,mv,stage,k){if(!M.g.visible)return;const R=M.rig,lc=R.tpl.loco||{},st=e.st;let L,key=st;
+ if(e.dead){L=[['death',clamp(e.deadT/(lc.death||3),0,1),1]];key='dead'}
+ else if(stage){const u=stage===1?.3*k:stage===2?.3+.15*k:.45+.55*k;L=[[GCLIP[e.a]||'sweep',u,1]];key='a'+e.a+(e.chainN||0)}
+ else if(st==='stag')L=[['stag',clamp(e.t/.6,0,1),1]];
+ else if(st==='stun'||st==='held')L=[['stun',clamp(e.t/(st==='held'?2:e.stunDur||2),0,1),1]];
+ else{R.it+=dt;R.ph=(R.ph+dt*mv/((lc.walk||1.37)*M.ws))%1;const w=clamp(mv/.6,0,1);L=[['idle',(R.it/(lc.idle||3.5))%1,1-w],['walk',R.ph,w]];key='loco'}
+ const ch=key!==R.key;rigPose(R,L,null,key,dt);if(ch&&R.fadeT<.2)R.fade=R.fadeT=.2;
+ lampSim(M,e,dt);
+ // 灯を掲げる構え：消えた灯がかすかに灯る（強まるほど、起こすまで近い）
+ if(M.glass){const on=!e.dead&&e.a==='g_raise'&&(stage===1||stage===2)?(stage===1?k*k:1):0;M.gl=(M.gl||0)+(on-(M.gl||0))*Math.min(1,dt*8);
+  M.glass.emissive.setRGB(1.6*M.gl,.75*M.gl,.3*M.gl);
+  if(M.gl>.3&&Math.random()<dt*14*M.gl&&M.cm)spark(M.cm.x+(Math.random()-.5)*.15,M.cm.y+.1,M.cm.z+(Math.random()-.5)*.15,0xffb070,(Math.random()-.5)*.4,.6+Math.random(),(Math.random()-.5)*.4,.5+Math.random()*.4,1.5)}}
+// 手提げ灯の振り子（司祭の香炉と同じ考え）。吊り元は握り、重心は 0.2m 下
+function lampSim(M,e,dt){const R=M.rig,t=R.tpl;if(!(t.li>=0))return;const bn=R.bones[t.li];
+ bn.updateWorldMatrix(true,false);bn.getWorldPosition(_pv);bn.getWorldQuaternion(_pq);
+ const Lc=.2*M.ws;if(!M.cm){M.cm=_pv.clone();M.cm.y-=Lc;M.cmp=M.cm.clone()}
+ const n=Math.max(1,Math.ceil(dt/(1/60))),h=Math.min(dt,.05)/n;
+ for(let i=0;i<n;i++){_pd.subVectors(M.cm,M.cmp).multiplyScalar(.97);M.cmp.copy(M.cm);M.cm.add(_pd);M.cm.y-=9.8*h*h;
+  _pd.subVectors(M.cm,_pv);const l=_pd.length()||1;M.cm.copy(_pv).addScaledVector(_pd,Lc/l);if(M.cm.y<e.y+.12)M.cm.y=e.y+.12}
+ _pw.copy(t.ldir).applyQuaternion(_pq);_pd.subVectors(M.cm,_pv).normalize();_pq2.setFromUnitVectors(_pw,_pd).multiply(_pq);
+ bn.parent.getWorldQuaternion(_pq);bn.quaternion.copy(_pq.invert().multiply(_pq2))}
+// 灯を掲げてよいか：近くに眠る者がいるか、呼び起こした亡者がまだ二体に満たない
+function canRaise(e){if((e.raiseT||0)>wt)return false;
+ for(const o of enemies)if(!o.dead&&o.sleep&&o!==e&&Math.hypot(o.x-e.x,o.z-e.z)<16)return true;
+ return (e.raised||0)<2}
+function gkRaise(e){e.raiseT=wt+9;let n=0;
+ for(const o of enemies)if(!o.dead&&o.sleep&&o!==e&&Math.hypot(o.x-e.x,o.z-e.z)<16){setTimeout(()=>wakeEnemy(o),150+n*220);n++}
+ // 眠る者がいなければ、足もとの灰から亡者を一体起こす（一体の墓守につき二体まで）
+ if(!n&&(e.raised||0)<2){for(let i=0;i<12;i++){const a=Math.random()*6.28,r=2.2+Math.random()*1.6,x=e.x+Math.cos(a)*r,z=e.z+Math.sin(a)*r;
+   if(!freeAt(x,z,.5))continue;const s=addEnemy('hollow',x,z,false,true);s.sleep='rise';s.wake=0;s.echo=Math.round(s.echo*.3);wakeEnemy(s);e.raised=(e.raised||0)+1;break}}
+ tone('sine',660,640,1.4,.05);tone('sine',990,960,1.2,.03);burst(e.x,2.1,e.z,0xffb070,12,2,2)}
+
+/* ---- 屍犬（骨入り）：models/hound.glb。狼の 12 の動き（Quaternius、CC0）がそのまま入っている ----
+   動きの名前：Idle・Walk・Gallop（駆ける）・Gallop_Jump（飛びかかり）・Attack（噛む）・Idle_HitReact1/2（怯む）・Death・Eating（眠りの代わり：灰を食む） */
+const HND={tpl:null},HND_SCALE=1.15;   // 肩の高さ 0.8m → 0.92m（主人公の腰より上）
+function loadHound(){if(location.protocol==='file:')return;getBin('models/hound.glb').catch(()=>getBin('models/hound.glb.json'))
+ .then(buf=>rigTextures(rigTemplate(parseGLB(buf)))).then(tpl=>{HND.tpl=tpl;swapRigs(d=>d&&d.kind==='hound',mkHoundRig)}).catch(e=>console.warn('models/hound.glb を読めないため、手続きで作った屍犬で遊ぶ：',e.message))}
+function mkHoundRig(d){const t=HND.tpl,g=new T.Group(),b=new T.Group();g.add(b);const em=hdr(d.eye,3.2),mats=[];
+ const matFor=n=>{if(n==='glow')return em;const X=t.tex;const m=new T.MeshStandardMaterial({map:X&&X.map||null,normalMap:X&&X.normalMap||null,normalScale:new T.Vector2(1,-1),
+  roughnessMap:X&&X.orm||null,metalnessMap:X&&X.orm||null,roughness:1,metalness:1,side:T.DoubleSide,envMapIntensity:.45});mats.push(m);return m};
+ const R=mkRig(t,matFor),sz=new T.Group();sz.scale.setScalar(HND_SCALE);sz.add(R.root);g.add(sz);R.pw=Math.random();R.pg=Math.random();R.it=Math.random()*9;
+ const sh=blob(g,.55);sh.scale.z=1.9;g.scale.setScalar(d.s||1);const C=t.clips,du=n=>C[n]?C[n].dur:1;
+ return{g,b,arm:new T.Group(),mats,em,style:'bite',blob:sh,rig:R,du,deathLen:du('Death')+.8,anim:animHoundRig}}
+function animHoundRig(M,e,dt,vx,vz,mv,stage,k){if(!M.g.visible)return;const R=M.rig,du=M.du,st=e.st;let L,key=st;R.it+=dt;
+ if(e.dead){L=[['Death',clamp(e.deadT/du('Death'),0,1),1]];key='dead'}
+ else if(e.sleep){L=[['Eating',(R.it/du('Eating'))%1,1]];key='sleep'}   // 眠っている（じっとしている）屍犬は、うずくまって灰を食んでいる
+ else if(stage&&e.a==='melee'){const u=stage===1?.22*k:stage===2?.22+.5*k:.72+.28*k;L=[['Gallop_Jump',u,1]];key='jump'}   // 飛びかかり：溜めで身を沈め、跳ぶ
+ else if(stage){const u=stage===1?.35*k:stage===2?.35+.2*k:.55+.45*k;L=[['Attack',u,1]];key='bite'}
+ else if(st==='stag')L=[['Idle_HitReact1',clamp(e.t/.6,0,1),1]];
+ else if(st==='stun'||st==='held')L=[['Idle_HitReact2',clamp(e.t/.7,0,1),1-clamp((e.t-.6)/.3,0,1)],['Idle_2_HeadLow',(R.it/du('Idle_2_HeadLow'))%1,clamp((e.t-.6)/.3,0,1)]];
+ else{const s=M.g.scale.x*HND_SCALE,w=clamp(mv/.5,0,1),gl=clamp((mv-1.8)/1.8,0,1);R.pw=(R.pw+dt*mv/(.75*s))%1;R.pg=(R.pg+dt*mv/(1.4*s))%1;
+  L=[['Idle',(R.it/du('Idle'))%1,1-w],['Walk',R.pw,w*(1-gl)],['Gallop',R.pg,w*gl]];key='loco'}
+ const ch=key!==R.key;rigPose(R,L,null,key,dt);if(ch&&R.fadeT<.12)R.fade=R.fadeT=.12;
+ M.em.color.set(e.d.eye).multiplyScalar(e.dead?3.2*Math.max(0,1-e.deadT/1.5):stage===1?3.2+3*k:3.2)}   // 飛びかかる前に、目と口の奥の残り火が強まる
+// 読み込みより先に現れていた敵を、骨入りの形へ入れ替える
+function swapRigs(test,mk){enemies.forEach(e=>{if(e.dead||e.beast||e.boss||e.m.rig||!test(e.d))return;const o=e.m;entGroup.remove(o.g);o.mats.forEach(m=>m.dispose());o.em.dispose();
+ e.m=mk(e.d);e.m.g.position.copy(o.g.position);e.m.g.rotation.y=e.face;e.m.g.scale.setScalar(e.sc);entGroup.add(e.m.g)})}
 
 /* ---- 宿敵「灰被りの司祭」（骨入り）：models/priest.glb。読めなければ手続きの形のまま ----
    体・衣・杖・香炉が一つの形に入っている。光る物（目・香炉の火・胸の蝋燭）は素材「glow」で、技の溜めに合わせて強まる。
@@ -2498,7 +2583,7 @@ let enemies=[];
 function clearEnemies(){enemies.forEach(e=>{entGroup.remove(e.m.g);e.m.mats.forEach(m=>m.dispose());e.m.em.dispose();if(e.m.glowM)e.m.glowM.dispose();if(e.m.extra)e.m.extra.forEach(m=>m.dispose())});enemies=[]}
 function addEnemy(type,x,z,boss,summoned){
  const d=boss?Object.assign({kind:'hum',s:2.1,bulk:1.3,r:.6,poise:140,sight:40},BOSSES[L.f>>1]):ED[type];
- const m=boss?1:1+.18*L.f,model=d.kind==='hound'?mkHound(d):d.kind==='wraith'?mkWraith(d):!boss&&HOL.tpl&&isHollow(d)?mkHollowRig(d):boss&&PRI.tpl&&isPriest(d)?mkPriestRig(d):boss&&PAL.tpl&&isPaladin(d)?mkPaladinRig(d):boss&&LIB.tpl&&isLibrarian(d)?mkLibrarianRig(d):boss&&FL.tpl&&isFirstLamp(d)?mkFirstLampRig(d):mkHum(d);entGroup.add(model.g);
+ const m=boss?1:1+.18*L.f,model=d.kind==='hound'?(HND.tpl?mkHoundRig(d):mkHound(d)):!boss&&GK.tpl&&isGK(d)?mkGKRig(d):d.kind==='wraith'?mkWraith(d):!boss&&HOL.tpl&&isHollow(d)?mkHollowRig(d):boss&&PRI.tpl&&isPriest(d)?mkPriestRig(d):boss&&PAL.tpl&&isPaladin(d)?mkPaladinRig(d):boss&&LIB.tpl&&isLibrarian(d)?mkLibrarianRig(d):boss&&FL.tpl&&isFirstLamp(d)?mkFirstLampRig(d):mkHum(d);entGroup.add(model.g);
  const e={d,type,boss,summoned,x,z,hx:x,hz:z,face:Math.random()*6.28,hp:d.hp*m,max:d.hp*m,dmg:d.dmg*(boss?1:m),echo:Math.round(d.echo*(boss?1:1+.3*L.f)),
   y:gh(x,z),st:'idle',t:0,cd:1,alert:false,m:model,poiseD:0,poiseT:0,hitId:-1,flash:0,dead:false,deadT:0,phase:1,a:null,done:false,wx:x,wz:z,wt:0,r:d.r*(d.s||1),sc:d.s||1,walk:0,vx:0,vz:0,kx:0,kz:0,lastX:x,lastZ:z,hover:Math.random()*6,showT:0,dmgAcc:0,dmgT:0,stunDur:2};
  enemies.push(e);return e}
@@ -3569,7 +3654,7 @@ const VKEY=[{name:'霊廟の鍵',x:'墓守頭が腰に下げていた鍵。王�
  {name:'祠の封鍵',x:'熾火で黒く焼けた鍵。握ると、かすかに脈打つ。',ef:'封じられた祠の錠を開ける。錠に差すと、鍵は錠に残る。'}];
 for(let f=0;f<8;f++)ITEMS['vk'+f]=VKEY[f>>1];
 // 精鋭：その階を巡回し、宝物庫の鍵を持つ。取り巻きを連れている
-const ELITE=[{type:'hollow',name:'墓守頭',esc:['hound','hound']},{type:'knight',name:'古参の聖騎士',esc:['hollow']},{type:'knight',name:'衛士長',esc:['hollow']},{type:'knight',name:'黒衣の騎士',esc:['hound']}];
+const ELITE=[{type:'gravekeeper',name:'墓守頭',esc:['hound','hound']},{type:'knight',name:'古参の聖騎士',esc:['hollow']},{type:'knight',name:'衛士長',esc:['hollow']},{type:'knight',name:'黒衣の騎士',esc:['hound']}];
 // 罠：層ごとの飛ぶもの（書庫には罠がない）
 const TRAP=[{kind:'dart',col:0x2a2420,dmg:20,spd:17},{kind:'water',col:0x9fd8ff,dmg:15,spd:13},null,{kind:'fire',col:0xff5a2a,dmg:19,spd:12}];
 // 効いている消耗品（残り秒）
@@ -3653,7 +3738,7 @@ function buildVaults(){const V=L.X.vaults;L.vaults=V||[];L.vprops=[];L.locks=[];
      for(let k=0;k<4;k++)pb.add('bone',Gs(.13,8,6),0xc8bda8,(k-1.5)*.7,1.05,0,0,R(),0,1,.9,1.1);pb.at();circ(x,z,.9)}
     for(let k=0;k<4;k++)brk(-D/2+1.4+R()*(D-2.8),(k%2?1:-1)*(Wd/2-.75),'urn',.9+R()*.3);
     {const[x,z]=at(back-.3,(F.ent>0?1:-1)*(sideW-.3));prop('candle',x,z,0,2.2);fl(x,z,.95);light(x,z,.8,4)}
-    fragAt(0,fq);sleeper('hollow',-.2,0,'rise',4.2);ashMound(...at(-.2,0),s)}
+    fragAt(0,fq);sleeper('hollow',-.2,0,'rise',4.2);ashMound(...at(-.2,0),s);awake('gravekeeper',back-.9,-(F.ent>0?1:-1)*.7)}   // 納骨堂の墓守：灰の山に眠る亡者を、灯で起こす
    else if(K==='guard'){
     {const[x,z]=at(.2,0);pb.at(x,0,z,ry+Math.PI/2);pb.add('wood',Gb(2.2,.08,1),0x3a2a1e,0,.82,0);[[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b])=>pb.add('wood',Gb(.08,.8,.08),0x2a1e16,a*.95,.4,b*.4));
      pb.add('metal',Gc(.09,.07,.14,8),0x4a453e,.3,.93,.1);pb.add('bone',Gs(.06,6,5),0xd8cfb8,-.4,.9,-.2);pb.add('wood',Gb(.5,.02,.35),0x8a7a5a,-.1,.87,.15,0,.3,0);pb.at();circ(x,z,1.05)}
@@ -3677,7 +3762,9 @@ function buildVaults(){const V=L.X.vaults;L.vaults=V||[];L.vprops=[];L.locks=[];
     for(const q of[-1,1]){const[x,z]=at(back-.2,q*(Wd/2-.7));prop('bust',x,z,ry,1.6,1.05);L.dressPed=(L.dressPed||[]).concat([[x,z,.75,1.05,ry]]);circ(x,z,.5);
      const[bx,bz]=at(D/2-.12,q*1.1);pb.at(bx,0,bz,ry);pb.add('cloth',tatter(new T.PlaneGeometry(.9,2.6,3,6),.12,f*7+q),new T.Color(0x5a1414),0,2.4,0);pb.add('metal',Gb(.25,.25,.02),0xb8913a,0,2.9,.01,0,0,Math.PI/4);pb.at()}
     for(let k=0;k<6;k++){const[x,z]=at(-D/2+1.3+k*.5,(k%2?1:-1)*(Wd/2-.4));prop('candle',x,z,0,1.6+R());if(k%2===0)fl(x,z,.75+R()*.2)}
-    light(F.cx,F.cz,1.5,7,0xffc070);fragAt(-.8,fq)}}
+    light(F.cx,F.cz,1.5,7,0xffc070);fragAt(-.8,fq);
+    // 霊廟の番：墓守が棺を数えている。両脇の灰に亡者が眠る（近づくか、墓守が灯を掲げると起きる）
+    awake('gravekeeper',-.9,(F.ent>0?-1:1)*.6);sleeper('hollow',-.3,(Wd/2-1.1),'rise',2.4);sleeper('hollow',-.3,-(Wd/2-1.1),'rise',2.4)}}
   else if(s===1){
    if(K==='chapel'){
     {const[x,z]=at(D/2-.8,0);L.dressPed=(L.dressPed||[]).concat([[x,z,1.3,.45,ry]]);prop('statue',x,z,ry,1.2,.45);circ(x,z,.9);light(x,z,2.4,6,0xb8d8ff)}
@@ -4509,7 +4596,7 @@ function updEnemy(e,dt){
  if(e.st==='move'){
   let a=null;
   if(e.boss){a=bossPick(e,d,dt)}
-  else if(shoot&&e.cd<=0){const pool=D.moves.filter(m=>d>=m[1]&&d<=m[2]*e.sc&&(see||m[1]>=2.5));let tw=0;pool.forEach(m=>tw+=m[3]);let r=Math.random()*tw;for(const m of pool){r-=m[3];if(r<=0){a=m[0];break}}}
+  else if(shoot&&e.cd<=0){const pool=D.moves.filter(m=>d>=m[1]&&d<=m[2]*e.sc&&(see||m[1]>=2.5)&&(m[0]!=='g_raise'||canRaise(e)));let tw=0;pool.forEach(m=>tw+=m[3]);let r=Math.random()*tw;for(const m of pool){r-=m[3];if(r<=0){a=m[0];break}}}
   if(a){e.a=a;e.lastA=a;e.st='wind';e.t=0;e.done=false;e.chainN=0;e.landed=0;e.wv=wvar(a);setAoe(e,toP,d);if(e.boss)SFX.tell(a)}
   else if(e.boss){const ai=BAI[L.f>>1],pf=ai.pref;let f=d>pf+.6?1:d<pf-1.2?-.6:0;e.strT=(e.strT||0)-dt;if(e.strT<=0){e.strT=1.6+Math.random()*1.6;e.strD=Math.random()<.5?1:-1}
    const sd=f===0||Math.abs(d-pf)<1.5?.45*e.strD:0;mvx=(dx/d*f-dz/d*sd)*spd;mvz=(dz/d*f+dx/d*sd)*spd}
@@ -4604,8 +4691,11 @@ function strikeStart(e,toP){const D=e.d,A=ATK[e.a],dmg=atkDmg(e),h=A&&A.hit,hz=b
  else if(h==='leap'){e.jx=e.x;e.jz=e.z;const a=Math.atan2(P.x-e.x,P.z-e.z),r=Math.min(Math.hypot(P.x-e.x,P.z-e.z),16);e.sx=e.x+Math.sin(a)*r;e.sz=e.z+Math.cos(a)*r;e.face=a;SFX.swing()}
  else if(h==='retreat'){burst(e.x,1,e.z,D.eye,16,3,3);const ar=L.arena;for(let i=0;i<60;i++){const x=cc(ar.x)+Math.random()*(ar.w-1)*C,z=cc(ar.y)+Math.random()*(ar.h-1)*C;const pd=Math.hypot(x-P.x,z-P.z);
    if(pd>9&&pd<15&&freeAt(x,z,e.r+.3)&&los(x,z,P.x,P.z)){e.x=x;e.z=z;e.face=Math.atan2(P.x-x,P.z-z);break}}burst(e.x,1,e.z,D.eye,16,3,3);SFX.orb()}
+ else if(h==='wake'){gkRaise(e)}
  else if(h==='summon'){e.sumT=18;const n=enemies.filter(o=>o.summoned&&!o.dead).length;for(let i=0;i<Math.min(2,(e.phase>1?3:2)-n);i++){const a=Math.random()*6.28,s=addEnemy('hollow',e.x+Math.cos(a)*3,e.z+Math.sin(a)*3,false,true);s.alert=true;burst(s.x,1,s.z,0xb8ff7a,10,2,3)}}
  else SFX.swing();
+ if(A&&A.ash){const f=e.face;for(let i=0;i<26;i++){const a=f+(Math.random()-.5)*1.3,v=3+Math.random()*4;spark(e.x+Math.sin(f)*1.4,.5+Math.random()*.6,e.z+Math.cos(f)*1.4,Math.random()<.8?0x8a857c:0x5a5048,Math.sin(a)*v,1.2+Math.random()*1.8,Math.cos(a)*v,.6+Math.random()*.5,-3)}}
+ if(A&&A.dig){const f=e.face,x=e.x+Math.sin(f)*A.dig*e.sc,z=e.z+Math.cos(f)*A.dig*e.sc;setTimeout(()=>{if(!e.dead){burst(x,.15,z,0x6a5e50,14,4,3);cam.shake=Math.max(cam.shake,.15)}},60)}
  if(e.m.fx)e.m.fx(e,h);
  if(hz){BFX.hush--;bfxStrike(e,h,A)}}
 function strike(e,dt,d){const D=e.d,A=ATK[e.a],dmg=atkDmg(e),h=A&&A.hit,act=A?A.act:D.act;
@@ -4774,10 +4864,10 @@ function loop(now){requestAnimationFrame(loop);const raw=(now-last)/1000,dt=Math
  if(GQ[gq].post&&raw<.5){perf.a+=raw;perf.n++;if(perf.n>=90){const av=perf.a/perf.n;perf.a=perf.n=0;if(av>1/40&&rScale>.6){rScale=Math.max(.6,rScale-.1);sizePost()}else if(av<1/56&&rScale<1){rScale=Math.min(1,rScale+.1);sizePost()}}}}
 addEventListener('resize',resize);applyGfx();
 {const s=loadSave();if(s)SV=s;buildLevel(SV.f);placeAtBonfire(SV.cp);SV=s||newSave();equip(SV.weapon);$('#contBtn').disabled=!s}
-loadRig();loadGear();loadHollow();loadPriest();loadPaladin();loadLibrarian();loadFirstLamp();loadWorld();loadSfx();
+loadRig();loadGear();loadHollow();loadHound();loadGravekeeper();loadPriest();loadPaladin();loadLibrarian();loadFirstLamp();loadWorld();loadSfx();
 state='title';$('#load').remove();requestAnimationFrame(loop);
 window.__ri=()=>{renderer.info.autoReset=false;renderer.info.reset();renderer.render(scene,camera);const i=renderer.info.render;const o={calls:i.calls,tris:i.triangles,progs:renderer.info.programs.length,geos:renderer.info.memory.geometries,tex:renderer.info.memory.textures};renderer.info.autoReset=true;return o};
-window.__dbg={P,addEnemy,BFX,SB,TRAIL,get WORLD(){return WORLD},get scene(){return scene},camera,T,get ren(){return renderer},gh,ghN,cellH,walkLine,bfsW,tp:(x,z)=>{P.x=x;P.z=z;P.y=gh(x,z);cam.tx=x;cam.tz=z;cam.ty=P.y+1.5},get DST(){return DST},dustPuff:(...a)=>dustPuff(...a),RIG,GEAR,HOL,PRI,PAL,LIB,FL,FIRE,stick,WEAPONS,WSRC,bossDown,beastDown,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),dmgE:(...a)=>damageEnemy(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame(),useItem,killEnemy,tryBreak,giveItem,eliteDown,get BUF(){return BUF}};
+window.__dbg={P,addEnemy,BFX,SB,TRAIL,GK,HND,get WORLD(){return WORLD},get scene(){return scene},camera,T,get ren(){return renderer},gh,ghN,cellH,walkLine,bfsW,tp:(x,z)=>{P.x=x;P.z=z;P.y=gh(x,z);cam.tx=x;cam.tz=z;cam.ty=P.y+1.5},get DST(){return DST},dustPuff:(...a)=>dustPuff(...a),RIG,GEAR,HOL,PRI,PAL,LIB,FL,FIRE,stick,WEAPONS,WSRC,bossDown,beastDown,get L(){return L},get SV(){return SV},get enemies(){return enemies},get state(){return state},press,cam,equip,hurt:(...a)=>hurtPlayer(...a),dmgE:(...a)=>damageEnemy(...a),freeAt,los,switchTarget,rollDown,rollUp,goto:f=>{SV.f=f;SV.cp=0;buildLevel(f);placeAtBonfire(0)},get beast(){return L&&L.beastE},beastSV,tickHunter,toggleLamp,rest,interact,get lantern(){return lantern},spawnEnemies,hero,scene,talkTo,advance,choose,openInv,closeInv,toast,get TK(){return TK},tickStory,get nearIt(){return nearIt},invData,openWarp,warpTo,storyBoss,knownNames,keys,stick,ATK,BAI,get projs(){return projs},sim:(n,dt)=>{for(let i=0;i<n;i++)update(dt)},startAct,setState:v=>state=v,draw:()=>renderFrame(),useItem,killEnemy,tryBreak,giveItem,eliteDown,get BUF(){return BUF}};
 })();
 </script>
 </body>

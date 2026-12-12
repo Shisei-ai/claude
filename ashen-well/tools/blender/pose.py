@@ -141,6 +141,8 @@ class Solver:
             inherit(n, E(r) if r is not None else None)
             if n == 'head' and get('head_abs') is not None:    # 頭は世界に対して向きを決める（歩いても視線が揺れない）
                 D[n] = E(get('head_abs'))
+            elif get(n + '_abs') is not None:                    # 吊るした物（手提げ灯など）は世界に対して向きを決める
+                D[n] = E(get(n + '_abs'))
         return self._local(D, pos)
 
     def _local(self, D, pos):

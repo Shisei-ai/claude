@@ -91,12 +91,15 @@ def paint(R, names, J, seed=7, tex=None):
     # ---------------- 肌：灰の殻 ----------------
     k = sel('skin')
     if k.any():
-        crk = ph('mudcrack', 'Diffuse', k, .12)
+        crk = ph('mudcrack', 'Displacement', k, .12)      # 割れ目は高さの絵の低い所（色の絵では割れ目が薄すぎる）
         cm = float(crk[k].mean())
         crack = np.zeros_like(x)
-        crack[k] = smooth(.25, .6, (cm - crk[k]) / cm)
-        c = lerp(srgb(0x6e6a62), srgb(0x8a857b), smooth(.3, .7, n_big)) * (.9 + .2 * n_mid[..., None])
-        c = lerp(c, srgb(0x1a1714), crack * .85)
+        crack[k] = smooth(.3, .6, (cm - crk[k]) / cm)
+        plate = np.zeros_like(x)
+        plate[k] = smooth(0, .3, (crk[k] - cm) / cm)         # 殻の盛り上がった所は白っぽく
+        c = lerp(srgb(0x5e5a53), srgb(0x857f74), smooth(.3, .7, n_big)) * (.85 + .3 * n_mid[..., None])
+        c = lerp(c, c * 1.18 + .02, plate * .6)
+        c = lerp(c, srgb(0x161310), crack * .9)
         E = (J['l-eye'] + J['r-eye']) / 2
         for s in ('l', 'r'):
             d = np.linalg.norm((P - J[f'{s}-eye']) * A([1, .6, 1.2], np.float32), axis=-1)
@@ -120,7 +123,16 @@ def paint(R, names, J, seed=7, tex=None):
                 tips = np.maximum(tips, smooth(.03, .008, np.linalg.norm(P - q, axis=-1)))
         c = lerp(c, SOOT, tips * .8)
         c = c * (.5 + .5 * ao[..., None])
-        put('skin', c, -crack * .0008 + disp('mudcrack', k, .12) * .0006, .95)
+        # 目と口：深いくぼみの中は真っ黒（縁は煤でにじむ）
+        hole = np.zeros_like(x)
+        for s in ('l', 'r'):
+            e = J[f'{s}-eye']
+            d2 = ((x - e[0]) / .019) ** 2 + ((z - e[2] - .001) / .013) ** 2
+            hole = np.maximum(hole, smooth(1.05, .6, d2 + .25 * n_mid) * (y < e[1] + .02))
+        d2 = (x / .022) ** 2 + ((z - lips[2]) / .01) ** 2
+        hole = np.maximum(hole, smooth(1.05, .55, d2 + .25 * n_mid) * (y < lips[1] - .02))
+        c = lerp(c, srgb(0x040303), hole)
+        put('skin', c, -crack * .0009 + disp('mudcrack', k, .12) * .0007, .95)
 
     # ---------------- 上衣：煤けた毛織 ----------------
     k = sel('shirt')
@@ -149,7 +161,7 @@ def paint(R, names, J, seed=7, tex=None):
         c = srgb(0x231d18) * d_[..., None]
         cake = smooth(.18, .06, z + .05 * fbm(P, 12, 3, seed + 51)) * smooth(.35, .55, fbm(P, 30, 3, seed + 52) + .3)
         c = lerp(c, lerp(EARTH, MUD, n_mid), cake * .9)
-        put('boot', dirty(c, .4, .7), disp('leather', k, .5) * .001 + cake * .0015, (.55 + .4 * cake + .1 * n_mid))
+        put('boot', dirty(c, .4, .7), disp('leather', k, .5) * .001 + cake * .0015, (.72 + .22 * cake + .06 * n_mid))
 
     # ---------------- 前掛け：分厚い古革。下は墓土と灰で白茶ける ----------------
     k = sel('apron')
@@ -157,8 +169,9 @@ def paint(R, names, J, seed=7, tex=None):
         d_ = detail('oldleather', k, .5, 1.2)
         c = lerp(srgb(0x3e2c1f), srgb(0x2e2117), smooth(.3, .7, n_big)) * d_[..., None]
         hem = smooth(1.0, .55, z + .08 * n_big)          # 下へいくほど土
-        dirt = hem * smooth(.3, .6, fbm(P, 9, 3, seed + 61) + hem * .4)
-        c = lerp(c, lerp(EARTH, ASH * .7, smooth(.5, .8, n_mid)), dirt * .75)
+        drip = fbm(P * A([1, 1, .18], np.float32), 14, 3, seed + 61)       # 縦に流れた筋（斑点にしない）
+        dirt = hem * smooth(.25, .7, drip + hem * .35)
+        c = lerp(c, lerp(EARTH * .8, EARTH * .9 + ASH * .15, smooth(.55, .85, n_mid)), dirt * .6)
         scr = smooth(.93, .99, 1 - np.abs(2 * fbm(P * A([1, .3, 4], np.float32), 60, 2, seed + 62) - 1)) * \
             smooth(.4, .6, fbm(P, 8, 2, seed + 63))
         c = lerp(c, c * 1.6 + .02, scr * .5)                       # 引っかき傷
