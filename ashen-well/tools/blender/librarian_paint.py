@@ -353,6 +353,21 @@ def paint(R, names, J, seed=23, tex=None, edges=None):
         c = lerp(c, c * .5, smooth(.7, .3, ao)[..., None] * .6)
         put('wax', c, 0, .35)
 
+    # ---------------- 写しの武器：墨で描き起こした影。表面に書き写した文字が走り、燃える印にもなる ----------------
+    k = sel('ghost')
+    if k.any():
+        g = fbm(P, 9, 3, seed + 120)
+        c = lerp(srgb(0x0c0c10), srgb(0x1c1a20), g)
+        # 武器の長い向きに沿って文字の列が流れるよう、縦（z）と周り（ucyl）で書く
+        tx = np.maximum(script(ucyl, z, k, .008, .0026, seed + 121, .55),
+                        script(x, z, k, .011, .0032, seed + 122, .35))
+        c = lerp(c, srgb(0x8a5a22), tx * .85)
+        # 墨の溜まり（にじみ）
+        blot = smooth(.62, .75, fbm(P, 22, 2, seed + 123))
+        c = lerp(c, c * .55, blot * .6)
+        burn[k] = np.clip(.3 + .7 * tx, 0, 1)[k]
+        put('ghost', c, tx * .0002, .5)
+
     # 借りた本の形は表紙が薄い二重の面で、陰を焼くと表紙が本の中に埋もれたように真っ黒になる：本だけ陰に下限を付ける
     ao = np.where(sel('bookcover', 'pages'), np.maximum(ao, .7), ao)
     out = col * (.16 + .84 * ao[..., None]) ** 1.25

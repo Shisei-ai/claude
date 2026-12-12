@@ -126,7 +126,7 @@ log('素体', 'height', round(float(H['V'][:, 2].max()), 3))
 
 C = {'skin': 0x6e685e, 'bone': 0xb0a58c, 'ink': 0x0e0c0b, 'robe': 0xa49676, 'coat': 0x2a2622, 'collar': 0x241c17,
      'leather': 0x3a2a1e, 'pages': 0xb4a684, 'paper': 0xa8987a, 'iron': 0x3c3a36, 'brass': 0x7a6638, 'wax': 0x4a1210,
-     'bookcover': 0x3a2418}
+     'bookcover': 0x3a2418, 'ghost': 0x121218}
 M = {k: G.mat(k, lin(v), .9) for k, v in C.items()}
 for k in ('iron', 'brass'):
     M[k].node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = .85
@@ -449,7 +449,16 @@ for v in robe_u.data.vertices:
     if rl < 1e-5:
         continue
     tn = min(1.0, t / .93)
-    v.co = q + r / rl * (rl + .032 * tn ** 2) + (b - a).normalized() * .02 * tn ** 3
+    v.co = q + r / rl * (rl + .012 + .04 * tn ** 2) + (b - a).normalized() * .02 * tn ** 3
+for v in robe_u.data.vertices:          # 上腕もゆったりと（細い腕が太い外套から棒のように出て見えないように）
+    k, t = G.classify(S, v.co)
+    if not k.startswith('uarm'):
+        continue
+    a, b = S[k]
+    q = a.lerp(b, t)
+    r = v.co - q
+    if r.length > 1e-5:
+        v.co = q + r.normalized() * (r.length + .016 * sstep(.05, .4, t))
 G.smooth(robe_u, 2, .4)
 EDGES['robe'] = edge_pts(robe_u)
 G.solidify(robe_u, .005)
@@ -557,8 +566,8 @@ def coat_cut(c):
     if w > 0 and rad(90) - rad(30) * w < a < rad(90) + rad(30) * w:
         return True
     # 前の割れ：胸の下から開き始め、裾で大きく
-    o = rad(3) + rad(30) * sstep(chestz - .05, kz - .3, c.z) ** .8
-    return a < o and c.z < chestz + .02
+    o = rad(4) + rad(30) * sstep(waist - .04, kz - .3, c.z) ** .8
+    return a < o and c.z < waist - .04
 
 
 G.delete_faces(coat, coat_cut)
@@ -601,8 +610,8 @@ pages = []
 for tier in range(2):
     zt = shz + .05 - .09 * tier
     gap = .007 + .008 * (1 - tier)
-    a_ = rad(40 + tier * 6)
-    while a_ < rad(320 - tier * 6):
+    a_ = rad(64 + tier * 6)
+    while a_ < rad(296 - tier * 6):
         wp = rnd.uniform(.09, .12)
         hp = rnd.uniform(.17, .25) + .03 * tier
         d0 = Vector((math.sin(a_), -math.cos(a_), 0))
@@ -936,11 +945,23 @@ flp = G.join(fl, 'flpages')
 G.solidify(flp, .0012)
 hb.append(gm(flp, 'pages'))
 hbook = G.join(hb, 'handbook')
+# 捲る頁：背を軸に回る一枚（骨 page。ゲームが回して、書き写した誰かの頁へ捲る）
+rows = []
+for i in range(9):
+    u = i / 8
+    x = .006 + (HB_W - .016) * u
+    z = HB_T + .044 + .012 * math.sin(math.pi * u) + math.tan(rad(10)) * x
+    rows.append([Vector((x, -HB_H / 2 + .014 + (HB_H - .028) * j / 3, z)) for j in range(4)])
+fpage = A.grid_mesh('fpage', rows)
+G.solidify(fpage, .0012)
+gm(fpage, 'pages')
 # 置き方：本の x（開く向き）＝握りの fwd、y（背）＝握りの x、z（頁の面）＝手のひらの向き。手のひらの少し上に浮かせる
 # lu は手の甲の向き：頁の面は手のひらの向き（-lu）。右手系にそろえるため背は -lx
 Mh = Matrix(((lf.x, -lx.x, -lu.x, 0), (lf.y, -lx.y, -lu.y, 0), (lf.z, -lx.z, -lu.z, 0), (0, 0, 0, 1)))
 Mh = Matrix.Translation(lh - lu * .035) @ Mh
 hbook.data.transform(Mh)
+fpage.data.transform(Mh)
+PAGE_AX = (Mh @ Vector((0, -HB_H / 2, HB_T + .04)), Mh @ Vector((0, HB_H / 2, HB_T + .04)))
 # 手首の枷と、本の背から垂れる鎖
 wr_ = J['l-hand'] * .8 + J['l-elbow'] * .2
 fa = (J['l-hand'] - J['l-elbow']).normalized()
@@ -951,7 +972,7 @@ sp0 = Mh @ Vector((0, -HB_H / 2 - .01, -.01))
 sp1 = wr_ - fa * .05 + (sp0 - wr_).normalized() * .04
 mid_ = (sp0 + sp1) / 2 + Vector((0, 0, -.12))
 hbc = gm(chain('hbchain', bezier([sp0, mid_, sp1], 16), step=.024, hl=.015, w=.0085, r=.003), 'iron')
-PARTS += [(hbook, 'hand.L'), (hbc, 'hand.L'), (cuffo, 'forearm.L')]
+PARTS += [(hbook, 'hand.L'), (hbc, 'hand.L'), (cuffo, 'forearm.L'), (fpage, 'page')]
 log('手の書物')
 
 # ---------- 鉄塊の大剣：分厚く幅広の刃。先は斜めに断ち落とした四角。刃こぼれ、根もとに鋲の補強板と巻いた鎖 ----------
@@ -1022,8 +1043,121 @@ sword = G.join(sw, 'sword')
 Mw = Matrix(((gx.x, -gu.x, gf.x, gh.x), (gx.y, -gu.y, gf.y, gh.y), (gx.z, -gu.z, gf.z, gh.z), (0, 0, 0, 1)))
 sword.data.transform(Mw)
 swchain.data.transform(Mw)
-PARTS += [(sword, 'hand.R'), (swchain, 'hand.R')]
+PARTS += [(sword, 'gsword'), (swchain, 'gsword')]
 log('大剣')
+
+
+# ================= 写しの武器：書物を捲ると、墨が大剣を書き換えて、書き写した誰かの得物になる =================
+# どれも墨と頁でできた幻（黒い墨の芯に、光る文字。まわりに剥がれた頁の切れ端が浮く）。それぞれ別の骨にのせ、ゲームが見せ分ける
+def frags(name, z0, z1, r0, n, seed):
+    rr = random.Random(seed)
+    out = []
+    for i in range(n):
+        z = rr.uniform(z0, z1)
+        a = rr.uniform(0, math.tau)
+        rad_ = r0 * rr.uniform(1.3, 2.4)
+        c = Vector((math.cos(a) * rad_, math.sin(a) * rad_, z))
+        u = Vector((-math.sin(a), math.cos(a), 0))
+        v = Vector((0, 0, 1)).lerp(Vector((math.cos(a), math.sin(a), 0)), rr.uniform(0, .5)).normalized()
+        w, h = rr.uniform(.03, .06), rr.uniform(.05, .09)
+        out.append(A.grid_mesh(f'{name}{i}', [[c + u * (j - .5) * w + v * (k - .5) * h for j in (0, 1)] for k in (0, 1)]))
+    return G.join(out, name)
+
+
+def ph_staff():
+    """司祭の写し：香炉を吊るした長い杖"""
+    L_UP, L_DN = 1.7, .75
+    ps = [G.tube('pst', [Vector((0, 0, -L_DN + (L_UP + L_DN) * i / 20)) for i in range(21)], [.022 + .003 * math.sin(i * 1.7) for i in range(21)], seg=8)]
+    hook = [Vector((0, 0, L_UP - .02))] + [Vector((.13 - .13 * math.cos(math.pi * 1.15 * t), 0, L_UP + .1 + .13 * math.sin(math.pi * 1.15 * t))) for t in (i / 16 for i in range(17))]
+    ps.append(G.tube('phk', hook, [.024 - .012 * i / len(hook) for i in range(len(hook))], seg=7))
+    tip = hook[-1]
+    ps.append(G.tube('pch', [tip, tip + Vector((0, 0, -.32))], .006, seg=4))
+    cc = tip + Vector((0, 0, -.36))
+    for k_ in range(8):
+        a = k_ / 8 * math.tau
+        ps.append(G.tube(f'prib{k_}', [cc + Vector((math.cos(a) * .1 * (.8 + .3 * math.sin(math.pi * t)), math.sin(a) * .1 * (.8 + .3 * math.sin(math.pi * t)), -.2 * t)) for t in (j / 6 for j in range(7))], .006, seg=4))
+    ps.append(frags('pfr', -.3, L_UP, .03, 14, 3))
+    return G.join(ps, 'ph_staff')
+
+
+def ph_glaive():
+    """聖騎士の写し：反った片刃の長柄"""
+    L_UP, L_DN, LB = 1.15, 1.2, 1.0
+    ps = [G.tube('pgh', [Vector((0, 0, -L_DN + (L_UP + L_DN) * i / 24)) for i in range(25)], .024, seg=8)]
+    bm = bmesh.new()
+    rings = []
+    for k in range(25):
+        t = k / 24
+        z = L_UP + .03 + LB * t
+        xs = -.02 - .08 * t * t
+        w = (.085 + .17 * math.sin(math.pi * t * .88) ** .7) * (1 - t ** 5)
+        th = .018 * (1 - t) + .002
+        ring = [(xs, th), (xs + w * .45, th * .7), (xs + w, 0), (xs + w * .45, -th * .7), (xs, -th)]
+        rings.append([bm.verts.new(Vector((x_, y_, z + (.05 * t ** 3 if i_ == 2 else 0)))) for i_, (x_, y_) in enumerate(ring)])
+    for k in range(24):
+        for i in range(5):
+            bm.faces.new((rings[k][i], rings[k][(i + 1) % 5], rings[k + 1][(i + 1) % 5], rings[k + 1][i]))
+    bm.faces.new(rings[0][::-1])
+    me = bpy.data.meshes.new('pgb')
+    bm.to_mesh(me)
+    bm.free()
+    ps.append(link('pgb', me))
+    ps.append(frags('pgf', -.6, L_UP + LB, .03, 16, 5))
+    return G.join(ps, 'ph_glaive')
+
+
+def ph_sword():
+    """灯持ち（主人公）の写し：まっすぐな長剣"""
+    LB = 1.25
+    bm = bmesh.new()
+    rings = []
+    for k in range(13):
+        t = k / 12
+        z = .1 + LB * t
+        w = .036 * (1 - t ** 3) + .002
+        th = .009 * (1 - t) + .0015
+        rings.append([bm.verts.new(Vector(q)) for q in ((w, 0, z), (0, th, z), (-w, 0, z), (0, -th, z))])
+    tipv = bm.verts.new(Vector((0, 0, .1 + LB + .06)))
+    for k in range(12):
+        for i in range(4):
+            bm.faces.new((rings[k][i], rings[k][(i + 1) % 4], rings[k + 1][(i + 1) % 4], rings[k + 1][i]))
+    for i in range(4):
+        bm.faces.new((rings[-1][i], rings[-1][(i + 1) % 4], tipv))
+    bm.faces.new(rings[0][::-1])
+    me = bpy.data.meshes.new('psb')
+    bm.to_mesh(me)
+    bm.free()
+    ps = [link('psb', me)]
+    ps.append(G.tube('psg', [Vector((-.16 + .32 * t, 0, .08 - .02 * (2 * t - 1) ** 2)) for t in (i / 8 for i in range(9))], .013, seg=6))
+    ps.append(G.tube('psh', [Vector((0, 0, .07 - .3 * t)) for t in (i / 6 for i in range(7))], .017, seg=7))
+    ps.append(sphere('psp', Vector((0, 0, -.25)), .032, seg=(8, 6)))
+    ps.append(frags('psf', -.1, LB, .03, 12, 7))
+    return G.join(ps, 'ph_sword')
+
+
+PHANTOMS = {'ph_staff': ph_staff(), 'ph_glaive': ph_glaive(), 'ph_sword': ph_sword()}
+for nm_, o in PHANTOMS.items():
+    o.data.transform(Mw)
+    gm(o, 'ghost')
+    PARTS.append((o, nm_))
+# 骨：大剣と写しの武器はそれぞれ右手の子の骨にのる（ゲームが大きさ 0 で隠し、捲るたびに入れ替える）。捲る頁は左手の子
+bpy.context.view_layer.objects.active = arm
+bpy.ops.object.mode_set(mode='EDIT')
+for nm_ in ('gsword',) + tuple(PHANTOMS):
+    eb_ = arm.data.edit_bones.new(nm_)
+    eb_.head, eb_.tail = gh, gh + gf * .15
+    eb_.parent = arm.data.edit_bones['hand.R']
+    eb_.use_deform = True
+    eb_.align_roll(gu)
+eb_ = arm.data.edit_bones.new('page')
+eb_.head, eb_.tail = PAGE_AX
+eb_.parent = arm.data.edit_bones['hand.L']
+eb_.use_deform = True
+eb_.align_roll(-lu)
+bpy.ops.object.mode_set(mode='OBJECT')
+for pb in arm.pose.bones:
+    pb.rotation_mode = 'QUATERNION'
+log('写しの武器')
 
 # ---------- 見えない体の面を消す ----------
 def keep_body(c):
@@ -1068,8 +1202,7 @@ skin.copy(wsrc, sk, allow={'hips', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'}, sm
 skin.copy(wsrc, coat, allow={'chest', 'spine', 'hips', 'neck', 'shoulder.L', 'shoulder.R', 'thigh.L', 'thigh.R'}, smooth=4,
           scale=lambda co, ws: below_hips(co, {b: w * (.4 if b.startswith('thigh') else 1) for b, w in ws.items()}))
 skin.copy(wsrc, col_, allow={'chest', 'neck', 'shoulder.L', 'shoulder.R'}, smooth=3)
-skin.copy(wsrc, pg, allow={'chest', 'neck', 'shoulder.L', 'shoulder.R', 'upper_arm.L', 'upper_arm.R'}, smooth=3,
-          scale=lambda co, ws: {b: w * (.35 if b.startswith('upper_arm') else 1) for b, w in ws.items()})
+skin.copy(wsrc, pg, allow={'chest', 'neck', 'shoulder.L', 'shoulder.R'}, smooth=3)
 skin.copy(wsrc, nb_)
 for o, how in PARTS:
     if how == 'chains':
@@ -1105,7 +1238,22 @@ if os.environ.get('SAVE'):
     log('保存', os.environ['SAVE'])
 
 
-def stand(on=True):
+RARM = {   # 得物ごとの右腕（確かめ用）
+    'gsword': None,
+    'ph_staff': {'grip': (-.36, -.3, 1.3), 'fwd': (.05, -.12, 1), 'up': (0, -1, 0), 'elbow': (-.7, .3, -.4), 'elbow_local': False},
+    'ph_glaive': {'grip': (-.44, -.26, 1.22), 'fwd': (.1, -.45, .88), 'up': (0, -1, 0), 'elbow': (-.7, .4, -.3), 'elbow_local': False},
+    'ph_sword': {'grip': (-.36, -.42, 1.25), 'fwd': (.25, -.85, .45), 'up': (-.3, -.2, 1), 'elbow': (-.6, .3, -.6), 'elbow_local': False},
+}
+
+
+def show(mode):
+    """見せる得物だけ大きさ 1、ほかは 0（ゲームと同じ隠し方）"""
+    for nm_ in RARM:
+        arm.pose.bones[nm_].scale = (1, 1, 1) if nm_ == mode else (1e-3, 1e-3, 1e-3)
+    bpy.context.view_layer.update()
+
+
+def stand(on=True, mode='gsword'):
     """確かめ用の姿勢：右手は大剣を下げて切っ先を床へ（引きずる構え）。左手は開いた書物を胸の前に掲げる。首を突き出して見下ろす"""
     import pose as PZ
     for o in MESHES:
@@ -1117,14 +1265,15 @@ def stand(on=True):
         for pb in arm.pose.bones:
             pb.rotation_quaternion = (1, 0, 0, 0)
             pb.location = (0, 0, 0)
+            pb.scale = (1, 1, 1)
         bpy.context.view_layer.update()
         return
     sol = PZ.Solver(arm)
-    gR = Vector((-.34, -.16, J['r-hand'].z + .1))
-    tip = Vector((-.5, -1.25, .03))
+    gR = Vector((-.4, -.2, J['r-hand'].z + .04))         # 腕を自然に垂らした手の位置（腰へ引き寄せると肘が鋭く折れる）
+    tip = Vector((-.62, -1.3, .03))
     fR = (tip - gR).normalized()
     P = {'hips': {'r': (0, 0, 0)}, 'spine': (2, 0, 0), 'chest': (4, 0, 0), 'neck': (9, 0, 0), 'head': (-5, 0, 0),
-         'arm.R': {'grip': tuple(gR), 'fwd': tuple(fR), 'up': (-.3, 0, 1), 'elbow': (-.6, .5, -.2), 'elbow_local': False},
+         'arm.R': RARM[mode] or {'grip': tuple(gR), 'fwd': tuple(fR), 'up': (-1, -.1, .25), 'elbow': (-.5, .7, -.3), 'elbow_local': False},
          'arm.L': {'grip': (.3, -.34, chestz - .02), 'fwd': (-.6, -.75, .1), 'up': (0, -.4, -.92), 'elbow': (.8, .2, -.5), 'elbow_local': False},
          'fist.R': 1.0, 'fist.L': .15}
     for n, (q, loc) in sol.solve(P).items():
@@ -1132,7 +1281,17 @@ def stand(on=True):
         pb.rotation_quaternion = q
         if loc is not None:
             pb.location = loc
-    bpy.context.view_layer.update()
+    show(mode)
+
+
+def mode_sheet(prefix):
+    """書き写した誰かの得物を、一つずつ持たせて撮る"""
+    import studio
+    fs = []
+    for md in RARM:
+        stand(mode=md)
+        fs.append(studio.shoot(os.path.join(RENDER, f'{prefix}_mode_{md}.png'), 25, dist=5.0, h=1.6, tgt=1.4))
+    studio.sheet(fs, 4, os.path.join(RENDER, f'{prefix}_modes.png'))
 
 
 if RENDER and os.environ.get('CLAY'):
@@ -1144,6 +1303,7 @@ if RENDER and os.environ.get('CLAY'):
     fs.append(studio.shoot(os.path.join(RENDER, 'geo_back.png'), 150, dist=2.8, h=1.9, tgt=1.55, lens=55))
     fs.append(studio.shoot(os.path.join(RENDER, 'geo_torso.png'), 30, dist=2.4, h=1.5, tgt=1.3, lens=60))
     studio.sheet(fs, 4, os.path.join(RENDER, 'geo.png'))
+    mode_sheet('geo')
     stand(False)
     log('絵（形）')
 if STAGE == 'geo':
@@ -1155,7 +1315,7 @@ import texture as X, librarian_paint, fetch_tex
 TEX = int(os.environ.get('TEX', 2048))
 GLOW = embers
 CLOTH = [o for o in MESHES if o not in GLOW]
-DENS = {'body': 1.4, 'eyes': .8, 'horns': 1.2, 'strips': 1.3, 'bigbook': 1.1, 'handbook': 1.2, 'sword': 1.0, 'collar': 1.1}
+DENS = {'ph_staff': .7, 'ph_glaive': .7, 'ph_sword': .7, 'body': 1.4, 'eyes': .8, 'horns': 1.2, 'strips': 1.3, 'bigbook': 1.1, 'handbook': 1.2, 'sword': 1.0, 'collar': 1.1}
 CHAINS = ('bchains', 'hchains', 'hbchain', 'swchain')
 for i, o in enumerate(CLOTH):
     if o.name in CHAINS:          # 鎖：どの輪も同じ小さな絵の場所（千を超える輪が、それぞれ絵の場所と余白を取らないように）
@@ -1249,6 +1409,7 @@ if RENDER:
     studio.shoot(os.path.join(RENDER, 'fin_low.png'), 18, dist=2.7, h=.95, tgt=1.6, lens=24, res=(900, 1200))
     for nm2, ang, d_, h_, t_ in (('detail_front', 20, 2.4, 1.6, 1.4), ('detail_back', 165, 2.4, 1.9, 1.6), ('detail_sword', 330, 2.0, 1.0, .7)):
         studio.shoot(os.path.join(RENDER, f'fin_{nm2}.png'), ang, dist=d_, h=h_, tgt=t_, lens=55, res=(900, 1200))
+    mode_sheet('fin')
     stand(False)
     log('絵')
 if STAGE == 'tex':
