@@ -22,7 +22,7 @@ import bpy, bmesh
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
-import fetch_animal, garment as G, skin
+import fetch_animal, garment as G, skin, studio
 import texture as X
 from rig import reset, lin
 
@@ -205,6 +205,39 @@ def orbit(path, ang, dist, h, tgt, lens=50, res=(640, 640)):
     return cam_shot(path, tg + Vector((math.sin(a) * dist, -math.cos(a) * dist, h - tg.z)), tg, lens, res)
 
 
+def scale_man():
+    """大きさの比べ：身長 1.8m の人の影（主人公くらい）を、獣の前に立たせる"""
+    if 'man' in bpy.data.objects:
+        return
+    b_ = bmesh.new()
+    for c, r in (((0, 0, 1.68), (.11, .12, .13)), ((0, 0, 1.25), (.21, .13, .3)), ((0, 0, .95), (.17, .12, .14)),
+                 ((.1, 0, .48), (.08, .08, .46)), ((-.1, 0, .48), (.08, .08, .46)), ((.27, 0, 1.12), (.055, .055, .36)),
+                 ((-.27, 0, 1.12), (.055, .055, .36))):
+        tmp = bmesh.new()
+        bmesh.ops.create_uvsphere(tmp, u_segments=16, v_segments=8, radius=1)
+        vm = {v: b_.verts.new(Vector(A(*v.co) * A(*r) + A(*c))) for v in tmp.verts}
+        for f in tmp.faces:
+            b_.faces.new([vm[v] for v in f.verts])
+        tmp.free()
+    m_ = bpy.data.meshes.new('man')
+    b_.to_mesh(m_)
+    o = bpy.data.objects.new('man', m_)
+    bpy.context.scene.collection.objects.link(o)
+    o.location = (3.0, -.8, 0)
+    o.rotation_euler = (0, 0, math.radians(60))
+    G.setmat(o, G.mat('man', lin(0x2a2622), .8))
+
+
+def turntable(tag):
+    """回転台の絵：斜め前・横・斜め後ろ・下から見上げる・頭・背。人の影を添える"""
+    scale_man()
+    fs = [orbit(os.path.join(RENDER, f'{tag}_{a:03d}.png'), a, 14, 3.2, (0, .2, 1.6)) for a in (35, 90, 160)]
+    fs.append(cam_shot(os.path.join(RENDER, f'{tag}_low.png'), (-1.7, -7.6, .45), (0, -3.4, 2.0), 38))
+    fs.append(orbit(os.path.join(RENDER, f'{tag}_head.png'), 30, 4.6, 1.6, (0, -3.5, 1.6)))
+    fs.append(orbit(os.path.join(RENDER, f'{tag}_back.png'), 120, 6.0, 5.8, (0, -.6, 2.1)))
+    studio.sheet(fs, 3, os.path.join(RENDER, f'{tag}.png'))
+
+
 if STAGE == 'raw' and RENDER:
     import studio
     os.makedirs(RENDER, exist_ok=True)
@@ -248,7 +281,7 @@ trunk = 1 - legw
 headw = np.clip(gw('Head') + .6 * gw('Neck3'), 0, 1)
 # 肩のこぶ（背の上だけ）と、腰へ下がる背
 top = sm(2.7, 3.4, z) * trunk * (1 - headw)
-D[:, 2] += .42 * np.exp(-((y + 1.75) / .85) ** 2) * top
+D[:, 2] += .62 * np.exp(-((y + 1.65) / .95) ** 2) * top
 D[:, 2] -= .32 * sm(.3, 2.5, y) * top
 # 胸を広く深く、腰は細く。腹は少し垂れる
 D[:, 0] += x * (.14 * sm(-.2, -1.2, y) - .07 * sm(.6, 2.0, y)) * trunk
@@ -424,9 +457,9 @@ parts = []
 NM = 40
 yy = np.linspace(-1.4, -5.2, NM)
 ctl_y = [-1.4, -2.2, -3.0, -3.5, -4.25, -5.2]
-top = np.interp(-yy, [-v for v in ctl_y], [3.85, 3.72, 3.6, 3.55, 3.2, 2.8])
+top = np.interp(-yy, [-v for v in ctl_y], [4.05, 3.85, 3.62, 3.5, 3.15, 2.78])
 bot = np.interp(-yy, [-v for v in ctl_y], [1.75, 1.85, 1.95, 1.98, 1.96, 2.1])
-rx = np.interp(-yy, [-v for v in ctl_y], [1.05, .95, .88, .86, .74, .47])
+rx = np.interp(-yy, [-v for v in ctl_y], [1.2, 1.08, .95, .9, .7, .36])
 rx += .1 * np.exp(-((yy + 3.95) / .32) ** 2)               # 頬の咬む筋の張り
 k5 = np.ones(5) / 5
 sm5 = lambda a_: np.convolve(np.pad(a_, 2, mode='edge'), k5, 'valid')
@@ -434,9 +467,18 @@ top, bot, rx = sm5(sm5(top)), sm5(sm5(bot)), sm5(sm5(rx))
 hn = tube('headneck', np.stack([0 * yy, yy, (top + bot) / 2], -1), rx, (top - bot) / 2, NR=28)
 parts.append(hn)
 # 鼻盤：イノシシの平らな鼻先（縁が少し張り出す）
-parts.append(tube('disc', lerp((0, -5.15, 2.46), (0, -5.4, 2.44), 4), np.full(4, .5), np.full(4, .4)))
+parts.append(ell('nose', (0, -5.06, 2.46), (.32, .2, .26)))        # 鼻先：盤ではなく、皺の寄った鈍い肉の塊（灯の匂いを嗅ぐ）
 # 下顎：重く深い（門歯を動かす筋の土台）
 parts.append(ell('jaw', (0, -4.35, 2.05), (.54, .82, .3)))
+# 力の塊：掘る腕の肩と前腕（モグラやアナグマのように前半身が太い）、深い胸、後ろ脚の腿。頭には眼の上に張り出す眉骨
+MUSCLE = ('sac', 'headneck', 'chest')
+for sg in (1, -1):
+    for nm, c, r in (('shoulder', (.74, -1.9, 2.25), (.46, .8, .9)), ('forearm', (.7, -1.98, .62), (.4, .48, .58)),
+                     ('elbow', (.7, -1.82, 1.15), (.36, .5, .38)), ('thigh', (.6, 1.95, 1.85), (.4, .85, .75))):
+        parts.append(ell(f'{nm}{sg}', (c[0] * sg, c[1], c[2]), r))
+        MUSCLE += (f'{nm}{sg}',)
+parts.append(ell('chest', (0, -1.45, 1.62), (.95, 1.05, .62)))
+parts.append(ell('brow', (0, -4.38, 3.08), (.6, .3, .16)))           # 額を横切る重い眉骨（目の上に影を落とす）
 # 喉の灰袋：首の下から胸へ垂れる
 parts.append(ell('sac', (0, -2.75, 1.95), (.78, .9, .62)))
 # 尾：付け根は尻の中に埋め、後ろへ低く伸びる。先の手前で少し膨らむ（棍棒）
@@ -462,9 +504,9 @@ for v in tail.data.vertices:
         tail.vertex_groups['Back'].add([v.index], sm(2.3, 1.7, q[1]), 'REPLACE')
 # 塊の重み：首と喉の袋は体から写し、前（頭）ほど頭の骨へ移す。鼻盤・顎は頭の骨
 for o in parts:
-    if o.name in ('sac', 'headneck'):
+    if o.name in MUSCLE:
         skin.copy(body, o, fallback='Neck1')
-        if o.name == 'sac':
+        if o.name != 'headneck':
             continue
     hw = {v.index: float(sm(-3.55, -4.0, v.co.y / U)) for v in o.data.vertices}
     for g in o.vertex_groups:
@@ -591,11 +633,21 @@ snout = headm * sm(-4.3, -4.6, y) * sm(-5.15, -5.0, y) * up
 for yk in np.arange(-4.55, -5.1, -.11):
     D -= .03 * np.exp(-((y - yk + .04 * (nz(2, 3) - .5)) / .03) ** 2) * snout
 # 鼻盤の鼻孔（二つの深い穴）
+for sg in (1, -1):                         # 斜めに裂けた鼻孔
+    q_ = Q - A(.14 * sg, -5.12, 2.74)       # 鼻孔は鼻先の上に（灰に潜っても息ができる。前を向いた二つの穴は豚に見える）
+    d_ = np.sqrt((q_[:, 0] / .05) ** 2 + (q_[:, 1] / .14) ** 2 + (q_[:, 2] / .1) ** 2)
+    D -= .1 * np.exp(-d_ ** 2)
+# 深い眼窩（眉骨の下の暗い穴に、小さな濁った目が沈む）と、めくれた口の線（顎の筋で唇が引かれ、歯茎がのぞく）
 for sg in (1, -1):
-    d_ = np.linalg.norm((Q - A(.17 * sg, -5.4, 2.45)) * A(1, .6, .8), axis=1)
-    D -= .12 * np.exp(-(d_ / .075) ** 2)
+    d_ = np.sqrt((y + 4.3) ** 2 + ((z - 2.98) / .8) ** 2)
+    D -= .16 * np.exp(-(d_ / .2) ** 2) * (np.sign(x) == sg) * (np.abs(x) > .3) * headm
+zl = 2.1 + .14 * sm(-5.05, -4.15, y)
+mouth = headm * sm(-4.05, -4.3, y) * sm(.18, .32, np.abs(x)) * sm(-5.2, -5.05, y)
+D -= .11 * np.exp(-((z - zl) / .045) ** 2) * mouth
+D += .035 * np.exp(-((z - zl - .1) / .05) ** 2) * mouth            # めくれ上がった上唇
 # 背の灰の殻：首の付け根から尻まで、背の上側に、割れた板が重なってこびりつく（細胞ノイズ）
-crust = up * (1 - legm) * (1 - headm) * (1 - tailm) * sm(-3.2, -2.5, y) * sm(2.4, 1.6, y)
+crust = up * (1 - legm) * (1 - tailm) * sm(2.4, 1.6, y) * np.maximum((1 - headm) * sm(-3.2, -2.5, y),
+                                                                     headm * sm(-5.0, -4.6, y) * sm(.4, .7, NRM[:, 2]))   # 頭の上も殻で鎧う
 crust *= sm(.35, .6, nz(.7, 4) * .6 + .4 * up + .1)
 rng = np.random.default_rng(7)
 cand = np.nonzero(crust > .05)[0]
@@ -673,11 +725,12 @@ def merge(objs, name):
 # 門歯（上下二本ずつ）：唇の外へ突き出た、のみの刃のような歯。上は短く下へ曲がり、下は長く前へ反り上がる
 teeth, ROOTS = [], []
 for sg in (1, -1):
-    for nm, p0, p1, p2, w0, d0 in (('up', (.085, -5.05, 2.2), (.095, -5.28, 1.95), (.1, -5.3, 1.6), .1, .08),
-                                   ('lo', (.24, -5.0, 1.94), (.25, -5.5, 1.6), (.27, -5.8, 1.84), .11, .09)):
+    for nm, p0, p1, p2, w0, d0 in (('up', (.1, -4.92, 2.18), (.11, -5.12, 1.8), (.11, -5.06, 1.3), .09, .075),):
         C = bez(A(p0[0] * sg, *p0[1:]), A(p1[0] * sg, *p1[1:]), A(p2[0] * sg, *p2[1:]), 14)
+        if sg < 0:                              # 右の歯は先が欠けて短い（掘り続けた歯は左右で減り方が違う）
+            C = C[:11]
         ROOTS.append(C[4] * U)
-        t = np.linspace(0, 1, 14)
+        t = np.linspace(0, 1, len(C))
         wdt = w0 * (1 - .12 * t) * (.7 + .3 * sm(0, .15, t))   # 幅の広い、のみの刃
         dep = d0 * (1 - sm(.78, 1.0, t) * .85)                # 先は薄い刃（のみ）
         teeth.append(tube(f'tooth_{nm}{sg}', C, wdt, dep, NR=10))
@@ -690,7 +743,7 @@ for sg in (1, -1):
     p_, n_ = hit((3 * sg, -4.25, 3.0), (-sg, 0, 0))
     c = p_ - n_ * .02
     EYES.append(c)
-    oriented_ell(eb_, c - n_ * .015, A(.055, .055, .055), np.eye(3), 12)
+    oriented_ell(eb_, p_ - n_ * .035, A(.08, .08, .08), np.eye(3), 12)
 eyes = mkobj('eyes', eb_)
 addprop(eyes, 'ash_eye', 'Head')
 # 爪：前足は五本の長く曲がった掘る爪（モグラ）、後ろ足は四本の短い爪
@@ -706,25 +759,25 @@ for front in (True, False):
         k_ = 5 if front else 4
         for i in range(k_):
             u = (i - (k_ - 1) / 2) / ((k_ - 1) / 2)
-            L = (.62 if front else .34) * (1 - .25 * abs(u))
+            L = (.85 if front else .4) * (1 - .25 * abs(u))
             b0 = A(c[0] + u * w * .8, ymin + .16 + .12 * u * u, .3 if front else .22)
             tip = b0 + A(u * .16 * sg * 0 + u * .14, -L, -.24 if front else -.2)
             mid = (b0 + tip) / 2 + A(0, -.05, .16)
             C = bez(b0, mid, tip, 10)
             t = np.linspace(0, 1, 10)
-            r = (.085 if front else .065) * (1 - t) ** .8 + .006
+            r = (.1 if front else .07) * (1 - t) ** .8 + .006
             claws.append(tube(f'claw{len(claws)}', C, r * .85, r * 1.1, NR=8))
 cl = merge(claws, 'claws')
 addprop(cl, 'ash_claw', None)
 # 剛毛：背筋にだけ残る、灰で固まった硬い毛の房（首から肩のこぶへ）。後ろへ寝る
 br = []
-for i, yy_ in enumerate(np.linspace(-3.45, -.4, 44)):
+for i, yy_ in enumerate(np.linspace(-3.45, -.2, 48)):
     for j in range(4):
-        xo = (j - 1.5) * .06 + rng.normal() * .02
+        xo = (j - 1.5) * .17 + np.sign(j - 1.5) * .08 + rng.normal() * .03
         p_, n_ = hit((xo, yy_ + rng.normal() * .03, 7), (0, 0, -1))
         if p_ is None:
             continue
-        L = (.3 + .3 * math.sin(math.pi * (i / 43) ** .8)) * rng.uniform(.6, 1.2)
+        L = (.4 + .5 * math.sin(math.pi * (i / 47) ** .8)) * rng.uniform(.6, 1.2) * (1 - .25 * abs(j - 1.5) / 1.5)
         d_ = np.array([xo * .6, .75, .55 + .1 * rng.normal()])
         d_ /= np.linalg.norm(d_)
         C = np.stack([p_ - n_ * .04, p_ + d_ * L * .5, p_ + d_ * L + A(0, .06, -.04)])
@@ -756,6 +809,53 @@ for i, s_ in enumerate(np.linspace(.12, .96, 12)):
         oriented_ell(sb, p_ + n_ * .03 + fw * .06 * sz, A(.2, .24, .045) * sz, R_, 8)
 scl = mkobj('scales', sb)
 addprop(scl, 'ash_scale', None)
+# イノシシの牙（下の犬歯）：口の端から外へ張り出し、上へ反り返る。門歯と同じ骨（壊れると一緒に折れる）
+tk_, TROOTS = [], []
+for sg in (1, -1):
+    C = bez(A(.36 * sg, -4.72, 2.12), A(.86 * sg, -5.12, 2.2), A(.8 * sg, -4.92, 2.95), 16)
+    t = np.linspace(0, 1, 16)
+    r = .115 * (1 - t) ** .75 + .008
+    tk_.append(tube(f'tusk{sg}', C, r, r * .85, NR=10))
+    TROOTS.append(C[3] * U)
+tsk = merge(tk_, 'tusks')
+addprop(tsk, 'ash_tusk', 'Tusk')
+# 背の灰の棘：背筋に沿って、固まった灰が割れて逆立った板。肩のこぶで最も高い（輪郭の目印）
+spk = []
+
+
+def spike(name, p_, n_, H, lean, w):
+    d_ = n_ * math.cos(lean) + A(0, 1, 0) * math.sin(lean)
+    d_ = d_ / np.linalg.norm(d_)
+    C = np.stack([p_ - n_ * .15 + d_ * t_ * H for t_ in np.linspace(0, 1, 6)])
+    C[1:-1] += rng.normal(size=(4, 3)) * .03
+    rr = w * (1 - np.linspace(0, 1, 6)) ** .9 + .004
+    return tube(name, C, rr * rng.uniform(.8, 1.2), rr * rng.uniform(.35, .55), NR=5)
+
+
+for i, yy_ in enumerate(np.linspace(-4.55, 1.7, 27)):
+    H = (.3 + .85 * np.exp(-((yy_ + 1.55) / 1.15) ** 2)) * (.45 + .55 * sm(-4.4, -3.3, yy_)) + .06 * rng.normal()
+    p_, n_ = hit((0, yy_, 8), (0, 0, -1))
+    if p_ is not None:
+        spk.append(spike(f'sp{i}', p_, n_, H, math.radians(38), .1 + .1 * H))
+    for sg in (1, -1):
+        if i % 2 or yy_ < -3.2:
+            continue
+        p_, n_ = hit((.38 * sg, yy_ + .1, 8), (0, 0, -1))
+        if p_ is not None:
+            spk.append(spike(f'sp{i}_{sg}', p_, n_ * A(1.6, 1, 1) / np.linalg.norm(n_ * A(1.6, 1, 1)), H * .5, math.radians(30), .08 + .06 * H))
+# 尾の先の棍棒にも棘（センザンコウの鱗が尖って伸びたもの）
+for j, s_ in enumerate((.74, .82, .9)):
+    c0 = tail_curve(s_ * .98 + .02)
+    tg = tail_curve(min(s_ + .02, 1) * .98 + .02) - c0
+    sd, u2 = frame(tg / np.linalg.norm(tg))
+    for k in range(5):
+        a = math.radians(-100 + 50 * k + 25 * (j % 2)) + math.pi / 2
+        dirn = sd * math.cos(a) + u2 * math.sin(a)
+        p_, n_ = hit(c0 + dirn * 1.2, -dirn)
+        if p_ is not None and np.linalg.norm(p_ - c0) < .8:
+            spk.append(spike(f'ts{j}_{k}', p_, n_, .38 - .06 * j, math.radians(35), .09))
+spikes = merge(spk, 'spikes')
+addprop(spikes, 'ash_spike', None)
 # 先に挑んだ者たちの跡：背に折れた剣が二本、左肩に槍の穂先
 wb, wd = bmesh.new(), bmesh.new()
 
@@ -803,9 +903,8 @@ for b_, nm in ((wb, 'iron'), (wd, 'wood')):
 log('持ち物', [o.name for o in PROPS])
 
 if STAGE == 'geo' and RENDER:
-    import studio
     os.makedirs(RENDER, exist_ok=True)
-    cols = {'ash_tooth': 0xc88a3a, 'ash_eye': 0xd8d4c8, 'ash_claw': 0x3a3430, 'ash_bristle': 0x5a5550,
+    cols = {'ash_tusk': 0xc8b890, 'ash_spike': 0x9a948a, 'ash_tooth': 0xc88a3a, 'ash_eye': 0xd8d4c8, 'ash_claw': 0x3a3430, 'ash_bristle': 0x5a5550,
             'ash_scale': 0x6a6058, 'ash_iron': 0x5a5a60, 'ash_wood': 0x5a4030}
     G.setmat(body, G.mat('clay', lin(0x8a8078), .7))
     for o in PROPS:
@@ -815,10 +914,7 @@ if STAGE == 'geo' and RENDER:
         md = o.modifiers.new('arm', 'ARMATURE')
         md.object = arm
     pose(os.environ.get('POSE', 'Idle'), int(os.environ.get('FR', 0)))
-    fs = [orbit(os.path.join(RENDER, f'geo_{a:03d}.png'), a, 13, 3.0, (0, .6, 1.3)) for a in (30, 90, 160, 270)]
-    fs.append(orbit(os.path.join(RENDER, 'geo_head.png'), 35, 4.2, 2.2, (0, -3.4, 1.3)))
-    fs.append(orbit(os.path.join(RENDER, 'geo_back.png'), 120, 5.5, 5.5, (0, -.6, 2.0)))
-    studio.sheet(fs, 3, os.path.join(RENDER, 'geo.png'))
+    turntable('geo')
     log('絵（細部）')
     sys.exit(0)
 
@@ -839,9 +935,10 @@ TEX = int(os.environ.get('TEX', 2048))
 pose(None)                      # 焼くのは元の形で
 for o in PROPS:
     o.data.color_attributes.new('mk', 'FLOAT_COLOR', 'POINT')
-DENS = {'ashbeast': 1.0, 'teeth': 1.6, 'eyes': 1.5, 'claws': 1.4, 'bristle': 1.0, 'scales': 1.4, 'weap_iron': 1.2, 'weap_wood': 1.0}
+DENS = {'ashbeast': 1.0, 'teeth': 1.6, 'eyes': 1.5, 'claws': 1.4, 'bristle': 1.0, 'scales': 1.4, 'weap_iron': 1.2, 'weap_wood': 1.0,
+        'tusks': 1.5, 'spikes': .9}
 BAKE = [body] + PROPS
-SHARED = ('teeth', 'eyes', 'claws', 'bristle', 'scales')      # 同じ形が並ぶ小物：一つ分の絵を皆で使う
+SHARED = ('teeth', 'eyes', 'claws', 'bristle', 'scales', 'tusks')      # 同じ形が並ぶ小物：一つ分の絵を皆で使う
 for o in BAKE:
     X.unwrap(o, 'keep' if (o is body or o.name in SHARED) else 'smart')
     X.set_density(o, DENS[o.name])
@@ -862,7 +959,7 @@ names = [s_.material.name if s_.material else '' for s_ in hb.material_slots]
 SAC = (A(0, -2.75, 1.95) * U, A(.78, .9, .62) * U)
 TAILG = (tail_curve(.8) * U, .55 * U)
 col_, hgt, rough, metal, glow = ashbeast_paint.paint(R, names, tex=fetch_tex.fetch(), eyes=[e * U for e in EYES], sac=SAC,
-                                                     roots=ROOTS, tail=TAILG)
+                                                     roots=ROOTS, tail=TAILG, U=U, tusk_roots=TROOTS)
 log('描く', names)
 TD = os.environ.get('TEXDIR') or tempfile.mkdtemp(prefix='ashbeast_tex_')
 os.makedirs(TD, exist_ok=True)
@@ -879,7 +976,7 @@ texel = 5e-3 * 2048 / TEX
 f_alb = X.save(col_, os.path.join(TD, 'albedo.png'))
 f_nrm = X.save(X.height_to_normal(hgt, texel), os.path.join(TD, 'normal.png'), srgb_=False)
 f_orm = X.save(down(np.stack([np.ones_like(rough), rough, metal], -1), 2), os.path.join(TD, 'orm.png'), srgb_=False)
-f_glw = X.save(down(glow, 4), os.path.join(TD, 'glow.png'), srgb_=False)
+f_glw = X.save(down(glow, 2), os.path.join(TD, 'glow.png'), srgb_=False)
 for i in range(len(hb.material_slots) - 1, 0, -1):
     hb.active_material_index = i
     bpy.context.view_layer.objects.active = hb
@@ -940,7 +1037,6 @@ body = hb
 log('素材')
 
 if STAGE == 'tex' and RENDER:
-    import studio
     os.makedirs(RENDER, exist_ok=True)
     body.parent = arm
     md = body.modifiers.new('arm', 'ARMATURE')
@@ -958,9 +1054,6 @@ if STAGE == 'tex' and RENDER:
         fs = [orbit(os.path.join(RENDER, f'head_{a:03d}.png'), a, 3.4, 2.0, (0, -3.6, 1.5)) for a in (0, 40, 90, 140)]
         studio.sheet(fs, 2, os.path.join(RENDER, 'heads.png'))
         sys.exit(0)
-    fs = [orbit(os.path.join(RENDER, f'tex_{a:03d}.png'), a, 13, 3.0, (0, .6, 1.3)) for a in (30, 90, 160, 270)]
-    fs.append(orbit(os.path.join(RENDER, 'tex_head.png'), 35, 4.2, 2.2, (0, -3.4, 1.3)))
-    fs.append(orbit(os.path.join(RENDER, 'tex_back.png'), 120, 5.5, 5.5, (0, -.6, 2.0)))
-    studio.sheet(fs, 3, os.path.join(RENDER, 'tex.png'))
+    turntable('tex')
     log('絵（質感）')
     sys.exit(0)
