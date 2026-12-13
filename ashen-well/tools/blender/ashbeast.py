@@ -355,6 +355,16 @@ tk = ebs.new('Tusk')
 tk.head, tk.tail = Vector(A(0, -5.05, 2.12) * U), Vector(A(0, -5.75, 1.95) * U)
 tk.parent = ebs['Head']
 tk.use_deform = True
+# 顎の骨（Jaw）：口の角の後ろを蝶番に、下顎を開く。吠える・噛む・灰を吐くとき
+jw = ebs.new('Jaw')
+jw.head, jw.tail = Vector(A(0, -3.85, 2.15) * U), Vector(A(0, -5.05, 1.95) * U)
+jw.parent = ebs['Head']
+jw.use_deform = True
+# 灰袋の骨（Sac）：喉の付け根から下へ。ゲームが大きさを変えて、灰を吸うと膨らみ、吐くと萎む
+sb_ = ebs.new('Sac')
+sb_.head, sb_.tail = Vector(A(0, -2.6, 2.5) * U), Vector(A(0, -2.75, 1.35) * U)
+sb_.parent = ebs['Torso3']
+sb_.use_deform = True
 bpy.ops.object.mode_set(mode='OBJECT')
 BN = {b.name: (np.array(b.head_local) / U, np.array(b.tail_local) / U) for b in arm.data.bones}
 
@@ -565,6 +575,33 @@ taubin(me, 30, mask=jm)
 for g in list(body.vertex_groups):
     body.vertex_groups.remove(g)
 skin.copy(src, body, fallback='Body')
+
+
+def regroup(o, name, f, take=None):
+    """頂点ごとの割合 f を、ほかの骨（take が名なら、その骨だけ）から骨 name へ移す"""
+    g = o.vertex_groups.get(name) or o.vertex_groups.new(name=name)
+    for v in o.data.vertices:
+        if f[v.index] <= 1e-3:
+            continue
+        moved = 0.0
+        for ge in v.groups:
+            gn = o.vertex_groups[ge.group].name
+            if gn == name or (take and gn not in take):
+                continue
+            d_ = ge.weight * f[v.index]
+            o.vertex_groups[ge.group].add([v.index], ge.weight - d_, 'REPLACE')
+            moved += d_
+        if moved > 0:
+            g.add([v.index], moved, 'ADD')
+
+
+Q = np.array([v.co for v in me.vertices]) / U
+# 下顎：口の線（彫る口の溝と同じ線）より下で、口の角より前。頭の骨の重みだけを移す
+zl_ = 2.1 + .14 * sm(-5.05, -4.15, Q[:, 1])
+regroup(body, 'Jaw', sm(zl_ + .05, zl_ - .07, Q[:, 2]) * sm(-3.75, -4.1, Q[:, 1]), take=('Head', 'Neck3'))
+# 灰袋：楕円の内側の下半分
+rr = np.linalg.norm((Q - A(0, -2.75, 1.95)) / A(.78, .9, .62), axis=1)
+regroup(body, 'Sac', sm(1.08, .8, rr) * sm(2.45, 2.0, Q[:, 2]))
 log('重み', len(body.vertex_groups))
 # UV は、細部を彫る前のなめらかな形で開く（殻の板の段差で、細かな島に割れないように）。面を減らしても UV は残る
 X.unwrap(body, 'smart', 78)
@@ -1057,3 +1094,17 @@ if STAGE == 'tex' and RENDER:
     turntable('tex')
     log('絵（質感）')
     sys.exit(0)
+
+# ---------- 骨に結び、動きを作って書き出す ----------
+skin.finish(hb)
+skin.bind([hb], arm)
+# 書き出す素材：光る印（R 喉の袋・G 門歯の根・B 尾の先）は glTF の「自ら光る絵」に直接入れる。色と強さはゲームが部位ごとに付ける
+for lk in list(bs.inputs['Emission Color'].links):
+    nt.links.remove(lk)
+nt.links.new(tg.outputs['Color'], bs.inputs['Emission Color'])
+bs.inputs['Emission Strength'].default_value = 1.0
+if os.environ.get('SAVE'):                       # 動きだけ作り直すときの保存（ashbeast_anim.py が開く）
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.environ['SAVE']))
+    log('保存', os.environ['SAVE'])
+import ashbeast_anim
+ashbeast_anim.run(arm, hb, OUT, RENDER, log)
