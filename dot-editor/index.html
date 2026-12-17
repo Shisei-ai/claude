@@ -1,0 +1,1400 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ドット絵メーカー 64×64</title>
+<style>
+  :root {
+    --bg: #1d1e22;
+    --panel: #282a30;
+    --panel2: #32353c;
+    --line: #444851;
+    --text: #e9eaee;
+    --muted: #a3a7b0;
+    --accent: #6aa7ff;
+    --danger: #ff7a7a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px;
+  }
+  button, select, input { font: inherit; color: inherit; }
+  button {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px 10px; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); color: #0b1a33; border-color: var(--accent); font-weight: 600; }
+  button.on { background: #2c4a78; border-color: var(--accent); }
+  select, input[type=number], input[type=text] {
+    background: #1b1c20; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px;
+  }
+  input[type=number] { width: 58px; }
+  .row select { max-width: 100%; }
+  label { color: var(--muted); }
+
+  header {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; white-space: nowrap; }
+  header .spacer { flex: 1; }
+
+  main {
+    display: grid; grid-template-columns: 96px 1fr 330px;
+    height: calc(100vh - 51px);
+  }
+  #tools {
+    background: var(--panel); border-right: 1px solid var(--line);
+    padding: 8px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
+  }
+  .tool {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 6px 2px; font-size: 11px; width: 100%;
+  }
+  .tool svg { width: 22px; height: 22px; }
+  .tool small { color: var(--muted); font-size: 10px; }
+  .tool.on small { color: #cfe0ff; }
+  #tools .sep { border-top: 1px solid var(--line); margin: 4px 0; }
+  #tools .mini { font-size: 11px; color: var(--muted); text-align: center; }
+  .sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .sizes button { padding: 4px 0; font-size: 12px; }
+
+  #stage {
+    position: relative; overflow: auto; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 12px; gap: 8px;
+  }
+  #cv {
+    touch-action: none; image-rendering: pixelated; display: block;
+    box-shadow: 0 0 0 1px var(--line), 0 6px 24px rgba(0,0,0,.4);
+    cursor: crosshair;
+  }
+  #status { color: var(--muted); font-size: 12px; min-height: 18px; font-variant-numeric: tabular-nums; }
+  #dropHint {
+    position: absolute; inset: 8px; border: 3px dashed var(--accent); border-radius: 12px;
+    display: none; align-items: center; justify-content: center; font-size: 18px;
+    background: rgba(30,60,110,.35); pointer-events: none;
+  }
+  #stage.dragover #dropHint { display: flex; }
+
+  #panels { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
+  details { border-bottom: 1px solid var(--line); }
+  summary { padding: 10px 12px; cursor: pointer; font-weight: 600; user-select: none; }
+  .body { padding: 0 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .row > label:first-child { min-width: 62px; }
+  .hint { font-size: 12px; color: var(--muted); line-height: 1.5; margin: 0; }
+
+  /* --- 色 --- */
+  .checker {
+    background-color: #fff;
+    background-image:
+      linear-gradient(45deg, #c8c8c8 25%, transparent 25%, transparent 75%, #c8c8c8 75%),
+      linear-gradient(45deg, #c8c8c8 25%, transparent 25%, transparent 75%, #c8c8c8 75%);
+    background-size: 10px 10px; background-position: 0 0, 5px 5px;
+  }
+  .swatches { position: relative; width: 74px; height: 64px; flex: none; }
+  .sw {
+    position: absolute; width: 44px; height: 44px; border-radius: 6px; cursor: pointer;
+    border: 2px solid #111; overflow: hidden;
+  }
+  .sw > div { width: 100%; height: 100%; }
+  .sw.slot0 { left: 0; top: 0; z-index: 2; }
+  .sw.slot1 { left: 26px; top: 18px; z-index: 1; }
+  .sw.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #svBox { width: 100%; height: 150px; border-radius: 6px; cursor: crosshair; touch-action: none; display: block; }
+  .bar { width: 100%; height: 16px; border-radius: 4px; cursor: pointer; touch-action: none; display: block; }
+  .slider { display: grid; grid-template-columns: 22px 1fr 58px; align-items: center; gap: 6px; }
+  .slider span { color: var(--muted); font-weight: 600; text-align: center; }
+  .slider.wide { grid-template-columns: 62px 1fr 58px; }
+  .slider.wide span { font-size: 12px; font-weight: 400; text-align: left; }
+  .slider input[type=range] {
+    -webkit-appearance: none; appearance: none; height: 14px; border-radius: 7px; margin: 0;
+    border: 1px solid #111; background: #555;
+  }
+  .slider input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 18px; border-radius: 4px;
+    background: #fff; border: 2px solid #222; box-shadow: 0 0 0 1px #fff;
+  }
+  .slider input[type=range]::-moz-range-thumb {
+    width: 12px; height: 16px; border-radius: 4px; background: #fff; border: 2px solid #222;
+  }
+  .grid-sw { display: grid; grid-template-columns: repeat(auto-fill, minmax(22px, 1fr)); gap: 3px; }
+  .cell {
+    aspect-ratio: 1; border-radius: 3px; cursor: pointer; border: 1px solid rgba(0,0,0,.6);
+    position: relative; overflow: hidden;
+  }
+  .cell > div { position: absolute; inset: 0; }
+  .cell.sel { outline: 2px solid #fff; outline-offset: 0; z-index: 1; }
+  .shades { display: grid; grid-template-columns: repeat(9, 1fr); gap: 2px; }
+  .shades .cell { border-radius: 2px; }
+  .shades .cell.mid { outline: 2px solid var(--accent); }
+  .tabs { display: flex; gap: 4px; }
+  .tabs button { flex: 1; padding: 4px; font-size: 12px; }
+  .empty { font-size: 12px; color: var(--muted); padding: 4px 0; }
+
+  #preview { width: 128px; height: 128px; image-rendering: pixelated; border-radius: 4px; border: 1px solid var(--line); }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+    background: #10121a; border: 1px solid var(--accent); padding: 10px 16px; border-radius: 8px;
+    opacity: 0; transition: .25s; pointer-events: none; z-index: 10; max-width: 90vw;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  kbd { background: #1b1c20; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+  .help li { margin: 2px 0; }
+  .help { margin: 0; padding-left: 18px; font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  /* スマホ・狭い画面：縦に並べる */
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; height: auto; }
+    #tools { flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--line); }
+    .tool { width: 64px; }
+    #tools .mini { width: 100%; text-align: left; }
+    .sizes { display: flex; }
+    .sizes button { min-width: 40px; }
+    #tools .sep { display: none; }
+    #stage { padding: 8px; }
+    #panels { border-left: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ドット絵メーカー 64×64</h1>
+  <button id="undoBtn" title="元に戻す (Ctrl+Z)">↶ 元に戻す</button>
+  <button id="redoBtn" title="やり直す (Ctrl+Y)">↷ やり直す</button>
+  <button id="clearBtn" title="キャンバスを全部消す">全部消す</button>
+  <span class="spacer"></span>
+  <button id="quickSave" class="primary" title="PNG画像として保存">画像を保存</button>
+</header>
+
+<main>
+  <!-- ===== 左：道具 ===== -->
+  <aside id="tools">
+    <button class="tool" data-tool="pen" title="ペン (B)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/></svg>
+      ペン<small>B</small></button>
+    <button class="tool" data-tool="eraser" title="消しゴム (E)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 20h12"/><path d="M3 15l9-9 6 6-7 7H7z"/></svg>
+      消しゴム<small>E</small></button>
+    <button class="tool" data-tool="fill" title="塗りつぶし (G)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 11l7-7 7 7-7 7z"/><path d="M20 15c0 2-1 3-1.5 3S17 17 17 15l1.5-2z" fill="currentColor"/></svg>
+      塗りつぶし<small>G</small></button>
+    <button class="tool" data-tool="picker" title="スポイト (I)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4l6 6"/><path d="M17 7l-10 10-3 3"/><path d="M12 6l6 6"/></svg>
+      スポイト<small>I</small></button>
+    <button class="tool" data-tool="line" title="直線 (L)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20L20 4"/></svg>
+      直線<small>L</small></button>
+    <button class="tool" data-tool="rect" title="四角 (R)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12"/></svg>
+      四角<small>R</small></button>
+    <button class="tool" data-tool="rectfill" title="四角（塗り） (Shift+R)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="6" width="16" height="12"/></svg>
+      四角塗り<small>⇧R</small></button>
+    <button class="tool" data-tool="ellipse" title="丸 (O)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="8" ry="7"/></svg>
+      丸<small>O</small></button>
+    <button class="tool" data-tool="ellipsefill" title="丸（塗り） (Shift+O)">
+      <svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="12" cy="12" rx="8" ry="7"/></svg>
+      丸塗り<small>⇧O</small></button>
+    <button class="tool" data-tool="move" title="下地を動かす (M)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>
+      下地移動<small>M</small></button>
+
+    <div class="sep"></div>
+    <div class="mini">ペンの太さ</div>
+    <div class="sizes" id="sizes">
+      <button data-size="1">1</button><button data-size="2">2</button>
+      <button data-size="3">3</button><button data-size="4">4</button>
+    </div>
+    <div class="sep"></div>
+    <button id="mirrorX" title="左右対称に描く">左右対称</button>
+    <button id="mirrorY" title="上下対称に描く">上下対称</button>
+    <button id="gridBtn" title="マス目の線 (#)">マス目</button>
+    <div class="sep"></div>
+    <div class="mini">表示の大きさ</div>
+    <div class="sizes">
+      <button id="zoomOut" title="縮小">－</button><button id="zoomIn" title="拡大">＋</button>
+    </div>
+    <button id="zoomFit" title="画面に合わせる">ぴったり</button>
+  </aside>
+
+  <!-- ===== 中央：キャンバス ===== -->
+  <section id="stage">
+    <canvas id="cv"></canvas>
+    <div id="status">マスの上にカーソルを置くと、位置と色がここに出ます</div>
+    <div id="dropHint">ここに画像を落とすと下地になります</div>
+  </section>
+
+  <!-- ===== 右：パネル ===== -->
+  <aside id="panels">
+    <details open>
+      <summary>色</summary>
+      <div class="body">
+        <div class="row" style="align-items:flex-start; flex-wrap:nowrap">
+          <div class="swatches">
+            <div class="sw slot1 checker" data-slot="1" title="副色（右クリックで描く色）"><div></div></div>
+            <div class="sw slot0 checker" data-slot="0" title="主色（左クリックで描く色）"><div></div></div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:6px; flex:1">
+            <div class="row">
+              <label>HEX</label>
+              <input type="text" id="hex" maxlength="9" style="width:100px; font-family:monospace">
+            </div>
+            <div class="row">
+              <button id="swapBtn" title="主色と副色を入れかえる (X)">⇄ 入れかえ</button>
+              <span class="hint" id="slotName">主色を編集中</span>
+            </div>
+          </div>
+        </div>
+        <canvas id="svBox" title="横：あざやかさ ／ 縦：明るさ"></canvas>
+        <canvas id="hueBar" class="bar" title="色相（色合い）"></canvas>
+        <canvas id="alphaBar" class="bar" title="不透明度"></canvas>
+
+        <div class="tabs" id="modeTabs">
+          <button data-mode="hsv">HSV</button>
+          <button data-mode="rgb">RGB</button>
+          <button data-mode="hsl">HSL</button>
+        </div>
+        <div id="sliders"></div>
+
+        <div>
+          <div class="hint" style="margin-bottom:4px">明暗のバリエーション（影は青寄り・光は黄色寄りに色相をずらしています）</div>
+          <div class="shades" id="shades"></div>
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>パレット</summary>
+      <div class="body">
+        <div class="row">
+          <select id="presetSel" style="flex:1"></select>
+        </div>
+        <div class="grid-sw" id="presetGrid"></div>
+
+        <div class="row" style="justify-content:space-between; margin-top:4px">
+          <strong style="font-size:13px">マイパレット</strong>
+          <span>
+            <button id="addMine" title="今の色をマイパレットに足す">＋ 追加</button>
+            <button id="delMine" title="マイパレットの中で、今の色と同じ色を外す">－ 外す</button>
+          </span>
+        </div>
+        <div class="grid-sw" id="mineGrid"></div>
+        <div class="row">
+          <button id="collectBtn" title="キャンバスで使っている色を集めてマイパレットにする">絵から色を集める</button>
+          <button id="clearMine">マイパレットを空に</button>
+        </div>
+
+        <strong style="font-size:13px; margin-top:4px">最近つかった色</strong>
+        <div class="grid-sw" id="recentGrid"></div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>下地画像（トレース・変換用）</summary>
+      <div class="body">
+        <div class="row">
+          <input type="file" id="underFile" accept="image/*" style="display:none">
+          <button id="underPick" class="primary">画像をえらぶ</button>
+          <button id="underRemove">下地を外す</button>
+        </div>
+        <p class="hint">画像をキャンバスにドラッグ＆ドロップしても読み込めます。下地は保存する画像には入りません（下の「保存」で入れることもできます）。</p>
+        <div id="underCtrls">
+          <div class="row"><label><input type="checkbox" id="underShow" checked> 下地を見せる</label></div>
+          <div class="row"><label><input type="checkbox" id="underAbove"> 絵の上に重ねる（なぞり描き用）</label></div>
+          <div class="slider wide"><span>濃さ</span><input type="range" id="underOpacity" min="0" max="100"><input type="number" id="underOpacityN" min="0" max="100"></div>
+          <div class="row">
+            <label>合わせ方</label>
+            <select id="underFit">
+              <option value="contain">全体が入るように</option>
+              <option value="cover">すき間なく埋める</option>
+              <option value="stretch">引きのばす</option>
+            </select>
+          </div>
+          <div class="slider wide"><span>大きさ%</span><input type="range" id="underScale" min="10" max="400"><input type="number" id="underScaleN" min="10" max="400"></div>
+          <div class="slider wide"><span>横の位置</span><input type="range" id="underX" min="-64" max="64" step="0.5"><input type="number" id="underXN" min="-64" max="64" step="0.5"></div>
+          <div class="slider wide"><span>縦の位置</span><input type="range" id="underY" min="-64" max="64" step="0.5"><input type="number" id="underYN" min="-64" max="64" step="0.5"></div>
+          <div class="row"><button id="underReset">位置と大きさを戻す</button></div>
+          <p class="hint">「下地移動」の道具（M）でキャンバスを直接ドラッグしても動かせます。</p>
+
+          <div style="border-top:1px solid var(--line); padding-top:8px; display:flex; flex-direction:column; gap:8px">
+            <strong style="font-size:13px">下地をドット絵に変換</strong>
+            <div class="row">
+              <label>色の取り方</label>
+              <select id="convMode">
+                <option value="avg">平均色（写真・イラスト向け）</option>
+                <option value="center">中心の色（ドット絵の取り込み向け）</option>
+              </select>
+            </div>
+            <div class="row">
+              <label>色の数</label>
+              <select id="convReduce">
+                <option value="0">減らさない</option>
+                <option value="32">32色に減らす</option>
+                <option value="16" selected>16色に減らす</option>
+                <option value="8">8色に減らす</option>
+                <option value="4">4色に減らす</option>
+                <option value="preset">上のプリセットの色だけ使う</option>
+                <option value="mine">マイパレットの色だけ使う</option>
+              </select>
+            </div>
+            <div class="row">
+              <button id="convertBtn" class="primary">ドットに変換</button>
+              <button id="extractBtn" title="下地から代表的な色を16色えらんでマイパレットに入れる">下地から色をとる</button>
+            </div>
+            <p class="hint">変換するとキャンバスの絵は置きかわります（「元に戻す」で戻せます）。</p>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details open>
+      <summary>画像として保存</summary>
+      <div class="body">
+        <div class="row" style="align-items:flex-start">
+          <canvas id="preview" width="128" height="128" class="checker"></canvas>
+          <div style="display:flex; flex-direction:column; gap:6px; flex:1">
+            <div class="row">
+              <label>倍率</label>
+              <select id="expScale">
+                <option value="1">1倍（64px）</option>
+                <option value="2">2倍（128px）</option>
+                <option value="4">4倍（256px）</option>
+                <option value="8">8倍（512px）</option>
+                <option value="16" selected>16倍（1024px）</option>
+                <option value="32">32倍（2048px）</option>
+              </select>
+            </div>
+            <div class="row">
+              <label>背景</label>
+              <select id="expBg">
+                <option value="transparent">透明</option>
+                <option value="white">白</option>
+                <option value="black">黒</option>
+                <option value="secondary">副色</option>
+              </select>
+            </div>
+            <label><input type="checkbox" id="expUnder"> 下地も入れる</label>
+          </div>
+        </div>
+        <div class="row">
+          <label>ファイル名</label>
+          <input type="text" id="expName" style="flex:1" placeholder="dot-art">
+        </div>
+        <button id="exportBtn" class="primary">PNGで保存する</button>
+        <p class="hint">倍率を上げると、1マスが倍率ぶんのピクセルの正方形になります。ぼやけずにくっきり拡大されます。</p>
+      </div>
+    </details>
+
+    <details>
+      <summary>使い方・ショートカット</summary>
+      <div class="body">
+        <ul class="help">
+          <li><b>左クリック</b>で主色、<b>右クリック</b>で副色で描きます。</li>
+          <li><kbd>Alt</kbd>を押しながらクリックすると一時的にスポイトになります。</li>
+          <li>直線・四角・丸は<kbd>Shift</kbd>を押しながらで、45度／正方形／正円になります。</li>
+          <li>スポイトで何も描いていないマスを押すと、下地の色を拾います。</li>
+          <li><kbd>Ctrl</kbd>+<kbd>Z</kbd> 元に戻す ／ <kbd>Ctrl</kbd>+<kbd>Y</kbd> やり直す</li>
+          <li><kbd>[</kbd> <kbd>]</kbd> ペンの太さ ／ <kbd>X</kbd> 主色と副色を入れかえ ／ <kbd>#</kbd> マス目</li>
+          <li><kbd>Ctrl</kbd>+ホイール または <kbd>+</kbd> <kbd>-</kbd> で表示の拡大・縮小</li>
+          <li>描いた絵とマイパレットはブラウザに自動で保存され、次に開いたときに続きから描けます。</li>
+        </ul>
+      </div>
+    </details>
+  </aside>
+</main>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* =========================================================
+   ドット絵メーカー 64×64
+   - 絵のデータは 64×64×4 バイト（R,G,B,A）の配列 px に入っています
+   - 画面のキャンバスは「表示用」。毎回 px から描き直します
+   ========================================================= */
+
+const N = 64;
+const STORE_KEY = 'dot-editor-v1';
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const CLEAR = { r: 0, g: 0, b: 0, a: 0 };
+
+let px = new Uint8ClampedArray(N * N * 4); // 本番の絵
+let work = null;                            // 直線・四角などをドラッグ中の下書き
+
+const S = {
+  tool: 'pen', size: 1, mirrorX: false, mirrorY: false, grid: true, zoom: 10, autoZoom: true,
+  colors: [{ r: 34, g: 32, b: 52, a: 255 }, { r: 255, g: 255, b: 255, a: 255 }],
+  hsv: [null, null], // 色ごとの H,S,V を覚えておく（灰色にしても色相を失わないため）
+  active: 0,         // 色パネルで編集している色（0=主色, 1=副色）
+  mode: 'hsv',
+  recent: [], mine: [], preset: 'basic',
+  under: { img: null, show: true, above: false, opacity: 50, fit: 'contain', scale: 100, ox: 0, oy: 0 },
+};
+
+/* ---------------- 色の計算 ---------------- */
+function hsv2rgb(h, s, v) { // h:0-360, s,v:0-1
+  const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return [Math.round(f(5) * 255), Math.round(f(3) * 255), Math.round(f(1) * 255)];
+}
+function rgb2hsv(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0;
+  if (d) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60; if (h < 0) h += 360;
+  }
+  return { h, s: max ? d / max : 0, v: max };
+}
+function hsl2hsv(h, s, l) { const v = l + s * Math.min(l, 1 - l); return { h, s: v ? 2 * (1 - l / v) : 0, v }; }
+function hsv2hsl(h, s, v) { const l = v * (1 - s / 2); return { h, s: (l === 0 || l === 1) ? 0 : (v - l) / Math.min(l, 1 - l), l }; }
+const hex2 = (n) => n.toString(16).padStart(2, '0');
+function toHex(c, withAlpha = true) {
+  return '#' + hex2(c.r) + hex2(c.g) + hex2(c.b) + (withAlpha && c.a !== 255 ? hex2(c.a) : '');
+}
+function parseHex(str) {
+  let s = str.trim().replace(/^#/, '');
+  if (/^[0-9a-f]{3,4}$/i.test(s)) s = s.split('').map((ch) => ch + ch).join('');
+  if (!/^([0-9a-f]{6}|[0-9a-f]{8})$/i.test(s)) return null;
+  return { r: parseInt(s.slice(0, 2), 16), g: parseInt(s.slice(2, 4), 16), b: parseInt(s.slice(4, 6), 16),
+           a: s.length === 8 ? parseInt(s.slice(6, 8), 16) : 255 };
+}
+const css = (c) => `rgba(${c.r},${c.g},${c.b},${(c.a / 255).toFixed(3)})`;
+const sameColor = (a, b) => a.r === b.r && a.g === b.g && a.b === b.b && a.a === b.a;
+function colorDist(a, b) { // 人の目の感じ方に少し近づけた距離（redmean）
+  const rm = (a[0] + b[0]) / 2, dr = a[0] - b[0], dg = a[1] - b[1], db = a[2] - b[2];
+  return (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db;
+}
+
+/* ---------------- パレット（プリセット） ---------------- */
+const hexList = (s) => s.trim().split(/\s+/).map((h) => parseHex(h));
+function genPalette(fn) { const out = []; fn((r, g, b) => out.push({ r, g, b, a: 255 })); return out; }
+const PRESETS = {
+  basic: { name: '基本の色', colors: hexList(`
+    #000000 #3a3a3a #6e6e6e #a8a8a8 #dcdcdc #ffffff
+    #5c1a1a #a82828 #e84a3c #ff9080 #6b3a1e #b5651d #f08c28 #ffc078
+    #8a7a14 #e8d020 #fff27a #1e4d2b #2f8a3c #6cc94a #c2f08a
+    #145a5a #2aa198 #7ee0d0 #1a2a6c #2f5fd0 #5fa8ff #b8dcff
+    #3d1f5c #7a3fb0 #c080ff #e070b0 #ffc0e0`) },
+  wheel: { name: '色相環（36色）', colors: genPalette((add) => {
+    for (const [s, v] of [[1, 1], [0.55, 1], [1, 0.6]])
+      for (let i = 0; i < 12; i++) add(...hsv2rgb(i * 30, s, v));
+  }) },
+  gray: { name: 'グレー（17段階）', colors: genPalette((add) => {
+    for (let i = 0; i <= 16; i++) { const v = Math.min(255, i * 16); add(v, v, v); }
+  }) },
+  skin: { name: '肌・髪', colors: hexList(`
+    #fff0e4 #ffe0c8 #f8cba6 #e8b08a #d09068 #b07450 #8a5636 #603a24 #3a2216
+    #f8e8a0 #e8c060 #c89040 #8a5020 #503020 #2a1c18 #101010 #c03030 #6080c0 #e8e8f0`) },
+  nature: { name: '自然（草・土・空・水）', colors: hexList(`
+    #0c2a14 #1e4d2b #2f7a3a #4ea84a #8ad060 #cfe8a0
+    #2a1c10 #4a3220 #6a4a2a #9a7040 #c8a870 #e8d8b0
+    #102040 #1a3a70 #2a5a90 #4a90d0 #90c8f0 #e8f4ff #505860 #808890 #b0b8c0`) },
+  pastel: { name: 'パステル', colors: genPalette((add) => {
+    for (let i = 0; i < 12; i++) add(...hsv2rgb(i * 30, 0.28, 1));
+    for (let i = 0; i < 12; i++) add(...hsv2rgb(i * 30 + 15, 0.42, 0.92));
+  }) },
+};
+
+/* ---------------- 要素 ---------------- */
+const cv = $('cv'), ctx = cv.getContext('2d');
+const layer = document.createElement('canvas'); layer.width = layer.height = N; // 64×64 の絵を一時的に置く
+const lctx = layer.getContext('2d');
+const stage = $('stage');
+
+/* ---------------- 絵を描く基本操作 ---------------- */
+function put(buf, x, y, c) {
+  if (x < 0 || y < 0 || x >= N || y >= N) return;
+  const i = (y * N + x) * 4;
+  buf[i] = c.r; buf[i + 1] = c.g; buf[i + 2] = c.b; buf[i + 3] = c.a;
+}
+function putM(buf, x, y, c) { // 対称モードを考えて置く
+  put(buf, x, y, c);
+  if (S.mirrorX) put(buf, N - 1 - x, y, c);
+  if (S.mirrorY) put(buf, x, N - 1 - y, c);
+  if (S.mirrorX && S.mirrorY) put(buf, N - 1 - x, N - 1 - y, c);
+}
+function stamp(buf, x, y, c) { // ペンの太さぶんの正方形を置く
+  const s = S.size, o = Math.floor((s - 1) / 2);
+  for (let dy = 0; dy < s; dy++) for (let dx = 0; dx < s; dx++) putM(buf, x - o + dx, y - o + dy, c);
+}
+function getPx(buf, x, y) {
+  const i = (y * N + x) * 4;
+  return { r: buf[i], g: buf[i + 1], b: buf[i + 2], a: buf[i + 3] };
+}
+function linePoints(x0, y0, x1, y1) { // ブレゼンハムの直線
+  const pts = [], dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for (;;) {
+    pts.push([x0, y0]);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x0 += sx; }
+    if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+  return pts;
+}
+function floodFill(buf, x, y, c) {
+  if (x < 0 || y < 0 || x >= N || y >= N) return;
+  const t = getPx(buf, x, y);
+  if (sameColor(t, c)) return;
+  const stack = [[x, y]];
+  while (stack.length) {
+    const [cx, cy] = stack.pop();
+    if (cx < 0 || cy < 0 || cx >= N || cy >= N) continue;
+    if (!sameColor(getPx(buf, cx, cy), t)) continue;
+    put(buf, cx, cy, c);
+    stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+  }
+}
+function constrain(start, p, tool) { // Shift キーで 45度 / 正方形 / 正円
+  const dx = p.x - start.x, dy = p.y - start.y;
+  if (tool === 'line') {
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if (ax > ay * 2) return { x: p.x, y: start.y };
+    if (ay > ax * 2) return { x: start.x, y: p.y };
+    const m = Math.max(ax, ay);
+    return { x: start.x + Math.sign(dx) * m, y: start.y + Math.sign(dy) * m };
+  }
+  const m = Math.max(Math.abs(dx), Math.abs(dy));
+  return { x: start.x + (dx < 0 ? -m : m), y: start.y + (dy < 0 ? -m : m) };
+}
+function drawShape(buf, tool, a, b, c) {
+  if (tool === 'line') { for (const [x, y] of linePoints(a.x, a.y, b.x, b.y)) stamp(buf, x, y, c); return; }
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  if (tool === 'rect' || tool === 'rectfill') {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const edge = x === x0 || x === x1 || y === y0 || y === y1;
+      if (tool === 'rectfill') putM(buf, x, y, c); else if (edge) stamp(buf, x, y, c);
+    }
+    return;
+  }
+  // 丸：マスの中心が楕円の内側にあるかで判定（偶数サイズもきれいに描ける）
+  const w = x1 - x0 + 1, h = y1 - y0 + 1, cx = x0 + w / 2, cy = y0 + h / 2, rx = w / 2, ry = h / 2;
+  const inside = (x, y) => {
+    if (x < x0 || x > x1 || y < y0 || y > y1) return false;
+    const nx = (x + 0.5 - cx) / rx, ny = (y + 0.5 - cy) / ry;
+    return nx * nx + ny * ny <= 1.0001 + 0.35 / Math.max(rx, ry); // 小さい丸がやせないよう少しだけ甘く
+  };
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (!inside(x, y)) continue;
+    if (tool === 'ellipsefill') putM(buf, x, y, c);
+    else if (!inside(x + 1, y) || !inside(x - 1, y) || !inside(x, y + 1) || !inside(x, y - 1)) stamp(buf, x, y, c);
+  }
+}
+
+/* ---------------- 元に戻す / やり直す ---------------- */
+let undoStack = [], redoStack = [], before = null;
+function beginAction() { before = px.slice(); }
+function endAction(usedColor) {
+  if (!before) return;
+  let changed = false;
+  for (let i = 0; i < px.length; i++) if (px[i] !== before[i]) { changed = true; break; }
+  if (changed) {
+    undoStack.push(before);
+    if (undoStack.length > 300) undoStack.shift();
+    redoStack = [];
+    if (usedColor && usedColor.a > 0) pushRecent(usedColor);
+    onPixelsChanged();
+  }
+  before = null;
+}
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(px.slice()); px.set(undoStack.pop()); onPixelsChanged();
+}
+function redo() {
+  if (!redoStack.length) return;
+  undoStack.push(px.slice()); px.set(redoStack.pop()); onPixelsChanged();
+}
+function onPixelsChanged() {
+  $('undoBtn').disabled = !undoStack.length;
+  $('redoBtn').disabled = !redoStack.length;
+  requestRender(); scheduleSave();
+}
+
+/* ---------------- 表示 ---------------- */
+let renderQueued = false, hover = null;
+function requestRender() { if (!renderQueued) { renderQueued = true; requestAnimationFrame(render); } }
+
+let checkerPattern = null;
+function makeChecker() {
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const x = c.getContext('2d');
+  x.fillStyle = '#ffffff'; x.fillRect(0, 0, 16, 16);
+  x.fillStyle = '#d4d4d4'; x.fillRect(0, 0, 8, 8); x.fillRect(8, 8, 8, 8);
+  checkerPattern = ctx.createPattern(c, 'repeat');
+}
+
+function underRect() { // 下地画像を「マス」の単位で、どこにどの大きさで置くか
+  const u = S.under, iw = u.img.naturalWidth, ih = u.img.naturalHeight;
+  let w, h;
+  if (u.fit === 'stretch') { w = N; h = N; }
+  else { const k = u.fit === 'contain' ? Math.min(N / iw, N / ih) : Math.max(N / iw, N / ih); w = iw * k; h = ih * k; }
+  w *= u.scale / 100; h *= u.scale / 100;
+  return { x: (N - w) / 2 + u.ox, y: (N - h) / 2 + u.oy, w, h };
+}
+function drawUnder(c, z, alpha) {
+  const r = underRect();
+  c.save();
+  c.beginPath(); c.rect(0, 0, N * z, N * z); c.clip();
+  c.globalAlpha = alpha;
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(S.under.img, r.x * z, r.y * z, r.w * z, r.h * z);
+  c.restore();
+}
+
+function render() {
+  renderQueued = false;
+  const z = S.zoom, dpr = window.devicePixelRatio || 1, W = N * z;
+  const buf = work || px;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, W);
+  ctx.fillStyle = checkerPattern; ctx.fillRect(0, 0, W, W);
+
+  const showUnder = S.under.img && S.under.show;
+  if (showUnder && !S.under.above) drawUnder(ctx, z, S.under.opacity / 100);
+
+  lctx.putImageData(new ImageData(new Uint8ClampedArray(buf), N, N), 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(layer, 0, 0, W, W);
+
+  if (showUnder && S.under.above) drawUnder(ctx, z, S.under.opacity / 100);
+
+  // マス目（デバイスピクセル単位で 1px の線）
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const D = Math.round(W * dpr);
+  if (S.grid && z >= 4) {
+    for (let i = 1; i < N; i++) {
+      const p = Math.round(i * z * dpr);
+      ctx.fillStyle = i % 8 === 0 ? 'rgba(110,110,120,.75)' : 'rgba(128,128,136,.32)';
+      ctx.fillRect(p, 0, 1, D); ctx.fillRect(0, p, D, 1);
+    }
+  }
+  // 対称の軸
+  ctx.fillStyle = 'rgba(106,167,255,.9)';
+  const mid = Math.round(N / 2 * z * dpr);
+  if (S.mirrorX) ctx.fillRect(mid - 1, 0, 2, D);
+  if (S.mirrorY) ctx.fillRect(0, mid - 1, D, 2);
+
+  // カーソルの位置（ペンの太さぶん）
+  if (hover && S.tool !== 'move') {
+    const s = (S.tool === 'pen' || S.tool === 'eraser' || S.tool === 'line' || S.tool === 'rect' || S.tool === 'ellipse') ? S.size : 1;
+    const o = Math.floor((s - 1) / 2);
+    const x = (hover.x - o) * z * dpr, y = (hover.y - o) * z * dpr, w = s * z * dpr;
+    ctx.lineWidth = Math.max(1, dpr);
+    ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.strokeRect(x + .5, y + .5, w - 1, w - 1);
+    ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeRect(x + 1.5, y + 1.5, w - 3, w - 3);
+  }
+  renderPreview();
+}
+
+function renderPreview() {
+  const p = $('preview'), c = p.getContext('2d');
+  c.clearRect(0, 0, 128, 128);
+  c.imageSmoothingEnabled = false;
+  c.drawImage(layer, 0, 0, 128, 128);
+}
+
+function resizeCanvas() {
+  const dpr = window.devicePixelRatio || 1, W = N * S.zoom;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(W * dpr);
+  cv.style.width = W + 'px'; cv.style.height = W + 'px';
+  requestRender();
+}
+function fitZoom() {
+  const narrow = window.matchMedia('(max-width: 900px)').matches;
+  const w = stage.clientWidth - 24;
+  const h = narrow ? window.innerHeight * 0.75 : stage.clientHeight - 48;
+  // パソコンでは1マスを整数ピクセルに。スマホでは画面幅を無駄にしないよう 0.25 刻みで合わせる
+  const z = Math.min(w, h) / N;
+  S.zoom = clamp(narrow ? Math.floor(z * 4) / 4 : Math.floor(z), 3, 24);
+  resizeCanvas();
+}
+function setZoom(z) { S.autoZoom = false; S.zoom = clamp(z, 3, 24); resizeCanvas(); }
+
+/* ---------------- マウス・タッチ操作 ---------------- */
+function cellAt(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: Math.floor((e.clientX - r.left) / r.width * N), y: Math.floor((e.clientY - r.top) / r.height * N) };
+}
+const inBounds = (p) => p.x >= 0 && p.y >= 0 && p.x < N && p.y < N;
+
+let drag = null;
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 && e.button !== 2) return;
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  const p = cellAt(e), slot = e.button === 2 ? 1 : 0;
+  let tool = S.tool;
+  if (e.altKey && tool !== 'move') tool = 'picker';
+
+  if (tool === 'picker') { pickColor(p, slot); drag = { tool, slot }; return; }
+  if (tool === 'move') {
+    if (!S.under.img) { toast('先に「下地画像」から画像を読み込んでください'); return; }
+    drag = { tool, sx: e.clientX, sy: e.clientY, ox: S.under.ox, oy: S.under.oy };
+    return;
+  }
+  const color = tool === 'eraser' ? CLEAR : { ...S.colors[slot] };
+  beginAction();
+  drag = { tool, color, start: p, last: p };
+  if (tool === 'pen' || tool === 'eraser') { stamp(px, p.x, p.y, color); requestRender(); }
+  else if (tool === 'fill') {
+    floodFill(px, p.x, p.y, color);
+    if (S.mirrorX) floodFill(px, N - 1 - p.x, p.y, color);
+    if (S.mirrorY) floodFill(px, p.x, N - 1 - p.y, color);
+    if (S.mirrorX && S.mirrorY) floodFill(px, N - 1 - p.x, N - 1 - p.y, color);
+    finishDrag();
+  } else { work = px.slice(); drawShape(work, tool, p, e.shiftKey ? constrain(p, p, tool) : p, color); requestRender(); }
+});
+cv.addEventListener('pointermove', (e) => {
+  const p = cellAt(e);
+  const prevHover = hover;
+  hover = inBounds(p) ? p : null;
+  if (!prevHover || !hover || prevHover.x !== hover.x || prevHover.y !== hover.y) { updateStatus(); requestRender(); }
+  if (!drag) return;
+  const t = drag.tool;
+  if (t === 'picker') { pickColor(p, drag.slot); return; }
+  if (t === 'move') {
+    const k = N / cv.getBoundingClientRect().width;
+    S.under.ox = Math.round((drag.ox + (e.clientX - drag.sx) * k) * 2) / 2;
+    S.under.oy = Math.round((drag.oy + (e.clientY - drag.sy) * k) * 2) / 2;
+    syncUnderUI(); requestRender(); return;
+  }
+  if (t === 'pen' || t === 'eraser') {
+    if (p.x === drag.last.x && p.y === drag.last.y) return;
+    for (const [x, y] of linePoints(drag.last.x, drag.last.y, p.x, p.y)) stamp(px, x, y, drag.color);
+    drag.last = p; requestRender(); return;
+  }
+  if (work) {
+    work.set(px);
+    drawShape(work, t, drag.start, e.shiftKey ? constrain(drag.start, p, t) : p, drag.color);
+    requestRender();
+  }
+});
+function finishDrag() {
+  if (!drag) return;
+  if (work) { px.set(work); work = null; }
+  if (drag.tool !== 'picker' && drag.tool !== 'move') endAction(drag.color);
+  if (drag.tool === 'move') scheduleSave();
+  drag = null;
+  requestRender();
+}
+cv.addEventListener('pointerup', finishDrag);
+cv.addEventListener('pointercancel', finishDrag);
+cv.addEventListener('pointerleave', () => { if (!drag) { hover = null; updateStatus(); requestRender(); } });
+cv.addEventListener('wheel', (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  setZoom(S.zoom + (e.deltaY < 0 ? 1 : -1));
+}, { passive: false });
+
+function pickColor(p, slot) {
+  if (!inBounds(p)) return;
+  let c = getPx(px, p.x, p.y);
+  if (c.a === 0) { // 何もないマス → 下地の色を拾う
+    const u = underCells();
+    if (!u) return;
+    const i = (p.y * N + p.x) * 4;
+    if (u[i + 3] === 0) return;
+    c = { r: u[i], g: u[i + 1], b: u[i + 2], a: 255 };
+  }
+  setSlotColor(slot, c);
+  S.active = slot;
+  refreshColorUI();
+}
+
+function updateStatus() {
+  if (!hover) { $('status').textContent = ' '; return; }
+  const c = getPx(work || px, hover.x, hover.y);
+  $('status').textContent = `x: ${hover.x}, y: ${hover.y}　` +
+    (c.a ? `${toHex(c)}（R${c.r} G${c.g} B${c.b}・不透明度 ${Math.round(c.a / 2.55)}%）` : '（透明）');
+}
+
+/* ---------------- 色パネル ---------------- */
+function setSlotColor(slot, c, hsv) {
+  S.colors[slot] = { r: c.r, g: c.g, b: c.b, a: c.a };
+  if (hsv) { S.hsv[slot] = hsv; return; }
+  const n = rgb2hsv(c.r, c.g, c.b), old = S.hsv[slot];
+  // 灰色・黒のときは色相（と彩度）が決まらないので、前の値を残す
+  if (old) { if (n.s === 0) n.h = old.h; if (n.v === 0) { n.h = old.h; n.s = old.s; } }
+  S.hsv[slot] = n;
+}
+const cur = () => S.colors[S.active];
+const curHSV = () => S.hsv[S.active];
+function setFromHSV(h, s, v) {
+  const [r, g, b] = hsv2rgb(h, s, v);
+  setSlotColor(S.active, { r, g, b, a: cur().a }, { h, s, v });
+  refreshColorUI();
+}
+
+const SLIDERS = {
+  hsv: [
+    { k: 'H', max: 360, get: () => Math.round(curHSV().h), set: (v) => { const o = curHSV(); setFromHSV(v % 360, o.s, o.v); } },
+    { k: 'S', max: 100, get: () => Math.round(curHSV().s * 100), set: (v) => { const o = curHSV(); setFromHSV(o.h, v / 100, o.v); } },
+    { k: 'V', max: 100, get: () => Math.round(curHSV().v * 100), set: (v) => { const o = curHSV(); setFromHSV(o.h, o.s, v / 100); } },
+  ],
+  rgb: ['r', 'g', 'b'].map((ch) => ({
+    k: ch.toUpperCase(), max: 255, get: () => cur()[ch],
+    set: (v) => { setSlotColor(S.active, { ...cur(), [ch]: v }); refreshColorUI(); },
+  })),
+  hsl: [
+    { k: 'H', max: 360, get: () => Math.round(curHSV().h), set: (v) => { const o = curHSV(); setFromHSV(v % 360, o.s, o.v); } },
+    { k: 'S', max: 100, get: () => Math.round(hslNow().s * 100),
+      set: (v) => { const l = hslNow(); const n = hsl2hsv(curHSV().h, v / 100, l.l); setFromHSV(n.h, n.s, n.v); } },
+    { k: 'L', max: 100, get: () => Math.round(hslNow().l * 100),
+      set: (v) => { const l = hslNow(); const n = hsl2hsv(curHSV().h, l.s, v / 100); setFromHSV(n.h, n.s, n.v); } },
+  ],
+};
+const ALPHA_SLIDER = { k: 'A', max: 100, get: () => Math.round(cur().a / 2.55),
+  set: (v) => { cur().a = Math.round(v * 2.55); refreshColorUI(); } };
+function hslNow() { const o = curHSV(); return hsv2hsl(o.h, o.s, o.v); }
+
+let sliderEls = [];
+function buildSliders() {
+  const box = $('sliders'); box.innerHTML = '';
+  sliderEls = [];
+  for (const def of [...SLIDERS[S.mode], ALPHA_SLIDER]) {
+    const row = document.createElement('div'); row.className = 'slider';
+    row.innerHTML = `<span>${def.k}</span><input type="range" min="0" max="${def.max}"><input type="number" min="0" max="${def.max}">`;
+    const [range, num] = row.querySelectorAll('input');
+    range.addEventListener('input', () => def.set(+range.value));
+    num.addEventListener('change', () => def.set(clamp(Math.round(+num.value || 0), 0, def.max)));
+    box.appendChild(row);
+    sliderEls.push({ def, range, num });
+  }
+  document.querySelectorAll('#modeTabs button').forEach((b) => b.classList.toggle('on', b.dataset.mode === S.mode));
+}
+// スライダーの背景に「動かすとこう変わる」グラデーションを付ける
+function sliderGradient(def) {
+  const c = cur(), o = curHSV(), stops = [];
+  const n = def.k === 'H' ? 12 : 6;
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    let col;
+    if (S.mode === 'rgb' && def.k !== 'A') col = { ...c, [def.k.toLowerCase()]: Math.round(t * 255), a: 255 };
+    else if (def.k === 'A') { stops.push(`rgba(${c.r},${c.g},${c.b},${t})`); continue; }
+    else if (def.k === 'H') { const [r, g, b] = hsv2rgb(t * 360, S.mode === 'hsv' ? Math.max(o.s, .15) : Math.max(o.s, .15), S.mode === 'hsv' ? Math.max(o.v, .25) : 1); col = { r, g, b, a: 255 }; }
+    else if (S.mode === 'hsv') { const [r, g, b] = def.k === 'S' ? hsv2rgb(o.h, t, o.v) : hsv2rgb(o.h, o.s, t); col = { r, g, b, a: 255 }; }
+    else { const l = hslNow(); const hv = def.k === 'S' ? hsl2hsv(o.h, t, l.l) : hsl2hsv(o.h, l.s, t); const [r, g, b] = hsv2rgb(hv.h, hv.s, hv.v); col = { r, g, b, a: 255 }; }
+    stops.push(`rgb(${col.r},${col.g},${col.b})`);
+  }
+  const grad = `linear-gradient(90deg, ${stops.join(',')})`;
+  return def.k === 'A'
+    ? `${grad}, repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 0 / 10px 10px`
+    : grad;
+}
+
+function sizeColorCanvases() {
+  const dpr = window.devicePixelRatio || 1;
+  for (const id of ['svBox', 'hueBar', 'alphaBar']) {
+    const el = $(id);
+    el.width = Math.max(1, Math.round(el.clientWidth * dpr));
+    el.height = Math.max(1, Math.round(el.clientHeight * dpr));
+  }
+}
+function drawColorCanvases() {
+  const o = curHSV(), c = cur();
+  // あざやかさ×明るさ の四角
+  const sv = $('svBox'), x = sv.getContext('2d'), W = sv.width, H = sv.height;
+  const [hr, hg, hb] = hsv2rgb(o.h, 1, 1);
+  x.fillStyle = `rgb(${hr},${hg},${hb})`; x.fillRect(0, 0, W, H);
+  let g = x.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000');
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const mx = o.s * W, my = (1 - o.v) * H, rr = 6 * (window.devicePixelRatio || 1);
+  x.lineWidth = 2 * (window.devicePixelRatio || 1);
+  x.strokeStyle = '#000'; x.beginPath(); x.arc(mx, my, rr + 1.5, 0, Math.PI * 2); x.stroke();
+  x.strokeStyle = '#fff'; x.beginPath(); x.arc(mx, my, rr, 0, Math.PI * 2); x.stroke();
+
+  // 色相のバー
+  const hu = $('hueBar'), hx = hu.getContext('2d');
+  g = hx.createLinearGradient(0, 0, hu.width, 0);
+  for (let i = 0; i <= 12; i++) { const [r, gg, b] = hsv2rgb(i * 30, 1, 1); g.addColorStop(i / 12, `rgb(${r},${gg},${b})`); }
+  hx.fillStyle = g; hx.fillRect(0, 0, hu.width, hu.height);
+  barMarker(hx, o.h / 360 * hu.width, hu.height);
+
+  // 不透明度のバー
+  const al = $('alphaBar'), ax = al.getContext('2d'), cs = Math.max(4, Math.round(al.height / 2));
+  for (let yy = 0; yy < al.height; yy += cs) for (let xx = 0; xx < al.width; xx += cs) {
+    ax.fillStyle = ((xx / cs + yy / cs) % 2) ? '#ccc' : '#fff'; ax.fillRect(xx, yy, cs, cs);
+  }
+  g = ax.createLinearGradient(0, 0, al.width, 0);
+  g.addColorStop(0, `rgba(${c.r},${c.g},${c.b},0)`); g.addColorStop(1, `rgb(${c.r},${c.g},${c.b})`);
+  ax.fillStyle = g; ax.fillRect(0, 0, al.width, al.height);
+  barMarker(ax, c.a / 255 * al.width, al.height);
+}
+function barMarker(x, px_, h) {
+  const d = window.devicePixelRatio || 1;
+  x.fillStyle = '#000'; x.fillRect(px_ - 3 * d, 0, 6 * d, h);
+  x.fillStyle = '#fff'; x.fillRect(px_ - 1.5 * d, 0, 3 * d, h);
+}
+
+function refreshColorUI() {
+  document.querySelectorAll('.sw').forEach((el) => {
+    const slot = +el.dataset.slot;
+    el.firstElementChild.style.background = css(S.colors[slot]);
+    el.classList.toggle('active', slot === S.active);
+  });
+  $('slotName').textContent = S.active === 0 ? '主色（左クリック）を編集中' : '副色（右クリック）を編集中';
+  if (document.activeElement !== $('hex')) $('hex').value = toHex(cur());
+  for (const { def, range, num } of sliderEls) {
+    const v = def.get();
+    range.value = v;
+    if (document.activeElement !== num) num.value = v;
+    range.style.background = sliderGradient(def);
+  }
+  drawColorCanvases();
+  renderShades();
+  markSelected();
+  scheduleSave();
+}
+
+// 色相を target の方へ amount 度だけ近づける（通り過ぎない）
+function hueToward(h, target, amount) {
+  let d = ((target - h + 540) % 360) - 180;
+  if (Math.abs(d) <= amount) return target;
+  return (h + Math.sign(d) * amount + 360) % 360;
+}
+function renderShades() {
+  const o = curHSV(), a = cur().a, box = $('shades');
+  box.innerHTML = '';
+  for (let i = -4; i <= 4; i++) {
+    let h = o.h, s = o.s, v = o.v;
+    if (i < 0) { const k = -i; v = v * (1 - 0.17 * k); s = Math.min(1, s + 0.05 * k * (s > 0.05 ? 1 : 0)); if (o.s > 0.05) h = hueToward(h, 245, 7 * k); }
+    if (i > 0) { v = v + (1 - v) * 0.3 * i; s = s * (1 - 0.17 * i); if (o.s > 0.05) h = hueToward(h, 55, 6 * i); }
+    const [r, g, b] = hsv2rgb(h, s, v);
+    const c = { r, g, b, a };
+    const cell = swatchCell(c, () => { setSlotColor(S.active, c, { h, s, v }); refreshColorUI(); });
+    if (i === 0) cell.classList.add('mid');
+    cell.title = (i < 0 ? `${-i}段 暗く` : i > 0 ? `${i}段 明るく` : '今の色') + ' ' + toHex(c);
+    box.appendChild(cell);
+  }
+}
+
+function pointerDrag(el, onMove) {
+  el.addEventListener('pointerdown', (e) => {
+    el.setPointerCapture(e.pointerId);
+    const move = (ev) => {
+      const r = el.getBoundingClientRect();
+      onMove(clamp((ev.clientX - r.left) / r.width, 0, 1), clamp((ev.clientY - r.top) / r.height, 0, 1));
+    };
+    move(e);
+    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  });
+}
+pointerDrag($('svBox'), (x, y) => setFromHSV(curHSV().h, x, 1 - y));
+pointerDrag($('hueBar'), (x) => { const o = curHSV(); setFromHSV(Math.min(359.9, x * 360), o.s, o.v); });
+pointerDrag($('alphaBar'), (x) => { cur().a = Math.round(x * 255); refreshColorUI(); });
+
+$('hex').addEventListener('change', () => {
+  const c = parseHex($('hex').value);
+  if (!c) { toast('#ff8800 や #ff880080（最後の2桁は不透明度）の形で入力してください'); $('hex').value = toHex(cur()); return; }
+  setSlotColor(S.active, c); refreshColorUI();
+});
+$('hex').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('hex').blur(); });
+document.querySelectorAll('.sw').forEach((el) => el.addEventListener('click', () => { S.active = +el.dataset.slot; refreshColorUI(); }));
+function swapColors() {
+  S.colors.reverse(); S.hsv.reverse(); refreshColorUI();
+}
+$('swapBtn').addEventListener('click', swapColors);
+document.querySelectorAll('#modeTabs button').forEach((b) => b.addEventListener('click', () => {
+  S.mode = b.dataset.mode; buildSliders(); refreshColorUI();
+}));
+
+/* ---------------- パレット表示 ---------------- */
+function swatchCell(c, onClick) {
+  const el = document.createElement('div');
+  el.className = 'cell checker';
+  el.innerHTML = `<div style="background:${css(c)}"></div>`;
+  el.title = toHex(c);
+  el.dataset.hex = toHex(c);
+  el.addEventListener('click', onClick);
+  return el;
+}
+function pickFromPalette(c) { setSlotColor(S.active, c); refreshColorUI(); }
+function renderPaletteGrid(id, list, emptyText) {
+  const box = $(id); box.innerHTML = '';
+  if (!list.length) { box.innerHTML = `<div class="empty" style="grid-column:1/-1">${emptyText}</div>`; return; }
+  for (const c of list) box.appendChild(swatchCell(c, () => pickFromPalette(c)));
+}
+function renderPalettes() {
+  renderPaletteGrid('presetGrid', PRESETS[S.preset].colors, '');
+  renderPaletteGrid('mineGrid', S.mine, 'まだありません。「＋ 追加」で今の色を入れられます。');
+  renderPaletteGrid('recentGrid', S.recent, '描くとここに色がたまります。');
+  markSelected();
+}
+function markSelected() {
+  const h = toHex(cur());
+  document.querySelectorAll('.grid-sw .cell').forEach((el) => el.classList.toggle('sel', el.dataset.hex === h));
+}
+function pushRecent(c) {
+  S.recent = [c, ...S.recent.filter((x) => !sameColor(x, c))].slice(0, 24);
+  renderPaletteGrid('recentGrid', S.recent, ''); markSelected();
+}
+const sel = $('presetSel');
+for (const [k, p] of Object.entries(PRESETS)) sel.add(new Option(p.name, k));
+sel.addEventListener('change', () => { S.preset = sel.value; renderPalettes(); scheduleSave(); });
+$('addMine').addEventListener('click', () => {
+  const c = { ...cur() };
+  if (S.mine.some((x) => sameColor(x, c))) return toast('その色はもうマイパレットにあります');
+  if (S.mine.length >= 128) return toast('マイパレットは128色までです');
+  S.mine.push(c); renderPalettes(); scheduleSave();
+});
+$('delMine').addEventListener('click', () => {
+  const n = S.mine.length;
+  S.mine = S.mine.filter((x) => !sameColor(x, cur()));
+  if (n === S.mine.length) toast('今の色はマイパレットにありません（外したい色をクリックしてから押してください）');
+  renderPalettes(); scheduleSave();
+});
+$('clearMine').addEventListener('click', () => {
+  if (S.mine.length && !confirm('マイパレットを空にしますか？')) return;
+  S.mine = []; renderPalettes(); scheduleSave();
+});
+$('collectBtn').addEventListener('click', () => {
+  const seen = new Map();
+  for (let i = 0; i < px.length; i += 4) {
+    if (!px[i + 3]) continue;
+    const key = px[i] << 24 | px[i + 1] << 16 | px[i + 2] << 8 | px[i + 3];
+    seen.set(key, (seen.get(key) || 0) + 1);
+  }
+  if (!seen.size) return toast('キャンバスにまだ何も描かれていません');
+  const list = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, 128)
+    .map(([k]) => ({ r: k >>> 24 & 255, g: k >>> 16 & 255, b: k >>> 8 & 255, a: k & 255 }));
+  // 色合い（色相）→ 明るさ の順に並べる
+  list.sort((a, b) => rgb2hsv(a.r, a.g, a.b).h - rgb2hsv(b.r, b.g, b.b).h || (a.r + a.g + a.b) - (b.r + b.g + b.b));
+  S.mine = list; renderPalettes(); scheduleSave();
+  toast(`${list.length}色をマイパレットに集めました` + (seen.size > 128 ? '（多く使われている128色）' : ''));
+});
+
+/* ---------------- 下地画像 ---------------- */
+let underSrc = null;   // 下地画像のピクセルデータ（変換・スポイト用）
+let underCache = null; // 下地を 64×64 にした結果（スポイト用）
+
+function loadUnderlayFile(file) {
+  if (!file || !file.type.startsWith('image/')) { toast('画像ファイル（PNG・JPEG など）を選んでください'); return; }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    S.under.img = img;
+    const max = 2048, k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(img, 0, 0, w, h);
+    underSrc = { w, h, data: x.getImageData(0, 0, w, h).data };
+    S.under.ox = 0; S.under.oy = 0; S.under.scale = 100; S.under.show = true;
+    underCache = null; syncUnderUI(); requestRender();
+    toast(`下地を読み込みました（${img.naturalWidth}×${img.naturalHeight}px）`);
+  };
+  img.onerror = () => toast('この画像は読み込めませんでした');
+  img.src = url;
+}
+
+// 下地を 64×64 マスに縮める。mode: 'avg'=マスの中の平均色, 'center'=マスの中心の色
+function sampleUnder(mode) {
+  const out = new Uint8ClampedArray(N * N * 4);
+  if (!underSrc) return out;
+  const r = underRect(), { w: sw, h: sh, data } = underSrc;
+  for (let cy = 0; cy < N; cy++) for (let cx = 0; cx < N; cx++) {
+    const fx0 = (cx - r.x) / r.w * sw, fx1 = (cx + 1 - r.x) / r.w * sw;
+    const fy0 = (cy - r.y) / r.h * sh, fy1 = (cy + 1 - r.y) / r.h * sh;
+    const x0 = Math.max(0, fx0), x1 = Math.min(sw, fx1), y0 = Math.max(0, fy0), y1 = Math.min(sh, fy1);
+    if (x1 <= x0 || y1 <= y0) continue; // このマスには画像がない
+    const o = (cy * N + cx) * 4;
+    const coverage = ((x1 - x0) / (fx1 - fx0)) * ((y1 - y0) / (fy1 - fy0)); // マスが画像に重なっている割合
+    if (mode === 'center') {
+      const sx = clamp(Math.floor((fx0 + fx1) / 2), 0, sw - 1), sy = clamp(Math.floor((fy0 + fy1) / 2), 0, sh - 1);
+      const i = (sy * sw + sx) * 4;
+      if ((fx0 + fx1) / 2 < 0 || (fx0 + fx1) / 2 >= sw || (fy0 + fy1) / 2 < 0 || (fy0 + fy1) / 2 >= sh) continue;
+      out[o] = data[i]; out[o + 1] = data[i + 1]; out[o + 2] = data[i + 2]; out[o + 3] = data[i + 3];
+      continue;
+    }
+    const ix0 = Math.floor(x0), iy0 = Math.floor(y0);
+    const ix1 = Math.min(sw, Math.max(ix0 + 1, Math.ceil(x1))), iy1 = Math.min(sh, Math.max(iy0 + 1, Math.ceil(y1)));
+    let R = 0, G = 0, B = 0, A = 0, n = 0;
+    for (let y = iy0; y < iy1; y++) for (let x = ix0; x < ix1; x++) {
+      const i = (y * sw + x) * 4, a = data[i + 3];
+      R += data[i] * a; G += data[i + 1] * a; B += data[i + 2] * a; A += a; n++;
+    }
+    if (A > 0) { out[o] = R / A; out[o + 1] = G / A; out[o + 2] = B / A; out[o + 3] = A / n * coverage; }
+  }
+  return out;
+}
+function underCells() {
+  if (!underSrc || !S.under.img) return null;
+  if (!underCache) {
+    underCache = sampleUnder('avg');
+    for (let i = 0; i < underCache.length; i += 4) underCache[i + 3] = underCache[i + 3] < 128 ? 0 : 255;
+  }
+  return underCache;
+}
+
+// メディアンカット法：色をたくさん含む「箱」を、色の幅がいちばん広い向きに半分に割っていく
+function medianCut(colors, k) {
+  if (!colors.length) return [];
+  let boxes = [colors];
+  while (boxes.length < k) {
+    let bi = -1, best = 0, bestCh = 0;
+    boxes.forEach((b, idx) => {
+      if (b.length < 2) return;
+      for (let ch = 0; ch < 3; ch++) {
+        let mn = 255, mx = 0;
+        for (const c of b) { if (c[ch] < mn) mn = c[ch]; if (c[ch] > mx) mx = c[ch]; }
+        const score = (mx - mn) * Math.sqrt(b.length);
+        if (score > best) { best = score; bi = idx; bestCh = ch; }
+      }
+    });
+    if (bi < 0) break;
+    const b = boxes[bi].slice().sort((p, q) => p[bestCh] - q[bestCh]);
+    const mid = b.length >> 1;
+    boxes.splice(bi, 1, b.slice(0, mid), b.slice(mid));
+  }
+  return boxes.map((b) => {
+    let r = 0, g = 0, bl = 0;
+    for (const c of b) { r += c[0]; g += c[1]; bl += c[2]; }
+    return [Math.round(r / b.length), Math.round(g / b.length), Math.round(bl / b.length)];
+  });
+}
+function mapToPalette(buf, pal) {
+  for (let i = 0; i < buf.length; i += 4) {
+    if (!buf[i + 3]) continue;
+    const c = [buf[i], buf[i + 1], buf[i + 2]];
+    let best = pal[0], bd = Infinity;
+    for (const p of pal) { const d = colorDist(c, p); if (d < bd) { bd = d; best = p; } }
+    buf[i] = best[0]; buf[i + 1] = best[1]; buf[i + 2] = best[2];
+  }
+}
+function opaqueColors(buf) {
+  const list = [];
+  for (let i = 0; i < buf.length; i += 4) if (buf[i + 3]) list.push([buf[i], buf[i + 1], buf[i + 2]]);
+  return list;
+}
+
+$('convertBtn').addEventListener('click', () => {
+  if (!underSrc) return toast('先に「画像をえらぶ」で下地を読み込んでください');
+  const out = sampleUnder($('convMode').value);
+  for (let i = 0; i < out.length; i += 4) {
+    if (out[i + 3] < 128) { out[i] = out[i + 1] = out[i + 2] = out[i + 3] = 0; } else out[i + 3] = 255;
+  }
+  const red = $('convReduce').value;
+  if (red === 'preset' || red === 'mine') {
+    const list = (red === 'preset' ? PRESETS[S.preset].colors : S.mine).filter((c) => c.a > 0);
+    if (!list.length) return toast('マイパレットが空です。先に色を追加してください');
+    mapToPalette(out, list.map((c) => [c.r, c.g, c.b]));
+  } else if (+red > 0) {
+    mapToPalette(out, medianCut(opaqueColors(out), +red));
+  }
+  beginAction(); px.set(out); endAction();
+  toast('下地をドット絵に変換しました（「元に戻す」で戻せます）');
+});
+$('extractBtn').addEventListener('click', () => {
+  if (!underSrc) return toast('先に「画像をえらぶ」で下地を読み込んでください');
+  const pal = medianCut(opaqueColors(underCells()), 16);
+  if (!pal.length) return toast('色を取り出せませんでした（下地がキャンバスの外にありませんか？）');
+  let added = 0;
+  for (const [r, g, b] of pal) {
+    const c = { r, g, b, a: 255 };
+    if (!S.mine.some((x) => sameColor(x, c)) && S.mine.length < 128) { S.mine.push(c); added++; }
+  }
+  renderPalettes(); scheduleSave();
+  toast(`下地から${added}色をマイパレットに追加しました`);
+});
+
+function bindPair(rangeId, numId, key, after) {
+  const r = $(rangeId), n = $(numId);
+  const set = (v) => { S.under[key] = v; underCache = null; syncUnderUI(); requestRender(); scheduleSave(); if (after) after(); };
+  r.addEventListener('input', () => set(+r.value));
+  n.addEventListener('change', () => set(clamp(+n.value || 0, +n.min, +n.max)));
+}
+bindPair('underOpacity', 'underOpacityN', 'opacity');
+bindPair('underScale', 'underScaleN', 'scale');
+bindPair('underX', 'underXN', 'ox');
+bindPair('underY', 'underYN', 'oy');
+$('underFit').addEventListener('change', () => { S.under.fit = $('underFit').value; underCache = null; requestRender(); scheduleSave(); });
+$('underShow').addEventListener('change', () => { S.under.show = $('underShow').checked; requestRender(); });
+$('underAbove').addEventListener('change', () => { S.under.above = $('underAbove').checked; requestRender(); });
+$('underReset').addEventListener('click', () => { Object.assign(S.under, { ox: 0, oy: 0, scale: 100 }); underCache = null; syncUnderUI(); requestRender(); });
+$('underPick').addEventListener('click', () => $('underFile').click());
+$('underFile').addEventListener('change', (e) => { loadUnderlayFile(e.target.files[0]); e.target.value = ''; });
+$('underRemove').addEventListener('click', () => { S.under.img = null; underSrc = null; underCache = null; syncUnderUI(); requestRender(); });
+function syncUnderUI() {
+  const u = S.under;
+  for (const [a, b, k] of [['underOpacity', 'underOpacityN', 'opacity'], ['underScale', 'underScaleN', 'scale'], ['underX', 'underXN', 'ox'], ['underY', 'underYN', 'oy']]) {
+    $(a).value = u[k]; if (document.activeElement !== $(b)) $(b).value = u[k];
+  }
+  $('underFit').value = u.fit; $('underShow').checked = u.show; $('underAbove').checked = u.above;
+  $('underCtrls').style.opacity = u.img ? 1 : .45;
+  $('underRemove').disabled = !u.img;
+}
+
+// ドラッグ＆ドロップ
+['dragenter', 'dragover'].forEach((t) => document.addEventListener(t, (e) => {
+  if (![...(e.dataTransfer?.types || [])].includes('Files')) return;
+  e.preventDefault(); stage.classList.add('dragover');
+}));
+['dragleave', 'drop'].forEach((t) => document.addEventListener(t, (e) => {
+  if (t === 'dragleave' && e.relatedTarget) return;
+  stage.classList.remove('dragover');
+}));
+document.addEventListener('drop', (e) => {
+  if (!e.dataTransfer?.files?.length) return;
+  e.preventDefault(); stage.classList.remove('dragover');
+  loadUnderlayFile(e.dataTransfer.files[0]);
+});
+// クリップボードから貼り付け（Ctrl+V）
+document.addEventListener('paste', (e) => {
+  const item = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith('image/'));
+  if (item) loadUnderlayFile(item.getAsFile());
+});
+
+/* ---------------- 保存（PNG書き出し） ---------------- */
+function exportPNG() {
+  const s = +$('expScale').value, W = N * s;
+  const c = document.createElement('canvas'); c.width = c.height = W;
+  const x = c.getContext('2d');
+  const bg = $('expBg').value;
+  if (bg !== 'transparent') {
+    x.fillStyle = bg === 'white' ? '#fff' : bg === 'black' ? '#000' : css(S.colors[1]);
+    x.fillRect(0, 0, W, W);
+  }
+  if ($('expUnder').checked && S.under.img) drawUnder(x, s, S.under.opacity / 100);
+  lctx.putImageData(new ImageData(new Uint8ClampedArray(px), N, N), 0, 0);
+  x.imageSmoothingEnabled = false; // 拡大してもぼやけないように
+  x.drawImage(layer, 0, 0, W, W);
+  const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
+  const base = ($('expName').value.trim() || `dot-art-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`)
+    .replace(/[\\/:*?"<>|]/g, '_').replace(/\.png$/i, '');
+  c.toBlob((blob) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = base + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast(`${base}.png（${W}×${W}px）を保存しました`);
+  }, 'image/png');
+}
+$('exportBtn').addEventListener('click', exportPNG);
+$('quickSave').addEventListener('click', exportPNG);
+
+/* ---------------- 道具・ボタン ---------------- */
+function setTool(t) {
+  S.tool = t;
+  document.querySelectorAll('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
+  cv.style.cursor = t === 'move' ? 'move' : 'crosshair';
+  requestRender(); scheduleSave();
+}
+function setSize(n) {
+  S.size = clamp(n, 1, 4);
+  document.querySelectorAll('#sizes button').forEach((b) => b.classList.toggle('on', +b.dataset.size === S.size));
+  requestRender(); scheduleSave();
+}
+function syncToggles() {
+  $('mirrorX').classList.toggle('on', S.mirrorX);
+  $('mirrorY').classList.toggle('on', S.mirrorY);
+  $('gridBtn').classList.toggle('on', S.grid);
+}
+document.querySelectorAll('.tool').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
+document.querySelectorAll('#sizes button').forEach((b) => b.addEventListener('click', () => setSize(+b.dataset.size)));
+$('mirrorX').addEventListener('click', () => { S.mirrorX = !S.mirrorX; syncToggles(); requestRender(); scheduleSave(); });
+$('mirrorY').addEventListener('click', () => { S.mirrorY = !S.mirrorY; syncToggles(); requestRender(); scheduleSave(); });
+$('gridBtn').addEventListener('click', () => { S.grid = !S.grid; syncToggles(); requestRender(); scheduleSave(); });
+$('zoomIn').addEventListener('click', () => setZoom(S.zoom + 1));
+$('zoomOut').addEventListener('click', () => setZoom(S.zoom - 1));
+$('zoomFit').addEventListener('click', () => { S.autoZoom = true; fitZoom(); });
+$('undoBtn').addEventListener('click', undo);
+$('redoBtn').addEventListener('click', redo);
+$('clearBtn').addEventListener('click', () => {
+  beginAction(); px.fill(0); endAction();
+  toast('全部消しました（「元に戻す」で戻せます）');
+});
+
+document.addEventListener('keydown', (e) => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+  const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+  if (mod && k === 's') { e.preventDefault(); exportPNG(); return; }
+  if (mod) return;
+  const map = { b: 'pen', p: 'pen', e: 'eraser', g: 'fill', i: 'picker', l: 'line', m: 'move' };
+  if (map[k]) setTool(map[k]);
+  else if (k === 'r') setTool(e.shiftKey ? 'rectfill' : 'rect');
+  else if (k === 'o') setTool(e.shiftKey ? 'ellipsefill' : 'ellipse');
+  else if (k === 'x') swapColors();
+  else if (k === '[') setSize(S.size - 1);
+  else if (k === ']') setSize(S.size + 1);
+  else if (k === '#' || k === "'") { S.grid = !S.grid; syncToggles(); requestRender(); }
+  else if (k === '+' || k === '=' || k === ';') setZoom(S.zoom + 1);
+  else if (k === '-') setZoom(S.zoom - 1);
+});
+
+/* ---------------- 自動保存（ブラウザの localStorage） ---------------- */
+let saveTimer = null;
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); }
+function saveNow() {
+  try {
+    let bin = '';
+    for (let i = 0; i < px.length; i += 0x8000) bin += String.fromCharCode.apply(null, px.subarray(i, i + 0x8000));
+    const { img, ...under } = S.under;
+    localStorage.setItem(STORE_KEY, JSON.stringify({
+      pixels: btoa(bin), colors: S.colors, hsv: S.hsv, active: S.active, mode: S.mode,
+      recent: S.recent, mine: S.mine, preset: S.preset, tool: S.tool, size: S.size,
+      mirrorX: S.mirrorX, mirrorY: S.mirrorY, grid: S.grid, under,
+    }));
+  } catch (err) { /* 保存できない環境では何もしない */ }
+}
+function loadSaved() {
+  try {
+    const d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (!d) return;
+    if (d.pixels) {
+      const bin = atob(d.pixels);
+      if (bin.length === px.length) for (let i = 0; i < bin.length; i++) px[i] = bin.charCodeAt(i);
+    }
+    for (const k of ['colors', 'hsv', 'active', 'mode', 'recent', 'mine', 'tool', 'size', 'mirrorX', 'mirrorY', 'grid'])
+      if (d[k] !== undefined && d[k] !== null) S[k] = d[k];
+    if (d.preset && PRESETS[d.preset]) S.preset = d.preset;
+    if (d.under) Object.assign(S.under, d.under, { img: null });
+    if (!SLIDERS[S.mode]) S.mode = 'hsv';
+  } catch (err) { /* 壊れたデータは無視 */ }
+}
+
+/* ---------------- お知らせ ---------------- */
+let toastTimer = null;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+/* ---------------- はじめに ---------------- */
+loadSaved();
+S.colors.forEach((c, i) => { if (!S.hsv[i]) S.hsv[i] = rgb2hsv(c.r, c.g, c.b); });
+makeChecker();
+sel.value = S.preset;
+buildSliders();
+setTool(S.tool); setSize(S.size); syncToggles(); syncUnderUI();
+renderPalettes();
+sizeColorCanvases(); refreshColorUI();
+fitZoom();
+onPixelsChanged();
+window.addEventListener('resize', () => { if (S.autoZoom) fitZoom(); else resizeCanvas(); sizeColorCanvases(); drawColorCanvases(); });
+</script>
+</body>
+</html>
