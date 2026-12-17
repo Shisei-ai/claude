@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ドット絵メーカー 64×64</title>
+<meta name="claude:search" content="64×64マスのドット絵（ピクセルアート）を描くお絵かきツール。ペン・塗りつぶし・直線・四角・丸などの道具と、HSV・RGB・HSLのスライダーやパレットで色を細かく選べます。画像を下地に読み込んでなぞったり、ドット絵に自動変換したりでき、完成した絵はPNG画像で保存できます。">
 <style>
   :root {
     --bg: #1d1e22;
@@ -1063,8 +1064,16 @@ $('delMine').addEventListener('click', () => {
   if (n === S.mine.length) toast('今の色はマイパレットにありません（外したい色をクリックしてから押してください）');
   renderPalettes(); scheduleSave();
 });
+// 間違って押さないよう、3秒以内にもう一度押したときだけ空にする
+let clearMineArmed = 0;
 $('clearMine').addEventListener('click', () => {
-  if (S.mine.length && !confirm('マイパレットを空にしますか？')) return;
+  const b = $('clearMine');
+  if (S.mine.length && Date.now() - clearMineArmed > 3000) {
+    clearMineArmed = Date.now(); b.textContent = 'もう一度押すと空にします';
+    setTimeout(() => { b.textContent = 'マイパレットを空に'; }, 3000);
+    return;
+  }
+  clearMineArmed = 0; b.textContent = 'マイパレットを空に';
   S.mine = []; renderPalettes(); scheduleSave();
 });
 $('collectBtn').addEventListener('click', () => {
@@ -1282,7 +1291,15 @@ function exportPNG() {
   const d = new Date(), p2 = (n) => String(n).padStart(2, '0');
   const base = ($('expName').value.trim() || `dot-art-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`)
     .replace(/[\\/:*?"<>|]/g, '_').replace(/\.png$/i, '');
-  c.toBlob((blob) => {
+  c.toBlob(async (blob) => {
+    // claude.ai のページとして開いている場合は、そちらの保存のしくみを使う
+    if (window.claude?.use) {
+      const dl = await downloadsReady;
+      if (!dl) { toast('この表示では保存できません。index.html をブラウザで直接開いてください'); return; }
+      try { await dl.save({ filename: base + '.png', data: blob }); toast(`${base}.png（${W}×${W}px）を保存しました`); }
+      catch (err) { if (err?.code !== 'declined') toast('保存できませんでした（' + (err?.code || err) + '）'); }
+      return;
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = base + '.png';
     document.body.appendChild(a); a.click(); a.remove();
@@ -1292,6 +1309,10 @@ function exportPNG() {
 }
 $('exportBtn').addEventListener('click', exportPNG);
 $('quickSave').addEventListener('click', exportPNG);
+
+// claude.ai 上で動いているときだけ使える保存機能（ふつうのブラウザでは使わない）
+let downloadsReady = Promise.resolve(null);
+function initDownloads() { if (window.claude?.use) downloadsReady = window.claude.use('downloads').catch(() => null); }
 
 /* ---------------- 道具・ボタン ---------------- */
 function setTool(t) {
@@ -1385,6 +1406,8 @@ function toast(msg) {
 
 /* ---------------- はじめに ---------------- */
 loadSaved();
+initDownloads();
+setTimeout(initDownloads, 0);
 S.colors.forEach((c, i) => { if (!S.hsv[i]) S.hsv[i] = rgb2hsv(c.r, c.g, c.b); });
 makeChecker();
 sel.value = S.preset;
