@@ -415,6 +415,8 @@
             <div id="paOpts" style="display:flex; flex-direction:column; gap:6px">
               <div class="row"><label for="paSmooth">塗りのまとまり</label>
                 <select id="paSmooth"><option value="0">そのまま</option><option value="1">少し</option><option value="2" selected>ふつう</option><option value="3">強め</option></select></div>
+              <div class="row"><label for="paDetail">細部の残し方</label>
+                <select id="paDetail"><option value="0">すっきり（面を大きく）</option><option value="1">ふつう</option><option value="2" selected>細かく（おすすめ）</option><option value="3">とても細かく</option></select></div>
               <div class="row"><label for="paLine">線</label>
                 <select id="paLine"><option value="none">つけない</option><option value="outer">外側のふちだけ</option><option value="all" selected>ふち＋色の境目</option></select></div>
               <div class="row"><label for="paLineColor">線の色</label>
@@ -430,6 +432,7 @@
             </div>
             <div class="btns"><button id="convertBtn" class="primary">今のレイヤーに変換</button><button id="extractBtn" title="下地から代表的な16色をマイパレットに入れる">下地から色をとる</button></div>
             <p class="hint">「ドット絵風」は、色をしぼって同じ色をまとめ、輪郭に線を引きます。人物や動物は、背景が単色の画像を使って「背景を消す」を選ぶと、キャラ素材らしくなります。</p>
+            <p class="hint">顔・髪型・服の飾りなどの細部を残したいときは、「細部の残し方」を「細かく」以上にします。下地の「大きさ％」と「位置」で見せたい部分をキャンバスいっぱいに合わせてから変換すると、細部がさらによく残ります（マスの数が多いほど細かく描けます）。</p>
           </div>
         </div>
         <div class="sub">
@@ -1904,8 +1907,27 @@ function removeBackground(img, w, h) {
     }
   }
 }
-// ぽつんと浮いた点を、まわりで一番多い色にそろえる（-1 は透明）
-function cleanIsolated(ix, w, h) {
+function darken(r, g, b) {
+  const o = rgb2hsv(r, g, b);
+  const h = o.s > 0.08 ? hueToward(o.h, 250, 20) : o.h;
+  return hsv2rgb(h, Math.min(1, o.s * 1.1 + 0.15), o.v * 0.38);
+}
+// 細部の残し方ごとの強さ
+//   alpha   … 小さくても目立つ色（目・口・ボタンなど）をマスの色に選びやすくする強さ
+//   sharpen … 変換の前に輪郭をくっきりさせる強さ
+//   protect … まわりとこれ以上ちがう色の「1マスだけの点」は消さない（数字が小さいほど守る）
+//   accent  … 色の数のうち、小さな飾りの色のために取っておく割合
+//   smoothRate … 「塗りのまとまり」でならす範囲の倍率（ならしすぎると細い線が消えるので、細かいほど小さく）
+const DETAIL_LEVELS = [
+  { alpha: 0, sharpen: 0, protect: Infinity, accent: 0, smoothRate: 1 },       // すっきり
+  { alpha: 1.2, sharpen: 0.35, protect: 40, accent: 0.15, smoothRate: 0.75 },  // ふつう
+  { alpha: 2.5, sharpen: 0.6, protect: 28, accent: 0.25, smoothRate: 0.5 },    // 細かく
+  { alpha: 3.5, sharpen: 0.7, protect: 20, accent: 0.3, smoothRate: 0.35 },    // とても細かく
+];
+// ぽつんと浮いた点を、まわりで一番多い色にそろえる（-1 は透明）。
+// ただし、まわりと大きくちがう色の点（瞳・ボタン・ピアスなど）は「細部」として残す
+function cleanIsolated(ix, w, h, labs, protect) {
+  const lim = protect * protect;
   for (let pass = 0; pass < 2; pass++) {
     const src = ix.slice();
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -1915,46 +1937,120 @@ function cleanIsolated(ix, w, h) {
       if (nb.includes(v)) continue;
       const cnt = new Map(); for (const n of nb) cnt.set(n, (cnt.get(n) || 0) + 1);
       let bv = v, bc = 0; for (const [n, c] of cnt) if (c > bc) { bc = c; bv = n; }
-      if (bc >= Math.min(3, nb.length)) ix[i] = bv;
+      if (bc < Math.min(3, nb.length)) continue;
+      if (v >= 0 && bv >= 0 && labDist(labs[v], labs[bv]) > lim) continue; // 目立つ点は残す
+      ix[i] = bv;
     }
   }
 }
-function darken(r, g, b) {
-  const o = rgb2hsv(r, g, b);
-  const h = o.s > 0.08 ? hueToward(o.h, 250, 20) : o.h;
-  return hsv2rgb(h, Math.min(1, o.s * 1.1 + 0.15), o.v * 0.38);
+// アンシャープマスク：ぼかした絵との差を足して、細い線や小さな模様をくっきりさせる
+function sharpen(img, w, h, rad, amt) {
+  const n = w * h, ch = [0, 1, 2, 3].map(() => new Float32Array(n));
+  for (let i = 0; i < n; i++) {
+    const a = img[i * 4 + 3] ? 1 : 0;
+    ch[0][i] = img[i * 4] * a; ch[1][i] = img[i * 4 + 1] * a; ch[2][i] = img[i * 4 + 2] * a; ch[3][i] = a;
+  }
+  const blur = (src) => { // 横、つぎに縦へ「となり rad 個ぶんの合計」をとる（箱型ぼかし）
+    const tmp = new Float32Array(n), out = new Float32Array(n);
+    for (let y = 0; y < h; y++) {
+      let s = 0; const row = y * w;
+      for (let x = -rad; x < w; x++) { if (x + rad < w) s += src[row + x + rad]; if (x - rad - 1 >= 0) s -= src[row + x - rad - 1]; if (x >= 0) tmp[row + x] = s; }
+    }
+    for (let x = 0; x < w; x++) {
+      let s = 0;
+      for (let y = -rad; y < h; y++) { if (y + rad < h) s += tmp[(y + rad) * w + x]; if (y - rad - 1 >= 0) s -= tmp[(y - rad - 1) * w + x]; if (y >= 0) out[y * w + x] = s; }
+    }
+    return out;
+  };
+  const b = ch.map(blur);
+  for (let i = 0; i < n; i++) {
+    if (!img[i * 4 + 3] || !b[3][i]) continue;
+    for (let c = 0; c < 3; c++) img[i * 4 + c] = img[i * 4 + c] + amt * (img[i * 4 + c] - b[c][i] / b[3][i]);
+  }
+}
+// パレットを作る。accent > 0 なら、いったん少なめの色で作ってから、
+// どの色からも遠い「小さな飾りの色」を集めて、その代表色を足す
+function buildPalette(img, colors, accent) {
+  const all = opaqueColors(img);
+  const nAcc = accent > 0 ? Math.max(1, Math.round(colors * accent)) : 0;
+  if (!nAcc || colors - nAcc < 2) return kmeans(all, colors);
+  const main = kmeans(all, colors - nAcc), labs = main.map((c) => rgb2lab(...c));
+  const step = Math.max(1, Math.floor(all.length / 60000)), far = [];
+  let total = 0;
+  for (let i = 0; i < all.length; i += step) {
+    total++;
+    const l = rgb2lab(...all[i]);
+    let bd = Infinity; for (const p of labs) { const d = labDist(l, p); if (d < bd) bd = d; }
+    if (bd > 16 * 16) far.push(all[i]);
+  }
+  if (far.length < total * 0.001 + 4) return kmeans(all, colors); // 飾りの色が見つからなければふつうに作る
+  return main.concat(kmeans(far, nAcc));
 }
 function pixelArtConvert(o) {
-  const k = 4, gw = W * k, gh = H * k;
+  const lv = DETAIL_LEVELS[o.detail] || DETAIL_LEVELS[2];
+  // 1マスを k×k の細かい点として読む（小さい絵ほど細かく読む）
+  const k = W * H <= 4096 ? 6 : 4, gw = W * k, gh = H * k, kk = k * k;
   const img = sampleUnder('avg', k);
   for (let i = 3; i < img.length; i += 4) img[i] = img[i] < 128 ? 0 : 255;
   if (o.vivid) enhanceColors(img);
-  if (o.smooth > 0) kuwahara(img, gw, gh, o.smooth);
+  if (lv.sharpen > 0) sharpen(img, gw, gh, Math.max(1, k >> 1), lv.sharpen);
+  const rad = o.smooth > 0 ? Math.max(1, Math.round(o.smooth * k / 4 * lv.smoothRate)) : 0;
+  if (rad > 0) kuwahara(img, gw, gh, rad);
   if (o.bg === 'remove') removeBackground(img, gw, gh);
-  const pal = o.palette || kmeans(opaqueColors(img), o.colors);
+  const pal = o.palette || buildPalette(img, o.colors, lv.accent);
   const out = new Uint8ClampedArray(W * H * 4);
   if (!pal.length) return out;
+  const labs = pal.map((c) => rgb2lab(...c));
   // 細かい点ごとのパレット番号
   const near = nearestFinder(pal), sub = new Int16Array(gw * gh).fill(-1);
   for (let i = 0; i < sub.length; i++) if (img[i * 4 + 3]) sub[i] = near(img[i * 4], img[i * 4 + 1], img[i * 4 + 2]);
-  // 1マス（k×k 点）の中で一番多い色を選ぶ。半分以上が透明なら透明
-  const ix = new Int16Array(W * H).fill(-1), cnt = new Int32Array(pal.length);
+  // マスごとの「平均の見た目の色」（Lab）を出しておく。まわりと比べて目立つ色を見つけるのに使う
+  const cellLab = new Float64Array(W * H * 4);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    const v = sub[gy * gw + gx]; if (v < 0) continue;
+    const c = (Math.floor(gy / k) * W + Math.floor(gx / k)) * 4, l = labs[v];
+    cellLab[c] += l[0]; cellLab[c + 1] += l[1]; cellLab[c + 2] += l[2]; cellLab[c + 3]++;
+  }
+  // 1マスの色を決める。基本は「いちばん多い色」だが、
+  // まわり（3×3マス）の平均とくらべて目立つ色には点数を上乗せする → 細い線や小さな点が残る
+  const ix = new Int16Array(W * H).fill(-1), cnt = new Int32Array(pal.length), minCnt = Math.max(2, Math.round(kk * 0.1));
   for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
     cnt.fill(0); let clear = 0;
     for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) {
       const v = sub[(cy * k + y) * gw + cx * k + x];
       if (v < 0) clear++; else cnt[v]++;
     }
-    if (clear * 2 > k * k) continue;
+    if (clear * 2 > kk) continue;
     let bi = 0; for (let j = 1; j < cnt.length; j++) if (cnt[j] > cnt[bi]) bi = j;
+    if (lv.alpha > 0) {
+      let L = 0, A = 0, B = 0, N = 0;
+      for (let y = Math.max(0, cy - 1); y <= Math.min(H - 1, cy + 1); y++) for (let x = Math.max(0, cx - 1); x <= Math.min(W - 1, cx + 1); x++) {
+        const c = (y * W + x) * 4; L += cellLab[c]; A += cellLab[c + 1]; B += cellLab[c + 2]; N += cellLab[c + 3];
+      }
+      const ref = [L / N, A / N, B / N];
+      let best = -1;
+      for (let j = 0; j < cnt.length; j++) {
+        if (cnt[j] < minCnt && j !== bi) continue;
+        const sal = Math.min(2, Math.sqrt(labDist(labs[j], ref)) / 50);
+        const score = cnt[j] * (1 + lv.alpha * sal);
+        if (score > best) { best = score; bi = j; }
+      }
+    }
     ix[cy * W + cx] = bi;
   }
-  if (o.clean) cleanIsolated(ix, W, H);
+  if (o.clean) cleanIsolated(ix, W, H, labs, lv.protect);
   for (let i = 0; i < ix.length; i++) if (ix[i] >= 0) { const p = pal[ix[i]]; out[i * 4] = p[0]; out[i * 4 + 1] = p[1]; out[i * 4 + 2] = p[2]; out[i * 4 + 3] = 255; }
   // 線を引く
   if (o.line !== 'none') {
-    const labs = pal.map((c) => rgb2lab(...c)), mark = new Uint8Array(W * H);
+    const mark = new Uint8Array(W * H);
     const op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && ix[y * W + x] >= 0;
+    // 同じ色のとなりが2つ未満のマスは「細い飾り」。中の線で上書きすると色が消えるので、そのままにする
+    const thin = (x, y) => {
+      const v = ix[y * W + x]; let n = 0;
+      if (x > 0 && ix[y * W + x - 1] === v) n++; if (x < W - 1 && ix[y * W + x + 1] === v) n++;
+      if (y > 0 && ix[(y - 1) * W + x] === v) n++; if (y < H - 1 && ix[(y + 1) * W + x] === v) n++;
+      return n < 2;
+    };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x;
       if (ix[i] < 0) continue;
@@ -1966,7 +2062,9 @@ function pixelArtConvert(o) {
         if (!op(nx, ny)) continue;
         const j = ny * W + nx, a = labs[ix[i]], b = labs[ix[j]];
         if (labDist(a, b) < 34 * 34) continue;
-        mark[a[0] <= b[0] ? i : j] = 1;
+        const [tx, ty, t] = a[0] <= b[0] ? [x, y, i] : [nx, ny, j];
+        if (lv.alpha > 0 && thin(tx, ty)) continue;
+        mark[t] = 1;
       }
     }
     let dark = pal.reduce((m, c) => (rgb2lab(...c)[0] < rgb2lab(...m)[0] ? c : m), pal[0]);
@@ -1991,7 +2089,7 @@ function buildConversion() {
   }
   if (mode === 'pixel') {
     return { data: pixelArtConvert({
-      palette, colors: +red > 0 ? +red : 48, smooth: +$('paSmooth').value, vivid: $('paVivid').checked,
+      palette, colors: +red > 0 ? +red : 48, smooth: +$('paSmooth').value, detail: +$('paDetail').value, vivid: $('paVivid').checked,
       clean: $('paClean').checked, bg: $('paBg').value, line: $('paLine').value, lineColor: $('paLineColor').value,
     }) };
   }
@@ -2024,7 +2122,7 @@ function drawConvPreview() {
   for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3]) { const key = r.data[i] << 16 | r.data[i + 1] << 8 | r.data[i + 2]; if (!seen.has(key)) { seen.add(key); n++; } }
   $('convPvInfo').textContent = `試し表示（まだ絵には入っていません）：${W}×${H}マス・${n}色`;
 }
-['convMode', 'convReduce', 'paSmooth', 'paLine', 'paLineColor', 'paBg', 'paVivid', 'paClean'].forEach((id) => $(id).addEventListener('change', scheduleConvPreview));
+['convMode', 'convReduce', 'paSmooth', 'paDetail', 'paLine', 'paLineColor', 'paBg', 'paVivid', 'paClean'].forEach((id) => $(id).addEventListener('change', scheduleConvPreview));
 $('underPanel').addEventListener('toggle', scheduleConvPreview);
 $('convertBtn').addEventListener('click', () => {
   if (!underSrc) return toast('先に「下地にする画像をえらぶ」で読み込んでください');
