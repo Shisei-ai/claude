@@ -144,7 +144,7 @@
   .modal[hidden] { display: none; }
   .dlg { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; width: min(640px, 100%); max-height: 92vh; overflow: auto; display: flex; flex-direction: column; gap: 10px; }
   .dlg h2 { margin: 0; font-size: 18px; }
-  .dlg [hidden] { display: none; }
+  .dlg [hidden], #paOpts[hidden], #convPvBox[hidden] { display: none !important; }
   .tpls { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
   .tpl { text-align: left; display: flex; flex-direction: column; gap: 4px; padding: 8px; }
   .tpl b { font-size: 13px; }
@@ -384,7 +384,7 @@
       </div>
     </details>
 
-    <details>
+    <details id="underPanel">
       <summary>下地画像・読み込み</summary>
       <div class="body">
         <div class="row">
@@ -404,15 +404,32 @@
           <div class="row"><button id="underReset">位置と大きさを戻す</button></div>
           <div class="sub">
             <strong>下地をドット絵に変換</strong>
-            <div class="row"><label for="convMode">色の取り方</label>
-              <select id="convMode"><option value="avg">平均色（写真・イラスト向け）</option><option value="center">中心の色（ドット絵の取り込み向け）</option></select></div>
+            <div class="row"><label for="convMode">変換のしかた</label>
+              <select id="convMode"><option value="pixel">ドット絵風（おすすめ）</option><option value="avg">モザイク（平均色そのまま）</option><option value="center">中心の色（ドット絵の取り込み向け）</option></select></div>
             <div class="row"><label for="convReduce">色の数</label>
               <select id="convReduce">
-                <option value="0">減らさない</option><option value="32">32色に減らす</option><option value="16" selected>16色に減らす</option>
-                <option value="8">8色に減らす</option><option value="4">4色に減らす</option>
+                <option value="0">減らさない</option><option value="32">32色</option><option value="16" selected>16色</option>
+                <option value="8">8色</option><option value="4">4色</option>
                 <option value="preset">プリセットの色だけ使う</option><option value="mine">マイパレットの色だけ使う</option>
               </select></div>
+            <div id="paOpts" style="display:flex; flex-direction:column; gap:6px">
+              <div class="row"><label for="paSmooth">塗りのまとまり</label>
+                <select id="paSmooth"><option value="0">そのまま</option><option value="1">少し</option><option value="2" selected>ふつう</option><option value="3">強め</option></select></div>
+              <div class="row"><label for="paLine">線</label>
+                <select id="paLine"><option value="none">つけない</option><option value="outer">外側のふちだけ</option><option value="all" selected>ふち＋色の境目</option></select></div>
+              <div class="row"><label for="paLineColor">線の色</label>
+                <select id="paLineColor"><option value="auto">その場の色を暗く</option><option value="dark">いちばん暗い色</option><option value="main">主色</option></select></div>
+              <div class="row"><label for="paBg">背景</label>
+                <select id="paBg"><option value="keep">そのまま</option><option value="remove">ふちの色を背景として消す</option></select></div>
+              <label><input type="checkbox" id="paVivid" checked> 色をくっきり（あざやか・メリハリ）</label>
+              <label><input type="checkbox" id="paClean" checked> ぽつんと1マスだけの点を減らす</label>
+            </div>
+            <div id="convPvBox" style="display:flex; flex-direction:column; gap:4px">
+              <canvas id="convPv" style="width:100%; height:170px; border-radius:6px; border:1px solid var(--line); display:block"></canvas>
+              <span class="hint" id="convPvInfo"></span>
+            </div>
             <div class="btns"><button id="convertBtn" class="primary">今のレイヤーに変換</button><button id="extractBtn" title="下地から代表的な16色をマイパレットに入れる">下地から色をとる</button></div>
+            <p class="hint">「ドット絵風」は、色をしぼって同じ色をまとめ、輪郭に線を引きます。人物や動物は、背景が単色の画像を使って「背景を消す」を選ぶと、キャラ素材らしくなります。</p>
           </div>
         </div>
         <div class="sub">
@@ -855,6 +872,7 @@ function afterDocChange() {
   if (sel && (sel.x >= W || sel.y >= H)) sel = null;
   if (dimsChanged) { sel = null; S.autoZoom = true; fitZoom(); }
   buildTimeline(); renderLayers(); updateUndoButtons(); updateExpInfo(); syncFrameUI();
+  if (dimsChanged) scheduleConvPreview();
   requestRender(); scheduleDocSave();
 }
 
@@ -1687,15 +1705,17 @@ async function loadUnderlayFile(file) {
     toast(`下地を読み込みました（${img.naturalWidth}×${img.naturalHeight}px）`);
   } catch (err) { toast(err.message === 'type' ? '画像ファイル（PNG・JPEG など）を選んでください' : 'この画像は読み込めませんでした'); }
 }
-function sampleUnder(mode) {
-  const out = new Uint8ClampedArray(W * H * 4);
+// 下地を (W*k)×(H*k) の細かいマス目に縮める。mode: 'avg'=範囲の平均色, 'center'=中心の色
+function sampleUnder(mode, k = 1) {
+  const GW = W * k, GH = H * k, out = new Uint8ClampedArray(GW * GH * 4);
   if (!underSrc) return out;
   const r = underRect(), { w: sw, h: sh, data } = underSrc;
-  for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
-    const fx0 = (cx - r.x) / r.w * sw, fx1 = (cx + 1 - r.x) / r.w * sw, fy0 = (cy - r.y) / r.h * sh, fy1 = (cy + 1 - r.y) / r.h * sh;
+  for (let gy = 0; gy < GH; gy++) for (let gx = 0; gx < GW; gx++) {
+    const fx0 = (gx / k - r.x) / r.w * sw, fx1 = ((gx + 1) / k - r.x) / r.w * sw;
+    const fy0 = (gy / k - r.y) / r.h * sh, fy1 = ((gy + 1) / k - r.y) / r.h * sh;
     const x0 = Math.max(0, fx0), x1 = Math.min(sw, fx1), y0 = Math.max(0, fy0), y1 = Math.min(sh, fy1);
-    if (x1 <= x0 || y1 <= y0) continue;
-    const o = (cy * W + cx) * 4;
+    if (x1 <= x0 || y1 <= y0) continue; // ここには画像がない
+    const o = (gy * GW + gx) * 4;
     if (mode === 'center') {
       const mx = (fx0 + fx1) / 2, my = (fy0 + fy1) / 2;
       if (mx < 0 || mx >= sw || my < 0 || my >= sh) continue;
@@ -1723,6 +1743,17 @@ function underCells() {
   }
   return underCache;
 }
+
+/* ===== 色をまとめる道具 ===== */
+// 人の目の感じ方に近い色の空間（Lab）。この中の距離が「見た目の色の違い」に近い
+function rgb2lab(r, g, b) {
+  const f = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const R = f(r), G = f(g), B = f(b);
+  const g3 = (t) => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  const x = g3((R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047), y = g3(R * 0.2126 + G * 0.7152 + B * 0.0722), z = g3((R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+const labDist = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
 function medianCut(colors, k) {
   if (!colors.length) return [];
   const boxes = [colors];
@@ -1743,33 +1774,259 @@ function medianCut(colors, k) {
   }
   return boxes.map((b) => { let r = 0, g = 0, bl = 0; for (const c of b) { r += c[0]; g += c[1]; bl += c[2]; } return [Math.round(r / b.length), Math.round(g / b.length), Math.round(bl / b.length)]; });
 }
+// k-means 法：メディアンカットで決めた代表色を、見た目の距離で何度か整えなおす
+function kmeans(colors, k) {
+  if (!colors.length) return [];
+  const step = Math.max(1, Math.floor(colors.length / 30000));
+  const pts = []; for (let i = 0; i < colors.length; i += step) pts.push(colors[i]);
+  const labs = pts.map((c) => rgb2lab(...c));
+  let cent = medianCut(pts, k);
+  for (let it = 0; it < 8; it++) {
+    const cl = cent.map((c) => rgb2lab(...c)), sum = cent.map(() => [0, 0, 0, 0]);
+    for (let i = 0; i < pts.length; i++) {
+      let bi = 0, bd = Infinity;
+      for (let j = 0; j < cl.length; j++) { const d = labDist(labs[i], cl[j]); if (d < bd) { bd = d; bi = j; } }
+      const s = sum[bi]; s[0] += pts[i][0]; s[1] += pts[i][1]; s[2] += pts[i][2]; s[3]++;
+    }
+    cent = sum.filter((s) => s[3]).map((s) => [Math.round(s[0] / s[3]), Math.round(s[1] / s[3]), Math.round(s[2] / s[3])]);
+  }
+  return cent;
+}
+// 一番近いパレット色の番号を返す関数を作る（同じ色は覚えておいて速くする）
+function nearestFinder(pal) {
+  const labs = pal.map((c) => rgb2lab(...c)), cache = new Int16Array(1 << 18).fill(-1);
+  return (r, g, b) => {
+    const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
+    if (cache[key] >= 0) return cache[key];
+    const l = rgb2lab(r, g, b);
+    let bi = 0, bd = Infinity;
+    for (let j = 0; j < labs.length; j++) { const d = labDist(l, labs[j]); if (d < bd) { bd = d; bi = j; } }
+    return (cache[key] = bi);
+  };
+}
 function mapToPalette(buf, pal) {
+  const near = nearestFinder(pal);
   for (let i = 0; i < buf.length; i += 4) {
     if (!buf[i + 3]) continue;
-    const c = [buf[i], buf[i + 1], buf[i + 2]];
-    let best = pal[0], bd = Infinity;
-    for (const p of pal) { const d = colorDist(c, p); if (d < bd) { bd = d; best = p; } }
-    buf[i] = best[0]; buf[i + 1] = best[1]; buf[i + 2] = best[2];
+    const p = pal[near(buf[i], buf[i + 1], buf[i + 2])];
+    buf[i] = p[0]; buf[i + 1] = p[1]; buf[i + 2] = p[2];
   }
 }
 const opaqueColors = (buf) => { const l = []; for (let i = 0; i < buf.length; i += 4) if (buf[i + 3]) l.push([buf[i], buf[i + 1], buf[i + 2]]); return l; };
+
+/* ===== ドット絵風の変換 =====
+   ただ縮めて平均すると「モザイク」になる（境目の色が混ざってにごり、輪郭もぼやける）。
+   ドット絵らしくするために、次の順で処理する：
+   1. 1マスを 4×4 の細かい点として読みこむ
+   2. あざやかさ・メリハリを少し強める
+   3. 細かい模様をならして、同じ色のまとまりを作る（クワハラフィルタ）
+   4. （選んだら）ふちの色を背景として透明にする
+   5. 少ない色のパレットを作り、細かい点をパレットの色に置きかえる
+   6. 1マスの中で「いちばん多い色」をそのマスの色にする（平均しないので色がにごらない）
+   7. ぽつんと浮いた1マスの点を、まわりの色にそろえる
+   8. 外側のふちと、色の境目に暗い線を引く */
+function enhanceColors(img) {
+  for (let i = 0; i < img.length; i += 4) {
+    if (!img[i + 3]) continue;
+    const o = rgb2hsv(img[i], img[i + 1], img[i + 2]);
+    const s = Math.min(1, o.s * 1.3), v = clamp((o.v - 0.5) * 1.15 + 0.5, 0, 1);
+    const [r, g, b] = hsv2rgb(o.h, s, v);
+    img[i] = r; img[i + 1] = g; img[i + 2] = b;
+  }
+}
+// クワハラフィルタ：まわりを4つの区画に分け、色のばらつきが一番小さい区画の平均色にする。
+// 境目はくっきり残したまま、面の中の細かい模様だけがならされる
+function kuwahara(img, w, h, rad) {
+  const W1 = w + 1, N1 = W1 * (h + 1);
+  const S6 = Array.from({ length: 6 }, () => new Float64Array(N1)); // R・G・B・量・明るさ・明るさ² の合計表
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, a = img[i + 3] / 255, L = 0.299 * img[i] + 0.587 * img[i + 1] + 0.114 * img[i + 2];
+    const v = [img[i] * a, img[i + 1] * a, img[i + 2] * a, a, L * a, L * L * a], p = (y + 1) * W1 + x + 1;
+    for (let c = 0; c < 6; c++) S6[c][p] = v[c] + S6[c][p - W1] + S6[c][p - 1] - S6[c][p - W1 - 1];
+  }
+  const box = (c, x0, y0, x1, y1) => S6[c][(y1 + 1) * W1 + x1 + 1] - S6[c][y0 * W1 + x1 + 1] - S6[c][(y1 + 1) * W1 + x0] + S6[c][y0 * W1 + x0];
+  const out = img.slice();
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4;
+    if (!img[i + 3]) continue;
+    let best = Infinity, br = 0, bg = 0, bb = 0;
+    for (const [qx, qy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x0 = clamp(qx < 0 ? x - rad : x, 0, w - 1), x1 = clamp(qx < 0 ? x : x + rad, 0, w - 1);
+      const y0 = clamp(qy < 0 ? y - rad : y, 0, h - 1), y1 = clamp(qy < 0 ? y : y + rad, 0, h - 1);
+      const A = box(3, x0, y0, x1, y1);
+      if (A <= 0.5) continue;
+      const mL = box(4, x0, y0, x1, y1) / A, varL = box(5, x0, y0, x1, y1) / A - mL * mL;
+      if (varL < best) { best = varL; br = box(0, x0, y0, x1, y1) / A; bg = box(1, x0, y0, x1, y1) / A; bb = box(2, x0, y0, x1, y1) / A; }
+    }
+    if (best < Infinity) { out[i] = br; out[i + 1] = bg; out[i + 2] = bb; }
+  }
+  img.set(out);
+}
+// ふち（画像の外周・透明な所との境）から続いている「背景っぽい色」を透明にする
+function removeBackground(img, w, h) {
+  const opaque = (i) => img[i * 4 + 3] > 0;
+  const seeds = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (!opaque(i)) continue;
+    const edge = x === 0 || y === 0 || x === w - 1 || y === h - 1 || !opaque(i - 1) || !opaque(i + 1) || !opaque(i - w) || !opaque(i + w);
+    if (edge) seeds.push(i);
+  }
+  if (!seeds.length) return;
+  // ふちで一番多い色（おおまかに分けて数える）を背景の色とみなす
+  const bins = new Map();
+  for (const i of seeds) {
+    const key = (img[i * 4] >> 4) << 8 | (img[i * 4 + 1] >> 4) << 4 | (img[i * 4 + 2] >> 4);
+    const e = bins.get(key) || [0, 0, 0, 0]; e[0] += img[i * 4]; e[1] += img[i * 4 + 1]; e[2] += img[i * 4 + 2]; e[3]++; bins.set(key, e);
+  }
+  const top = [...bins.values()].sort((a, b) => b[3] - a[3])[0];
+  const bgLab = rgb2lab(top[0] / top[3], top[1] / top[3], top[2] / top[3]), tol = 22 * 22;
+  const isBg = (i) => opaque(i) && labDist(rgb2lab(img[i * 4], img[i * 4 + 1], img[i * 4 + 2]), bgLab) < tol;
+  const seen = new Uint8Array(w * h), q = [];
+  for (const i of seeds) if (isBg(i)) { seen[i] = 1; q.push(i); }
+  while (q.length) {
+    const i = q.pop(), x = i % w;
+    img[i * 4 + 3] = 0;
+    for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
+      if (j < 0 || j >= w * h || seen[j]) continue;
+      seen[j] = 1;
+      if (isBg(j)) q.push(j);
+    }
+  }
+}
+// ぽつんと浮いた点を、まわりで一番多い色にそろえる（-1 は透明）
+function cleanIsolated(ix, w, h) {
+  for (let pass = 0; pass < 2; pass++) {
+    const src = ix.slice();
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, v = src[i], nb = [];
+      if (x > 0) nb.push(src[i - 1]); if (x < w - 1) nb.push(src[i + 1]);
+      if (y > 0) nb.push(src[i - w]); if (y < h - 1) nb.push(src[i + w]);
+      if (nb.includes(v)) continue;
+      const cnt = new Map(); for (const n of nb) cnt.set(n, (cnt.get(n) || 0) + 1);
+      let bv = v, bc = 0; for (const [n, c] of cnt) if (c > bc) { bc = c; bv = n; }
+      if (bc >= Math.min(3, nb.length)) ix[i] = bv;
+    }
+  }
+}
+function darken(r, g, b) {
+  const o = rgb2hsv(r, g, b);
+  const h = o.s > 0.08 ? hueToward(o.h, 250, 20) : o.h;
+  return hsv2rgb(h, Math.min(1, o.s * 1.1 + 0.15), o.v * 0.38);
+}
+function pixelArtConvert(o) {
+  const k = 4, gw = W * k, gh = H * k;
+  const img = sampleUnder('avg', k);
+  for (let i = 3; i < img.length; i += 4) img[i] = img[i] < 128 ? 0 : 255;
+  if (o.vivid) enhanceColors(img);
+  if (o.smooth > 0) kuwahara(img, gw, gh, o.smooth);
+  if (o.bg === 'remove') removeBackground(img, gw, gh);
+  const pal = o.palette || kmeans(opaqueColors(img), o.colors);
+  const out = new Uint8ClampedArray(W * H * 4);
+  if (!pal.length) return out;
+  // 細かい点ごとのパレット番号
+  const near = nearestFinder(pal), sub = new Int16Array(gw * gh).fill(-1);
+  for (let i = 0; i < sub.length; i++) if (img[i * 4 + 3]) sub[i] = near(img[i * 4], img[i * 4 + 1], img[i * 4 + 2]);
+  // 1マス（k×k 点）の中で一番多い色を選ぶ。半分以上が透明なら透明
+  const ix = new Int16Array(W * H).fill(-1), cnt = new Int32Array(pal.length);
+  for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
+    cnt.fill(0); let clear = 0;
+    for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) {
+      const v = sub[(cy * k + y) * gw + cx * k + x];
+      if (v < 0) clear++; else cnt[v]++;
+    }
+    if (clear * 2 > k * k) continue;
+    let bi = 0; for (let j = 1; j < cnt.length; j++) if (cnt[j] > cnt[bi]) bi = j;
+    ix[cy * W + cx] = bi;
+  }
+  if (o.clean) cleanIsolated(ix, W, H);
+  for (let i = 0; i < ix.length; i++) if (ix[i] >= 0) { const p = pal[ix[i]]; out[i * 4] = p[0]; out[i * 4 + 1] = p[1]; out[i * 4 + 2] = p[2]; out[i * 4 + 3] = 255; }
+  // 線を引く
+  if (o.line !== 'none') {
+    const labs = pal.map((c) => rgb2lab(...c)), mark = new Uint8Array(W * H);
+    const op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && ix[y * W + x] >= 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (ix[i] < 0) continue;
+      // 外側のふち：となりが透明なマス（キャンバスの端は数えない）
+      const nb = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
+      if (nb.some(([nx, ny]) => nx >= 0 && ny >= 0 && nx < W && ny < H && !op(nx, ny))) mark[i] = 1;
+      // 中の境目：右・下のマスと色が大きく違えば、暗いほうに線を引く（1マスの太さになる）
+      if (o.line === 'all') for (const [nx, ny] of [[x + 1, y], [x, y + 1]]) {
+        if (!op(nx, ny)) continue;
+        const j = ny * W + nx, a = labs[ix[i]], b = labs[ix[j]];
+        if (labDist(a, b) < 34 * 34) continue;
+        mark[a[0] <= b[0] ? i : j] = 1;
+      }
+    }
+    let dark = pal.reduce((m, c) => (rgb2lab(...c)[0] < rgb2lab(...m)[0] ? c : m), pal[0]);
+    if (rgb2lab(...dark)[0] > 30) dark = darken(...dark);
+    for (let i = 0; i < mark.length; i++) {
+      if (!mark[i]) continue;
+      const c = o.lineColor === 'main' ? [S.colors[0].r, S.colors[0].g, S.colors[0].b]
+        : o.lineColor === 'dark' ? dark : darken(out[i * 4], out[i * 4 + 1], out[i * 4 + 2]);
+      out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2];
+    }
+  }
+  return out;
+}
+// 今の設定で変換した結果を作る（まだ絵には入れない）
+function buildConversion() {
+  const mode = $('convMode').value, red = $('convReduce').value;
+  let palette = null;
+  if (red === 'preset' || red === 'mine') {
+    const list = (red === 'preset' ? PRESETS[S.preset].colors : S.mine).filter((c) => c.a > 0);
+    if (!list.length) return { error: 'マイパレットが空です。先に色を追加してください' };
+    palette = list.map((c) => [c.r, c.g, c.b]);
+  }
+  if (mode === 'pixel') {
+    return { data: pixelArtConvert({
+      palette, colors: +red > 0 ? +red : 48, smooth: +$('paSmooth').value, vivid: $('paVivid').checked,
+      clean: $('paClean').checked, bg: $('paBg').value, line: $('paLine').value, lineColor: $('paLineColor').value,
+    }) };
+  }
+  const out = sampleUnder(mode);
+  for (let i = 0; i < out.length; i += 4) { if (out[i + 3] < 128) out.fill(0, i, i + 4); else out[i + 3] = 255; }
+  if (palette) mapToPalette(out, palette);
+  else if (+red > 0) mapToPalette(out, kmeans(opaqueColors(out), +red));
+  return { data: out };
+}
+// 試し表示：設定を変えるたびに、変換後のようすを小さく見せる
+let convTimer = null;
+function scheduleConvPreview() { clearTimeout(convTimer); convTimer = setTimeout(drawConvPreview, 200); }
+function drawConvPreview() {
+  const c = $('convPv'), box = $('convPvBox');
+  box.hidden = !underSrc;
+  $('paOpts').hidden = $('convMode').value !== 'pixel';
+  if (!underSrc || !$('underPanel').open) return;
+  const dpr = window.devicePixelRatio || 1, cw = Math.round(c.clientWidth * dpr), ch = Math.round(c.clientHeight * dpr);
+  if (!cw) return;
+  c.width = cw; c.height = ch;
+  const r = buildConversion(), x = c.getContext('2d');
+  const s = Math.max(1, Math.round(8 * dpr));
+  for (let yy = 0; yy < ch; yy += s) for (let xx = 0; xx < cw; xx += s) { x.fillStyle = ((xx + yy) / s) % 2 ? '#d4d4d4' : '#fff'; x.fillRect(xx, yy, s, s); }
+  if (r.error) { $('convPvInfo').textContent = r.error; return; }
+  actx.putImageData(new ImageData(r.data, W, H), 0, 0);
+  const k = Math.max(1, Math.floor(Math.min(cw / W, ch / H)));
+  x.imageSmoothingEnabled = false;
+  x.drawImage(tmpA, Math.round((cw - W * k) / 2), Math.round((ch - H * k) / 2), W * k, H * k);
+  let n = 0; const seen = new Set();
+  for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3]) { const key = r.data[i] << 16 | r.data[i + 1] << 8 | r.data[i + 2]; if (!seen.has(key)) { seen.add(key); n++; } }
+  $('convPvInfo').textContent = `試し表示（まだ絵には入っていません）：${W}×${H}マス・${n}色`;
+}
+['convMode', 'convReduce', 'paSmooth', 'paLine', 'paLineColor', 'paBg', 'paVivid', 'paClean'].forEach((id) => $(id).addEventListener('change', scheduleConvPreview));
+$('underPanel').addEventListener('toggle', scheduleConvPreview);
 $('convertBtn').addEventListener('click', () => {
   if (!underSrc) return toast('先に「下地にする画像をえらぶ」で読み込んでください');
   commitFloating();
-  const out = sampleUnder($('convMode').value);
-  for (let i = 0; i < out.length; i += 4) { if (out[i + 3] < 128) out.fill(0, i, i + 4); else out[i + 3] = 255; }
-  const red = $('convReduce').value;
-  if (red === 'preset' || red === 'mine') {
-    const list = (red === 'preset' ? PRESETS[S.preset].colors : S.mine).filter((c) => c.a > 0);
-    if (!list.length) return toast('マイパレットが空です。先に色を追加してください');
-    mapToPalette(out, list.map((c) => [c.r, c.g, c.b]));
-  } else if (+red > 0) mapToPalette(out, medianCut(opaqueColors(out), +red));
-  beginCel(); cel().set(out); endCel();
-  toast('下地をドット絵に変換しました（「元に戻す」で戻せます）');
+  const r = buildConversion();
+  if (r.error) return toast(r.error);
+  beginCel(); cel().set(r.data); endCel();
+  toast('下地をドット絵に変換しました（「元に戻す」で戻せます。下地を隠すと結果がよく見えます）');
 });
 $('extractBtn').addEventListener('click', () => {
   if (!underSrc) return toast('先に「下地にする画像をえらぶ」で読み込んでください');
-  const pal = medianCut(opaqueColors(underCells()), 16);
+  const pal = kmeans(opaqueColors(underCells()), 16);
   if (!pal.length) return toast('色を取り出せませんでした（下地がキャンバスの外にありませんか？）');
   let added = 0;
   for (const [r, g, b] of pal) { const c = { r, g, b, a: 255 }; if (!S.mine.some((x) => sameColor(x, c)) && S.mine.length < 128) { S.mine.push(c); added++; } }
@@ -1786,7 +2043,7 @@ bindPair('underOpacity', 'underOpacityN', 'opacity');
 bindPair('underScale', 'underScaleN', 'scale');
 bindPair('underX', 'underXN', 'ox');
 bindPair('underY', 'underYN', 'oy');
-$('underFit').addEventListener('change', () => { S.under.fit = $('underFit').value; underCache = null; requestRender(); scheduleSave(); });
+$('underFit').addEventListener('change', () => { S.under.fit = $('underFit').value; underCache = null; requestRender(); scheduleSave(); scheduleConvPreview(); });
 $('underShow').addEventListener('change', () => { S.under.show = $('underShow').checked; requestRender(); });
 $('underAbove').addEventListener('change', () => { S.under.above = $('underAbove').checked; requestRender(); });
 $('underReset').addEventListener('click', () => { Object.assign(S.under, { ox: 0, oy: 0, scale: 100 }); underCache = null; syncUnderUI(); requestRender(); });
@@ -1801,6 +2058,7 @@ function syncUnderUI() {
   $('underFit').value = u.fit; $('underShow').checked = u.show; $('underAbove').checked = u.above;
   $('underCtrls').style.opacity = u.img ? 1 : .45;
   $('underRemove').disabled = !u.img;
+  scheduleConvPreview();
 }
 
 /* 画像をコマに分けて読み込む */
