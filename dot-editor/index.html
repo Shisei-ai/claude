@@ -398,10 +398,10 @@
           <div class="slider wide"><span>濃さ</span><input type="range" id="underOpacity" min="0" max="100"><input type="number" id="underOpacityN" min="0" max="100"></div>
           <div class="row"><label for="underFit">合わせ方</label>
             <select id="underFit"><option value="contain">全体が入るように</option><option value="cover">すき間なく埋める</option><option value="stretch">引きのばす</option></select></div>
-          <div class="slider wide"><span>大きさ%</span><input type="range" id="underScale" min="10" max="400"><input type="number" id="underScaleN" min="10" max="400"></div>
+          <div class="slider wide"><span>大きさ%</span><input type="range" id="underScale" min="10" max="800"><input type="number" id="underScaleN" min="10" max="800"></div>
           <div class="slider wide"><span>横の位置</span><input type="range" id="underX" min="-128" max="128" step="0.5"><input type="number" id="underXN" min="-128" max="128" step="0.5"></div>
           <div class="slider wide"><span>縦の位置</span><input type="range" id="underY" min="-128" max="128" step="0.5"><input type="number" id="underYN" min="-128" max="128" step="0.5"></div>
-          <div class="row"><button id="underReset">位置と大きさを戻す</button></div>
+          <div class="row"><button id="underFitChara" title="背景の色を見分けて、キャラのいる範囲をキャンバスいっぱいに合わせます">キャラを枠いっぱいに合わせる</button><button id="underReset">位置と大きさを戻す</button></div>
           <div class="sub">
             <strong>下地をドット絵に変換</strong>
             <div class="row"><label for="convMode">変換のしかた</label>
@@ -429,10 +429,12 @@
                 <select id="paDetail"><option value="0">すっきり（面を大きく）</option><option value="1">ふつう</option><option value="2" selected>細かく（おすすめ）</option><option value="3">とても細かく</option></select></div>
               <div class="row"><label for="paLine">線</label>
                 <select id="paLine"><option value="none">つけない</option><option value="outer">外側のふちだけ</option><option value="all" selected>ふち＋色の境目</option></select></div>
+              <div class="row"><label for="paLinePos">線の位置</label>
+                <select id="paLinePos"><option value="out" selected>キャラの外側に足す</option><option value="in">キャラの内側のふち</option></select></div>
               <div class="row"><label for="paLineColor">線の色</label>
-                <select id="paLineColor"><option value="auto">その場の色を暗く</option><option value="dark">いちばん暗い色</option><option value="main">主色</option></select></div>
+                <select id="paLineColor"><option value="mix" selected>外は暗い1色・中はその場の色を暗く</option><option value="auto">その場の色を暗く</option><option value="dark">いちばん暗い色</option><option value="main">主色</option></select></div>
               <div class="row"><label for="paBg">背景</label>
-                <select id="paBg"><option value="keep">そのまま</option><option value="remove">ふちの色を背景として消す</option></select></div>
+                <select id="paBg"><option value="remove" selected>ふちの色を背景として消す</option><option value="keep">そのまま</option></select></div>
               <label><input type="checkbox" id="paVivid" checked> 色をくっきり（あざやか・メリハリ）</label>
               <label><input type="checkbox" id="paClean" checked> ぽつんと1マスだけの点を減らす</label>
             </div>
@@ -2085,12 +2087,15 @@ function charaSimplify(c, o) {
   //    中間色を足がかりに、赤い服と肌のような別の素材がつながってしまうのを防げる
   const feat = labs.map((l) => [l[0] * 0.7, l[1], l[2]]);
   const fdist = (a, b) => Math.hypot(feat[a][0] - feat[b][0], feat[a][1] - feat[b][1], feat[a][2] - feat[b][2]);
+  // 黒に近い暗い色（瞳・まつげ・髪の筋）は、暗い色どうしとしかまとめない。茶色い髪などと
+  // まとめると、瞳が髪の影の色になってしまうため
   let groups = [];
-  for (let j = 0; j < n; j++) if (area[j]) groups.push({ members: [j], area: area[j] });
+  for (let j = 0; j < n; j++) if (area[j]) groups.push({ members: [j], area: area[j], dark: labs[j][0] < 22 });
   const cost = () => groups.reduce((s, g) => s + Math.min(tones, g.members.length), 0); // 使う色のおおよその数
   while (groups.length > 1 && cost() > o.colors) {
     let bi = -1, bj = -1, bd = Infinity;
     for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
+      if (groups[i].dark !== groups[j].dark) continue;
       let d = 0;
       for (const a of groups[i].members) for (const b of groups[j].members) { const q = fdist(a, b); if (q > d) d = q; }
       if (d > 48) continue; // はっきり別の素材どうしは合体させない
@@ -2133,11 +2138,12 @@ function charaSimplify(c, o) {
   //    それよりはっきり暗い色は「影」、はっきり明るい色は「光」にする（2段なら光もベースに入れる）
   const toneOf = new Int8Array(n).fill(1);
   groups.forEach((g) => {
-    if (g.members.length < 2) return;
+    if (g.members.length < 2 || g.dark) return; // 黒に近い色（線・瞳）は段に分けず1色にする
     const main = g.members.reduce((m, j) => (area[j] > area[m] ? j : m), g.members[0]), baseL = labs[main][0];
     for (const j of g.members) {
       const L = labs[j][0];
-      toneOf[j] = L < baseL - 5 ? 0 : (tones === 3 && L > baseL + 5 ? 2 : 1);
+      // とても暗い色（瞳孔・まつげ・髪の筋）は「深い影」(3) として暗いまま残す
+      toneOf[j] = L < baseL - 28 && L < 35 ? 3 : L < baseL - 5 ? 0 : (tones === 3 && L > baseL + 5 ? 2 : 1);
     }
   });
   const T = new Int8Array(W * H);
@@ -2147,8 +2153,8 @@ function charaSimplify(c, o) {
   for (let pass = 0; pass < 1 + o.shape; pass++) {
     const src = T.slice();
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x; if (M[i] < 0) continue;
-      const tc = [0, 0, 0];
+      const i = y * W + x; if (M[i] < 0 || src[i] === 3) continue; // 深い影（細い線）はならさない
+      const tc = [0, 0, 0, 0];
       for (let yy = Math.max(0, y - 1); yy <= Math.min(H - 1, y + 1); yy++) for (let xx = Math.max(0, x - 1); xx <= Math.min(W - 1, x + 1); xx++) {
         const j = yy * W + xx; if (M[j] === M[i]) tc[src[j]]++;
       }
@@ -2158,7 +2164,7 @@ function charaSimplify(c, o) {
   }
   // 4. 段ごとの色を決める
   const ramp = groups.map((g) => {
-    const sum = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    const sum = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
     for (const j of g.members) { const s = sum[toneOf[j]]; for (let q = 0; q < 3; q++) s[q] += pal[j][q] * area[j]; s[3] += area[j]; }
     const all = [0, 1, 2].map((q) => sum.reduce((a, s) => a + s[q], 0) / g.area);
     const mean = (s) => (s[3] ? [s[0] / s[3], s[1] / s[3], s[2] / s[3]] : null);
@@ -2173,7 +2179,8 @@ function charaSimplify(c, o) {
     // 段の差が小さすぎると影に見えないので、明暗のバリエーションと同じ考え方で作りなおす
     if (!shadow || rgb2lab(...shadow)[0] > rgb2lab(...base)[0] - 8) shadow = hsv2rgb(bh.h, bh.s, bh.v * 0.72);
     if (!light || rgb2lab(...light)[0] < rgb2lab(...base)[0] + 6) light = hsv2rgb(bh.h, bh.s * 0.85, bh.v + (1 - bh.v) * 0.35);
-    return [shift(shadow, -1), base.map(Math.round), shift(light, 1)];
+    const deep = mean(sum[3]) || darken(...base);
+    return [shift(shadow, -1), base.map(Math.round), shift(light, 1), deep.map(Math.round)];
   });
   // 新しいパレットとマスの番号を作る
   const npal = [], key = new Map(), nix = new Int16Array(W * H).fill(-1), matOf = [];
@@ -2193,7 +2200,8 @@ function finishCells(c, o, lv) {
   const { ix, pal, labs } = c, out = new Uint8ClampedArray(W * H * 4);
   for (let i = 0; i < ix.length; i++) if (ix[i] >= 0) { const p = pal[ix[i]]; out[i * 4] = p[0]; out[i * 4 + 1] = p[1]; out[i * 4 + 2] = p[2]; out[i * 4 + 3] = 255; }
   if (o.line === 'none' || !pal.length) return out;
-  const mark = new Uint8Array(W * H);
+  const mark = new Uint8Array(W * H); // 1 = 外側の線、2 = 中の線
+  const outside = o.linePos === 'out';
   const op = (x, y) => x >= 0 && y >= 0 && x < W && y < H && ix[y * W + x] >= 0;
   // 同じ色のとなりが2つ未満のマスは「細い飾り」。中の線で上書きすると色が消えるので、そのままにする
   const thin = (x, y) => {
@@ -2202,12 +2210,32 @@ function finishCells(c, o, lv) {
     if (y > 0 && ix[(y - 1) * W + x] === v) n++; if (y < H - 1 && ix[(y + 1) * W + x] === v) n++;
     return n < 2;
   };
+  const near4 = (x, y) => [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].filter(([nx, ny]) => nx >= 0 && ny >= 0 && nx < W && ny < H);
+  // 同じ素材（キャラ風）や同じ色がつながっている広さ。目・口・ボタンのような小さなパーツの中には線を引かない
+  const keyOf = (i) => (c.matOf ? c.matOf[ix[i]] : ix[i]);
+  const compSize = new Int32Array(W * H), seenC = new Uint8Array(W * H);
+  for (let s0 = 0; s0 < ix.length; s0++) {
+    if (seenC[s0] || ix[s0] < 0) continue;
+    const k0 = keyOf(s0), comp = [s0]; seenC[s0] = 1;
+    for (let q = 0; q < comp.length; q++) {
+      const i = comp[q], x = i % W;
+      for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i >= W ? i - W : -1, i + W < ix.length ? i + W : -1]) {
+        if (j >= 0 && !seenC[j] && ix[j] >= 0 && keyOf(j) === k0) { seenC[j] = 1; comp.push(j); }
+      }
+    }
+    for (const i of comp) compSize[i] = comp.length;
+  }
+  const minPart = 4 + Math.round((W * H) / 1024);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
-    if (ix[i] < 0) continue;
-    // 外側のふち：となりが透明なマス（キャンバスの端は数えない）
-    const nb = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
-    if (nb.some(([nx, ny]) => nx >= 0 && ny >= 0 && nx < W && ny < H && !op(nx, ny))) mark[i] = 1;
+    if (ix[i] < 0) {
+      // 外側に足す線：透明なマスのうち、上下左右のどれかがキャラに接しているマス。
+      // ななめにしか接していない角のマスは塗らないので、角が自然な階段になる
+      if (outside && o.line !== 'none' && near4(x, y).some(([nx, ny]) => op(nx, ny))) mark[i] = 1;
+      continue;
+    }
+    // 内側のふち：となりが透明なマス（キャンバスの端は数えない）
+    if (!outside && near4(x, y).some(([nx, ny]) => !op(nx, ny))) mark[i] = 1;
     // 中の境目：右・下のマスと色が大きく違えば、暗いほうに線を引く（1マスの太さになる）
     if (o.line === 'all') for (const [nx, ny] of [[x + 1, y], [x, y + 1]]) {
       if (!op(nx, ny)) continue;
@@ -2216,16 +2244,30 @@ function finishCells(c, o, lv) {
       if (c.matOf && c.matOf[ix[i]] === c.matOf[ix[j]]) continue; // キャラ風：同じ素材の光と影の境目には線を引かない
       const [tx, ty, t] = a[0] <= b[0] ? [x, y, i] : [nx, ny, j];
       if (lv.alpha > 0 && thin(tx, ty)) continue;
-      mark[t] = 1;
+      if (compSize[i] < minPart || compSize[j] < minPart) continue; // 小さなパーツの境目には引かない
+      if (!mark[t]) mark[t] = 2;
     }
   }
+  // 線の色を用意する
   let dark = pal.reduce((m, q) => (rgb2lab(...q)[0] < rgb2lab(...m)[0] ? q : m), pal[0]);
   if (rgb2lab(...dark)[0] > 30) dark = darken(...dark);
+  let outline = dark; // 外側の線：ほぼ黒に近い、少し色みのある暗い色
+  for (let t = 0; t < 3 && rgb2lab(...outline)[0] > 16; t++) outline = darken(...outline);
+  const mainC = [S.colors[0].r, S.colors[0].g, S.colors[0].b];
+  const src = out.slice();
   for (let i = 0; i < mark.length; i++) {
     if (!mark[i]) continue;
-    const q = o.lineColor === 'main' ? [S.colors[0].r, S.colors[0].g, S.colors[0].b]
-      : o.lineColor === 'dark' ? dark : darken(out[i * 4], out[i * 4 + 1], out[i * 4 + 2]);
-    out[i * 4] = q[0]; out[i * 4 + 1] = q[1]; out[i * 4 + 2] = q[2];
+    let base = [src[i * 4], src[i * 4 + 1], src[i * 4 + 2]];
+    if (!src[i * 4 + 3]) { // 外側に足すマスは、となりのキャラの色をもとにする
+      const x = i % W, y = (i - x) / W;
+      const nb = near4(x, y).map(([nx, ny]) => ny * W + nx).find((j) => src[j * 4 + 3]);
+      base = [src[nb * 4], src[nb * 4 + 1], src[nb * 4 + 2]];
+    }
+    const q = o.lineColor === 'main' ? mainC
+      : o.lineColor === 'dark' ? dark
+        : o.lineColor === 'mix' && mark[i] === 1 ? outline
+          : darken(...base);
+    out[i * 4] = q[0]; out[i * 4 + 1] = q[1]; out[i * 4 + 2] = q[2]; out[i * 4 + 3] = 255;
   }
   return out;
 }
@@ -2251,7 +2293,7 @@ function buildConversion() {
     return { data: pixelArtConvert({
       chara: mode === 'chara', tones: +$('chTones').value, shape: +$('chShape').value, deform: +$('chDeform').value, neck: +$('chNeck').value / 100,
       palette, colors: +red > 0 ? +red : 48, smooth: +$('paSmooth').value, detail: +$('paDetail').value, vivid: $('paVivid').checked,
-      clean: $('paClean').checked, bg: $('paBg').value, line: $('paLine').value, lineColor: $('paLineColor').value,
+      clean: $('paClean').checked, bg: $('paBg').value, line: $('paLine').value, lineColor: $('paLineColor').value, linePos: $('paLinePos').value,
     }) };
   }
   const out = sampleUnder(mode);
@@ -2291,7 +2333,7 @@ function drawConvPreview() {
   for (let i = 0; i < r.data.length; i += 4) if (r.data[i + 3]) { const key = r.data[i] << 16 | r.data[i + 1] << 8 | r.data[i + 2]; if (!seen.has(key)) { seen.add(key); n++; } }
   $('convPvInfo').textContent = `試し表示（まだ絵には入っていません）：${W}×${H}マス・${n}色`;
 }
-['convMode', 'chTones', 'chShape', 'chDeform', 'convReduce', 'paSmooth', 'paDetail', 'paLine', 'paLineColor', 'paBg', 'paVivid', 'paClean'].forEach((id) => $(id).addEventListener('change', scheduleConvPreview));
+['convMode', 'chTones', 'chShape', 'chDeform', 'convReduce', 'paSmooth', 'paDetail', 'paLine', 'paLinePos', 'paLineColor', 'paBg', 'paVivid', 'paClean'].forEach((id) => $(id).addEventListener('change', scheduleConvPreview));
 $('underPanel').addEventListener('toggle', () => { scheduleConvPreview(); requestRender(); });
 ['convMode', 'chDeform'].forEach((id) => $(id).addEventListener('change', () => { syncConvUI(); requestRender(); }));
 syncConvUI();
@@ -2328,6 +2370,52 @@ bindPair('underY', 'underYN', 'oy');
 $('underFit').addEventListener('change', () => { S.under.fit = $('underFit').value; underCache = null; requestRender(); scheduleSave(); scheduleConvPreview(); });
 $('underShow').addEventListener('change', () => { S.under.show = $('underShow').checked; requestRender(); });
 $('underAbove').addEventListener('change', () => { S.under.above = $('underAbove').checked; requestRender(); });
+// 下地の中の「キャラがいる範囲」を見つける（ふちに一番多い色を背景とみなす）。下地の画素の座標で返す
+function findSubjectBox() {
+  const { w, h, data } = underSrc, step = Math.max(1, Math.floor(Math.max(w, h) / 500));
+  const bins = new Map();
+  const add = (x, y) => {
+    const i = (y * w + x) * 4; if (data[i + 3] < 128) return;
+    const key = (data[i] >> 4) << 8 | (data[i + 1] >> 4) << 4 | (data[i + 2] >> 4);
+    const e = bins.get(key) || [0, 0, 0, 0]; e[0] += data[i]; e[1] += data[i + 1]; e[2] += data[i + 2]; e[3]++; bins.set(key, e);
+  };
+  for (let x = 0; x < w; x += step) { add(x, 0); add(x, h - 1); }
+  for (let y = 0; y < h; y += step) { add(0, y); add(w - 1, y); }
+  const top = [...bins.values()].sort((a, b) => b[3] - a[3])[0];
+  const bgLab = top ? rgb2lab(top[0] / top[3], top[1] / top[3], top[2] / top[3]) : null;
+  const cols = new Int32Array(w), rows = new Int32Array(h);
+  for (let y = 0; y < h; y += step) for (let x = 0; x < w; x += step) {
+    const i = (y * w + x) * 4; if (data[i + 3] < 128) continue;
+    if (bgLab && labDist(rgb2lab(data[i], data[i + 1], data[i + 2]), bgLab) < 20 * 20) continue;
+    cols[x]++; rows[y]++;
+  }
+  // ほこりのような小さな点は無視するため、ある程度の量がある行・列だけを使う
+  const edges = (arr, other) => {
+    const lim = Math.max(2, Math.round(other / step * 0.01));
+    let a = -1, b = -1;
+    for (let i = 0; i < arr.length; i++) if (arr[i] >= lim) { if (a < 0) a = i; b = i; }
+    return [a, b];
+  };
+  const [x0, x1] = edges(cols, h), [y0, y1] = edges(rows, w);
+  return x0 < 0 || y0 < 0 ? null : { x0, y0, x1: x1 + step, y1: y1 + step };
+}
+$('underFitChara').addEventListener('click', () => {
+  if (!underSrc || !S.under.img) return toast('先に「下地にする画像をえらぶ」で読み込んでください');
+  const b = findSubjectBox();
+  if (!b) return toast('キャラのいる範囲が見つかりませんでした（背景と同じ色に見えています）');
+  const u = S.under, iw = u.img.naturalWidth, ih = u.img.naturalHeight, f = iw / underSrc.w;
+  u.fit = 'contain';
+  const k0 = Math.min(W / iw, H / ih), m = 1; // まわりに1マスの余白（外側の線のぶん）
+  const bw = (b.x1 - b.x0) * f * k0, bh = (b.y1 - b.y0) * f * k0;
+  const sc = clamp(Math.min((W - 2 * m) / bw, (H - 2 * m) / bh), 0.1, 8);
+  u.scale = Math.round(sc * 1000) / 10;
+  const s2 = u.scale / 100, w = iw * k0 * s2, h = ih * k0 * s2;
+  const cx = (b.x0 + b.x1) / 2 * f * k0 * s2, cy = (b.y0 + b.y1) / 2 * f * k0 * s2;
+  u.ox = clamp(W / 2 - cx - (W - w) / 2, -128, 128);
+  u.oy = clamp(H / 2 - cy - (H - h) / 2, -128, 128);
+  underCache = null; syncUnderUI(); requestRender(); scheduleSave();
+  toast('キャラのいる範囲を、キャンバスいっぱいに合わせました');
+});
 $('underReset').addEventListener('click', () => { Object.assign(S.under, { ox: 0, oy: 0, scale: 100 }); underCache = null; syncUnderUI(); requestRender(); });
 $('underPick').addEventListener('click', () => $('underFile').click());
 $('underFile').addEventListener('change', (e) => { loadUnderlayFile(e.target.files[0]); e.target.value = ''; });
