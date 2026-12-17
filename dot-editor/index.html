@@ -455,7 +455,6 @@
         <div class="row"><label for="expGap">コマの間のすき間</label>
           <select id="expGap"><option value="0">なし</option><option value="1">1マス</option><option value="2">2マス</option></select>
           <label><input type="checkbox" id="expUnder"> 下地も入れる</label></div>
-        <div class="row"><label for="expName">ファイル名</label><input type="text" id="expName" style="flex:1" placeholder="自動で付けます"></div>
         <p class="hint" id="expInfo"></p>
         <button id="exportBtn" class="primary">PNGで書き出す</button>
         <p class="hint">ゲームに入れるときは「1倍」がふつうです（ゲーム側で拡大します）。SNS などで見せるときは倍率を上げると、ぼやけずにくっきり大きくなります。</p>
@@ -495,6 +494,17 @@
     <div class="row" id="newCountRow"><label for="newCount">コマの数</label><select id="newCount"></select></div>
     <p class="hint">今の作品は「元に戻す」で戻せますが、残しておきたいときは先に「作品を保存」しておくと安心です。</p>
     <div class="row end"><button id="newCancel">やめる</button><button id="newOk" class="primary">この内容で作る</button></div>
+  </div>
+</div>
+
+<div class="modal" id="saveDlg" hidden>
+  <div class="dlg" role="dialog" aria-labelledby="saveTitle" style="width:min(460px,100%)">
+    <h2 id="saveTitle">名前を付けて保存</h2>
+    <label for="saveName">名前</label>
+    <div class="row"><input type="text" id="saveName" maxlength="60" style="flex:1; font-size:16px" autocomplete="off"><span id="saveExt" class="hint">.png</span></div>
+    <p class="hint" id="saveInfo"></p>
+    <p class="hint">名前は作品といっしょに覚えておくので、次に保存するときも同じ名前が入ります。<br>ファイル名に使えない記号（\ / : * ? " &lt; &gt; |）は「_」に置きかえます。</p>
+    <div class="row end"><button id="saveCancel">やめる</button><button id="saveOk" class="primary">保存する</button></div>
   </div>
 </div>
 
@@ -633,7 +643,7 @@ const TEMPLATES = [
 
 /* ---------------- 作品データ ---------------- */
 function makeDoc({ w, h, frames, cols, layers, names }) {
-  const d = { w, h, cols, nextId: 1, layers: [], frames: [] };
+  const d = { name: '', w, h, cols, nextId: 1, layers: [], frames: [] };
   for (const n of layers) d.layers.push({ id: d.nextId++, name: n, visible: true, opacity: 1 });
   for (let i = 0; i < frames; i++) {
     const f = { id: d.nextId++, name: (names && names[i]) || '', cels: {} };
@@ -1417,7 +1427,7 @@ function pickColor(p, slot) {
   setSlotColor(slot, c); S.active = slot; refreshColorUI();
 }
 function updateStatus() {
-  const L = curLayer(), head = `コマ ${frameLabel(S.frame)}・${L ? L.name : ''}`;
+  const L = curLayer(), head = `${doc.name ? `「${doc.name}」　` : ''}コマ ${frameLabel(S.frame)}・${L ? L.name : ''}`;
   if (!hover || !lastComp) { $('status').textContent = `${head}　｜　1コマ ${W}×${H}マス`; return; }
   const i = (hover.y * W + hover.x) * 4, c = { r: lastComp[i], g: lastComp[i + 1], b: lastComp[i + 2], a: lastComp[i + 3] };
   $('status').textContent = `${head}　｜　x: ${hover.x}, y: ${hover.y}　` + (c.a ? `${toHex(c)}（R${c.r} G${c.g} B${c.b}）` : '（透明）');
@@ -2192,11 +2202,48 @@ function exportPNG() {
     x.imageSmoothingEnabled = false;
     x.drawImage(tmpB, ox, oy, W * L.s, H * L.s);
   });
-  const base = safeName($('expName').value.trim() || `rpg-dot-${W}x${H}-${stampName()}`);
-  c.toBlob((blob) => saveFile(base + '.png', blob, `${base}.png（${L.w}×${L.h}px）を書き出しました`), 'image/png');
+  askName('png', `出来上がり：${L.w}×${L.h}px・${L.list.length}コマ（範囲や倍率は「画像の書き出し」で変えられます）`, (base) => {
+    c.toBlob((blob) => saveFile(base + '.png', blob, `${base}.png（${L.w}×${L.h}px）を書き出しました`), 'image/png');
+  });
 }
 $('exportBtn').addEventListener('click', exportPNG);
 $('quickSave').addEventListener('click', exportPNG);
+
+/* ---------------- 名前を付けて保存 ----------------
+   保存のたびに名前を聞く。決めた名前は作品(doc.name)に覚えておき、次回の入力欄に最初から入れる */
+let saveDo = null, saveKind = 'png';
+const defaultName = () => `rpg-dot-${W}x${H}-${stampName()}`;
+function askName(kind, info, onOk) {
+  saveKind = kind; saveDo = onOk;
+  $('saveTitle').textContent = kind === 'png' ? '画像に名前を付けて書き出す' : '作品に名前を付けて保存';
+  $('saveExt').textContent = '.' + kind;
+  $('saveInfo').textContent = info;
+  $('saveName').value = doc.name || defaultName();
+  $('saveDlg').hidden = false;
+  $('saveName').focus(); $('saveName').select(); // すぐ打ちかえられるように全部を選んでおく
+  syncSaveName();
+}
+function syncSaveName() {
+  const v = $('saveName').value.trim();
+  $('saveOk').disabled = !v;
+  $('saveOk').title = v ? `「${safeName(v)}.${saveKind}」で保存します` : '名前を入れてください';
+}
+function closeSaveDlg() { $('saveDlg').hidden = true; saveDo = null; }
+function confirmSave() {
+  const v = $('saveName').value.trim();
+  if (!v || !saveDo) return;
+  const base = safeName(v), go = saveDo;
+  doc.name = v.slice(0, 60); scheduleDocSave(); updateStatus();
+  closeSaveDlg();
+  go(base);
+}
+$('saveName').addEventListener('input', syncSaveName);
+$('saveName').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); confirmSave(); } // 日本語の変換中の Enter では保存しない
+});
+$('saveOk').addEventListener('click', confirmSave);
+$('saveCancel').addEventListener('click', closeSaveDlg);
+$('saveDlg').addEventListener('click', (e) => { if (e.target === $('saveDlg')) closeSaveDlg(); });
 
 /* ---------------- 作品ファイル（.json）と自動保存 ---------------- */
 function celToURL(arr) { // 1枚のセルを PNG の文字列にする（ドット絵は PNG だととても小さくなる）
@@ -2208,7 +2255,7 @@ function celToURL(arr) { // 1枚のセルを PNG の文字列にする（ドッ�
 }
 function docToJSON() {
   return {
-    app: 'rpg-dot-maker', version: 2, w: doc.w, h: doc.h, cols: doc.cols, nextId: doc.nextId,
+    app: 'rpg-dot-maker', version: 2, name: doc.name || '', w: doc.w, h: doc.h, cols: doc.cols, nextId: doc.nextId,
     layers: doc.layers.map((L) => ({ ...L })),
     frames: doc.frames.map((f) => ({ id: f.id, name: f.name, cels: Object.fromEntries(doc.layers.map((L) => [L.id, celToURL(f.cels[L.id])])) })),
     frame: S.frame, layerId: S.layerId,
@@ -2241,19 +2288,21 @@ async function docFromJSON(o) {
   }
   if (!frames.length) throw new Error('format');
   const maxId = Math.max(...layers.map((L) => L.id), ...frames.map((f) => f.id));
-  return { doc: { w, h, cols: clamp(o.cols | 0, 1, 64), nextId: Math.max(o.nextId | 0, maxId + 1), layers, frames }, frame: o.frame | 0, layerId: o.layerId | 0 };
+  return { doc: { name: String(o.name || '').slice(0, 60), w, h, cols: clamp(o.cols | 0, 1, 64), nextId: Math.max(o.nextId | 0, maxId + 1), layers, frames }, frame: o.frame | 0, layerId: o.layerId | 0 };
 }
 $('saveProjBtn').addEventListener('click', () => {
   commitFloating();
-  const base = safeName($('expName').value.trim() || `rpg-dot-${W}x${H}-${stampName()}`);
-  const blob = new Blob([JSON.stringify(docToJSON())], { type: 'application/json' });
-  saveFile(base + '.json', blob, `${base}.json を保存しました。「開く」で続きから編集できます`);
+  askName('json', `${W}×${H}マス・${doc.frames.length}コマ・${doc.layers.length}レイヤー。「開く」で続きから編集できるファイルです`, (base) => {
+    const blob = new Blob([JSON.stringify(docToJSON())], { type: 'application/json' });
+    saveFile(base + '.json', blob, `${base}.json を保存しました。「開く」で続きから編集できます`);
+  });
 });
 $('openBtn').addEventListener('click', () => $('projFile').click());
 $('projFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openProjectFile(f); });
 async function openProjectFile(file) {
   try {
     const r = await docFromJSON(JSON.parse(await file.text()));
+    if (!r.doc.name) r.doc.name = file.name.replace(/\.json$/i, '').slice(0, 60);
     docAction(() => { doc = r.doc; S.frame = r.frame; S.layerId = r.layerId; });
     toast(`「${file.name}」を開きました（「元に戻す」で前の作品に戻せます）`);
   } catch (err) { toast('作品ファイルを読み込めませんでした（このツールで保存した .json を選んでください）'); }
@@ -2387,6 +2436,7 @@ $('redoBtn').addEventListener('click', redo);
 
 document.addEventListener('keydown', (e) => {
   if (!$('newDlg').hidden) { if (e.key === 'Escape') $('newDlg').hidden = true; return; }
+  if (!$('saveDlg').hidden) { if (e.key === 'Escape') closeSaveDlg(); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
   if (tag === 'button' && (e.key === 'Enter' || e.key === ' ')) return; // ボタンを押す操作はボタンにまかせる
